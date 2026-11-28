@@ -725,8 +725,9 @@ class Entry < ApplicationRecord
 
   # Values a split part can take from its parent (entries and transactions
   # columns). A part gets them whatever the person entered, so they aren't
-  # locked as the person's choice; the merchant joins them when a part falls
-  # back to the parent's. Kept in step with the "inherited" groups of
+  # locked as the person's choice; the merchant joins them when a part keeps
+  # the parent's merchant and the parent hadn't locked it
+  # (split_inherits_unlocked_merchant?). Kept in step with the "inherited" groups of
   # Entry::SplitInheritance where that lands; listing a column split! doesn't
   # copy yet is harmless, since only saved changes are locked.
   SPLIT_INHERITED_ATTRIBUTES = %w[
@@ -846,7 +847,7 @@ class Entry < ApplicationRecord
           entryable: child_transaction
         ).tap do |child|
           child.split_inherited_attributes = SPLIT_INHERITED_ATTRIBUTES +
-            (split_attrs[:merchant_id].present? ? [] : %w[merchant_id])
+            (split_inherits_unlocked_merchant?(child_transaction) ? %w[merchant_id] : [])
         end
       end
 
@@ -1136,6 +1137,17 @@ class Entry < ApplicationRecord
     #
     # Explicit transaction + lock!, not with_lock: Entry#transaction is the delegated_type
     # accessor for the Transaction entryable, so with_lock silently never yields.
+    # A part that keeps the parent's merchant (prefilled in the dialog, sent
+    # again, or left out in the API) takes the parent's lock on it: locked only
+    # if the parent's merchant was chosen by hand. A merchant picked for the
+    # part itself is the person's choice and is locked like on a new transaction.
+    def split_inherits_unlocked_merchant?(child_transaction)
+      parent_merchant_id = entryable.try(:merchant_id)
+      parent_merchant_id.present? &&
+        child_transaction.merchant_id == parent_merchant_id &&
+        !entryable.locked?(:merchant_id)
+    end
+
     def with_split_lock
       self.class.transaction do
         txn = entryable if entryable.is_a?(Transaction)

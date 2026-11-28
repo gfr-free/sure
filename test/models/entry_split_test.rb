@@ -315,6 +315,30 @@ class EntrySplitTest < ActiveSupport::TestCase
     assert part.locked?(:amount)
   end
 
+  test "a part's merchant is locked when picked for the part, or when it keeps a merchant the parent locked" do
+    parent_merchant = @entry.account.family.merchants.create!(name: "Parent merchant", type: "FamilyMerchant")
+    own_merchant = @entry.account.family.merchants.create!(name: "Own merchant", type: "FamilyMerchant")
+    @entry.transaction.update!(merchant: parent_merchant)
+    finish = ->(parts) { Entry.finish_user_created!(parts) }
+
+    sent_again, left_out, own = @entry.split_once!([
+      { name: "Sent again", amount: 50, merchant_id: parent_merchant.id },
+      { name: "Left out", amount: 30 },
+      { name: "Own", amount: 20, merchant_id: own_merchant.id }
+    ], &finish).map(&:reload)
+    assert_not sent_again.transaction.locked?(:merchant_id), "an unchanged prefill of an unlocked parent merchant is no choice"
+    assert_not left_out.transaction.locked?(:merchant_id)
+    assert own.transaction.locked?(:merchant_id)
+
+    @entry.unsplit!
+    @entry.transaction.reload.lock_attr!(:merchant_id)
+    kept, = @entry.reload.split_once!([
+      { name: "Kept", amount: 60, merchant_id: parent_merchant.id },
+      { name: "Rest", amount: 40 }
+    ], &finish).map(&:reload)
+    assert kept.transaction.locked?(:merchant_id), "a part keeps the lock of a merchant chosen for the parent"
+  end
+
   test "a part whose row only sets name and amount locks nothing else, whatever the parent carries" do
     merchant = @entry.account.family.merchants.create!(name: "Parent merchant", type: "FamilyMerchant")
     @entry.update!(notes: "Parent note", reconciled_status: "cleared")

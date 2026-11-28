@@ -53,8 +53,14 @@ module WriteTrace
       app/controllers/ app/jobs/ app/models/assistant/function/ app/models/rule/action_executor/ lib/tasks/
     ].freeze
 
+    # Controller code that wraps every action (locale, timezone, auth).
+    WRAPPERS = %w[
+      app/controllers/application_controller.rb app/controllers/api/v1/base_controller.rb
+      app/controllers/concerns/localize.rb app/controllers/concerns/authentication.rb
+    ].freeze
+
     def entry_frame(frames)
-      frames.reverse.find { |f| f.start_with?(*ENTRY_PREFIXES) && !f.include?("/concerns/") } || frames.last
+      frames.reverse.find { |f| f.start_with?(*ENTRY_PREFIXES) && !f.start_with?(*WRAPPERS) } || frames.last
     end
 
     def dump(tag)

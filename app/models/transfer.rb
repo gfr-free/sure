@@ -20,10 +20,16 @@ class Transfer < ApplicationRecord
   # (or its entry) is deleted, so the surviving leg never keeps a transfer kind
   # without a transfer.
   before_destroy :release_transactions
+  # Declared ahead of lock_row, so it runs after the lock and before
+  # dependent: :destroy deletes the fees.
+  before_destroy :remember_fee_entries, prepend: true
   # Destroying locks this row before the fee transactions and the legs, the
   # order confirm! and Entry#unsplit! take them in, so an unlink and a confirm
   # or unsplit do not deadlock each other.
   before_destroy :lock_row, prepend: true
+  # The fees go with the transfer, so the balances that held them are stale
+  # until their accounts sync again.
+  after_destroy_commit :sync_fee_accounts_later
 
   class << self
     # The outflow leg's kind for a transfer into this account. Transfer::Creator,
@@ -291,6 +297,24 @@ class Transfer < ApplicationRecord
         rescue NoMethodError
           next
         end
+      end
+    end
+
+    # Runs under lock_row's row lock, which also holds off a fee being
+    # attached meanwhile (its foreign key check waits for the lock).
+    def remember_fee_entries
+      @fee_entries = fee_transactions.includes(:entry).filter_map(&:entry)
+    end
+
+    # Skips an account deleted in the same transaction (account or family
+    # deletion), which has no balance left to correct. The destroy has already
+    # committed, so a failed enqueue is reported and left to the next sync.
+    def sync_fee_accounts_later
+      start_dates = Array(@fee_entries).group_by(&:account_id).transform_values { |entries| entries.map(&:date).min }
+      Account.where(id: start_dates.keys).find_each do |account|
+        account.sync_later(window_start_date: start_dates[account.id])
+      rescue StandardError => e
+        Rails.error.report(e, handled: true, context: { transfer_id: id, account_id: account.id })
       end
     end
 

@@ -6,13 +6,18 @@ import evaluateAmountExpression, {
   formatAmountForDisplay,
   formatUnroundedAmount,
   hasWholeNumberGrouping,
+  isAmountExpression,
   precisionFromStep,
 } from "utils/evaluate_amount_expression";
+
+// Whether the operator row was left open, per device. Shared by every money
+// field, so someone who wants a plain amount field keeps it closed everywhere.
+const CALCULATOR_STORAGE_KEY = "moneyField.calculatorOpen";
 
 // Connects to data-controller="money-field"
 // when currency select change, update the input value with the correct placeholder and step
 export default class extends Controller {
-  static targets = ["amount", "currency", "symbol"];
+  static targets = ["amount", "currency", "symbol", "preview", "toggle", "operators"];
   static values = {
     precision: Number,
     step: String,
@@ -25,6 +30,9 @@ export default class extends Controller {
     delimiter: String,
     separatorCurrency: String,
     currencySource: String,
+    examplePlaceholder: String,
+    showLabel: String,
+    hideLabel: String,
   };
 
   requestSequence = 0;
@@ -64,12 +72,38 @@ export default class extends Controller {
     this.updateValidity = this.updateValidity.bind(this);
     this.amountTarget.addEventListener("input", this.updateValidity);
     this.updateValidity();
+
+    this.updatePreview = this.updatePreview.bind(this);
+    this.amountTarget.addEventListener("input", this.updatePreview);
+    this.amountTarget.addEventListener("input", this.updateOverflow);
+    this.updatePreview();
+
+    this.defaultPlaceholder = this.amountTarget.placeholder;
+    this.calculatorOpen = this.#readCalculatorOpen();
+    this.focused = this.element.contains(document.activeElement);
+    this.handleFocusIn = this.handleFocusIn.bind(this);
+    this.handleFocusOut = this.handleFocusOut.bind(this);
+    this.trackPointer = this.trackPointer.bind(this);
+    this.element.addEventListener("focusin", this.handleFocusIn);
+    this.element.addEventListener("focusout", this.handleFocusOut);
+    document.addEventListener("pointerdown", this.trackPointer, true);
+    document.addEventListener("pointerup", this.trackPointer, true);
+    document.addEventListener("pointercancel", this.trackPointer, true);
+    this.#renderCalculator();
   }
 
   disconnect() {
     this.form?.removeEventListener("formdata", this.canonicalizeForSubmit);
     this.amountTarget.removeEventListener("beforeinput", this.guardSeparator);
     this.amountTarget.removeEventListener("input", this.updateValidity);
+    this.amountTarget.removeEventListener("input", this.updatePreview);
+    this.amountTarget.removeEventListener("input", this.updateOverflow);
+    this.element.removeEventListener("focusin", this.handleFocusIn);
+    this.element.removeEventListener("focusout", this.handleFocusOut);
+    document.removeEventListener("pointerdown", this.trackPointer, true);
+    document.removeEventListener("pointerup", this.trackPointer, true);
+    document.removeEventListener("pointercancel", this.trackPointer, true);
+    clearTimeout(this.collapseTimer);
   }
 
   // A blank field is left to the existing `required` attribute (if any) to
@@ -213,6 +247,7 @@ export default class extends Controller {
       // The new currency's step can change the rounding the bounds are
       // checked against, and assigning .value above fires no "input".
       this.updateValidity();
+      this.updatePreview();
     }).catch(() => {
       // Catch prevents Unhandled Promise Rejection for network failures.
       // Silently ignored as they are unactionable by the user.
@@ -272,8 +307,8 @@ export default class extends Controller {
 
   // iOS/Android's decimal keypad (inputmode="decimal") has no +/-/*/÷ keys,
   // so typing an expression on a phone is only possible with a physical
-  // keyboard. These buttons (rendered in the template, hidden until the
-  // field has focus) insert an operator at the cursor position instead.
+  // keyboard. These buttons (the operator row the calculator button opens)
+  // insert an operator at the cursor position instead.
   // Bound to "mousedown"/"touchstart", not "click": those fire before the
   // input loses focus, so calling preventDefault() here stops the field
   // from blurring (which would otherwise dismiss the on-screen keyboard).
@@ -296,6 +331,89 @@ export default class extends Controller {
     }
 
     input.dispatchEvent(new Event("input", { bubbles: true }));
+  }
+
+  // "=" in the operator row: the same evaluation as leaving the field, run in
+  // place so the on-screen keyboard stays up. Bound like insertOperator.
+  evaluateNow(event) {
+    event.preventDefault();
+    this.amountTarget.focus();
+    this.normalizeAmount();
+  }
+
+  // Shows the result of a typed expression next to the amount ("= 16.80").
+  // A single amount, an empty field or text that does not evaluate shows
+  // nothing; the invalid case is reported by updateValidity on submit.
+  updatePreview() {
+    if (!this.hasPreviewTarget) return;
+
+    const raw = this.amountTarget.value;
+    let text = "";
+    if (isAmountExpression(raw) && !this.#isUnreadAfterCurrencySwitch()) {
+      const result = evaluateAmountExpression(raw, this.#readOptions());
+      if (result !== null) {
+        text = `= ${formatAmountForDisplay(result, this.#fieldPrecision(), raw)}`;
+      }
+    }
+    this.previewTarget.textContent = text;
+  }
+
+  // Fades the input's left edge while the start of a long expression is
+  // scrolled out of view. Only a visual cue: the text stays scrollable and
+  // editable with the cursor, a click or a swipe.
+  updateOverflow = () => {
+    requestAnimationFrame(() => {
+      this.amountTarget.toggleAttribute("data-clipped", this.amountTarget.scrollLeft > 0);
+    });
+  };
+
+  // The calculator button must not take focus from the amount: on a phone
+  // that would close the on-screen keyboard.
+  keepFocus(event) {
+    if (this.element.contains(document.activeElement)) event.preventDefault();
+  }
+
+  toggleCalculator() {
+    this.calculatorOpen = !this.calculatorOpen;
+    this.#writeCalculatorOpen(this.calculatorOpen);
+    if (!this.element.contains(document.activeElement)) this.amountTarget.focus();
+    this.focused = true;
+    this.#renderCalculator();
+  }
+
+  handleFocusIn() {
+    clearTimeout(this.collapseTimer);
+    this.focused = true;
+    this.#renderCalculator();
+  }
+
+  // Closing the row moves everything below the field up. When focus leaves
+  // because of a press on another element, wait until that press is released
+  // (and its click dispatched), so the click is not lost to the shift.
+  handleFocusOut(event) {
+    if (event.relatedTarget && this.element.contains(event.relatedTarget)) return;
+
+    clearTimeout(this.collapseTimer);
+    const collapse = () => {
+      if (this.element.contains(document.activeElement)) return;
+      this.focused = false;
+      this.#renderCalculator();
+      this.updateOverflow();
+    };
+    if (this.pointerPressed) {
+      this.collapseAfterPointer = collapse;
+    } else {
+      collapse();
+    }
+  }
+
+  trackPointer(event) {
+    this.pointerPressed = event.type === "pointerdown";
+    if (this.pointerPressed || !this.collapseAfterPointer) return;
+
+    const collapse = this.collapseAfterPointer;
+    this.collapseAfterPointer = null;
+    this.collapseTimer = setTimeout(collapse, 0);
   }
 
   // The value displayed on screen may use a comma decimal (see
@@ -368,6 +486,39 @@ export default class extends Controller {
 
     this.unreadText = undefined;
     return false;
+  }
+
+  #renderCalculator() {
+    if (!this.hasOperatorsTarget) return;
+
+    const expanded = this.calculatorOpen && this.focused;
+    this.operatorsTarget.toggleAttribute("data-expanded", expanded);
+    this.operatorsTarget.inert = !expanded;
+    this.amountTarget.placeholder =
+      expanded && this.examplePlaceholderValue
+        ? this.examplePlaceholderValue
+        : this.defaultPlaceholder;
+
+    if (!this.hasToggleTarget) return;
+    this.toggleTarget.setAttribute("aria-expanded", String(expanded));
+    const label = expanded ? this.hideLabelValue : this.showLabelValue;
+    if (label) this.toggleTarget.setAttribute("aria-label", label);
+  }
+
+  #readCalculatorOpen() {
+    try {
+      return window.localStorage.getItem(CALCULATOR_STORAGE_KEY) === "true";
+    } catch {
+      return false;
+    }
+  }
+
+  #writeCalculatorOpen(open) {
+    try {
+      window.localStorage.setItem(CALCULATOR_STORAGE_KEY, String(open));
+    } catch {
+      // Private browsing or blocked storage: the choice lasts for this page.
+    }
   }
 
   #currencySourceElement() {

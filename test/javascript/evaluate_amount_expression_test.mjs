@@ -13,6 +13,7 @@ const {
   amountBoundViolation,
   formatAmountForDisplay,
   hasWholeNumberGrouping,
+  isAmountExpression,
   precisionFromStep,
 } = await import(MODULE_URL)
 
@@ -672,5 +673,30 @@ describe("hasWholeNumberGrouping", () => {
     assert.equal(hasWholeNumberGrouping("1500,00*12"), false)
     assert.equal(hasWholeNumberGrouping("abc"), false)
     assert.equal(hasWholeNumberGrouping(null), false)
+  })
+})
+
+describe("isAmountExpression", () => {
+  it("is true for operands joined by an operator", () => {
+    assert.equal(isAmountExpression("12.50+4.30"), true)
+    assert.equal(isAmountExpression("12,50 * 3"), true)
+    assert.equal(isAmountExpression("100/3"), true)
+    assert.equal(isAmountExpression("-5-3"), true)
+  })
+
+  it("is false for a single amount, signed or not", () => {
+    assert.equal(isAmountExpression("16.80"), false)
+    assert.equal(isAmountExpression("-12,50"), false)
+    assert.equal(isAmountExpression("+7"), false)
+  })
+
+  it("is false for empty or missing text", () => {
+    assert.equal(isAmountExpression(""), false)
+    assert.equal(isAmountExpression("   "), false)
+    assert.equal(isAmountExpression(undefined), false)
+  })
+
+  it("is true while an operator still waits for its operand", () => {
+    assert.equal(isAmountExpression("12+"), true)
   })
 })

@@ -259,6 +259,16 @@ export default function evaluateAmountExpression(value, options = {}) {
   return result
 }
 
+// True when the text is an arithmetic expression (at least one binary
+// operator between two operands), not a single, possibly signed, amount.
+// Says nothing about validity; evaluateAmountExpression decides that.
+export function isAmountExpression(value) {
+  if (typeof value !== "string") return false
+
+  const tokens = tokenize(value.trim())
+  return tokens !== null && tokens.length > 1
+}
+
 // toFixed rounds away IEEE-754 float drift (e.g. "0.1+0.2" evaluates to
 // 0.30000000000000004) but, unlike Number/String round-tripping, never
 // switches to exponential notation for very small magnitudes — that only

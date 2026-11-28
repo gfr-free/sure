@@ -12,7 +12,7 @@
    amount_min = options[:min] || -99999999999999
    amount_max = options[:max] || 99999999999999
    operators_id = "money-field-operators-#{SecureRandom.hex(4)}"
-   expression_example = "12#{currency.separator}50+4#{currency.separator}30" %>
+   amount_placeholder = options[:placeholder] || "100" %>
 
 <div class="form-field group/money-field @container <%= options[:container_class] %>"
      data-controller="money-field"
@@ -24,7 +24,8 @@
      <% if options[:currency_source].present? %> data-money-field-currency-source-value="<%= options[:currency_source] %>" data-action="change@document->money-field#followCurrencySource"<% end %>
      data-money-field-min-value="<%= amount_min %>"
      data-money-field-max-value="<%= amount_max %>"
-     data-money-field-example-placeholder-value="<%= t(".expression_placeholder", example: expression_example) %>"
+     data-money-field-placeholder-value="<%= amount_placeholder %>"
+     data-money-field-example-placeholder-value="<%= t(".expression_placeholder", example: "%{example}") %>"
      data-money-field-show-label-value="<%= t(".calculator_show") %>"
      data-money-field-hide-label-value="<%= t(".calculator_hide") %>"
      data-money-field-invalid-message-value="<%= t(".invalid_amount") %>"
@@ -66,9 +67,9 @@
         </span>
 
         <%= form.text_field amount_method,
-          class: class_names("form-field__input min-w-0 data-[clipped]:[mask-image:linear-gradient(to_right,transparent,var(--color-black)_1.75rem)]", options[:input_class]),
+          class: class_names("form-field__input min-w-0 data-[clipped]:[mask-image:linear-gradient(to_right,transparent,black_calc(var(--spacing)*7))]", options[:input_class]),
           inline: true,
-          placeholder: options[:placeholder] || "100",
+          placeholder: amount_placeholder,
           inputmode: "decimal",
           value: if options[:value]
             sprintf("%.#{options[:precision].presence || currency.default_precision}f", options[:value])

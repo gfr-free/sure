@@ -84,4 +84,39 @@ class MoneyFieldCalculatorTest < ApplicationSystemTestCase
     amount.click
     assert_selector "button[aria-label='Add']"
   end
+
+  test "the button opens the row even when the saved choice is open and the field is unfocused" do
+    execute_script("window.localStorage.setItem('moneyField.calculatorOpen', 'true')")
+    visit new_transaction_path
+    assert_selector "button[aria-label='Show calculator']"
+
+    find("button[aria-label='Show calculator']").click
+
+    assert_selector "button[aria-label='Add']"
+    assert_selector "[data-money-field-target='amount']:focus"
+    assert_equal "true", evaluate_script("window.localStorage.getItem('moneyField.calculatorOpen')")
+  end
+
+  test "an opened calculator carries over to the other money fields on the page" do
+    @user = users(:family_admin)
+    @user.update!(show_sidebar: false, show_ai_sidebar: false)
+    Security.stubs(:provider).returns(nil)
+    Security.stubs(:providers).returns([])
+    visit account_path(accounts(:investment), tab: "holdings")
+    click_on "New activity"
+
+    price = find_field("model[price]")
+    price.click
+    within(price.ancestor("[data-controller='money-field']")) do
+      find("button[aria-label='Show calculator']").click
+      assert_selector "button[aria-label='Add']"
+    end
+
+    fee = find_field("model[fee]")
+    fee.click
+    within(fee.ancestor("[data-controller='money-field']")) do
+      assert_selector "button[aria-label='Add']"
+      assert_selector "button[aria-label='Hide calculator']"
+    end
+  end
 end

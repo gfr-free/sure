@@ -197,10 +197,17 @@ class MoneyFieldCalculatorTest < ApplicationSystemTestCase
     JS
     assert_equal({ "preview" => "= 16.80", "expanded" => true }, state)
 
-    execute_script <<~JS
+    # Released, but its click may still follow within the grace time.
+    expanded = evaluate_async_script <<~JS
+      const done = arguments[0]
       document.body.dispatchEvent(new PointerEvent("pointerup", { bubbles: true }))
-      document.body.click()
+      setTimeout(() => done(
+        document.querySelector("[data-money-field-target='operators']").hasAttribute("data-expanded")
+      ), 400)
     JS
+    assert expanded
+
+    execute_script("document.body.click()")
     assert_selector "[data-money-field-target='operators']:not([data-expanded])", visible: :all
     assert_selector "[data-money-field-target='preview']", text: "", exact_text: true, visible: :all
   end

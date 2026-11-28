@@ -445,10 +445,10 @@ export default class extends Controller {
       this.cancelCollapse = () => clearTimeout(this.pendingCollapse);
     };
     // No click after all (released elsewhere, or no click target): close once
-    // the press is over. A press that is still held keeps the row open;
-    // pointercancel and window blur end it.
+    // the press and its click grace time are over. A press that is still held
+    // keeps the row open; pointercancel and window blur end it.
     const giveUp = () => {
-      if (this.pointer.pressed) {
+      if (this.#pointerPending()) {
         fallback = setTimeout(giveUp, 250);
       } else {
         afterClick();

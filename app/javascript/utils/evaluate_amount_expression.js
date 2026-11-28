@@ -259,9 +259,9 @@ export default function evaluateAmountExpression(value, options = {}) {
   return result
 }
 
-// True when the text is an arithmetic expression (at least one binary
-// operator between two operands), not a single, possibly signed, amount.
-// Says nothing about validity; evaluateAmountExpression decides that.
+// True when the text contains a binary operator ("12+4", and also the
+// unfinished "12+"), not a single, possibly signed, amount. Says nothing
+// about validity; evaluateAmountExpression decides that.
 export function isAmountExpression(value) {
   if (typeof value !== "string") return false
 

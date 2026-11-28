@@ -33,20 +33,9 @@ function storeCalculatorOpen(open) {
   }
 }
 
-// Whether a pointer is pressed, and when it was last released. Focus moves on
-// the press, but the click lands on release (and on touch, after the
-// synthetic mouse events that follow it), so a field that closes its row on
-// focusout waits for that click before the layout below it shifts.
-const pointer = { pressed: false, releasedAt: 0 };
+// A focusout caused by a pointer press waits this long after the release for
+// the click that follows it (on touch, the synthetic mouse events come later).
 const POINTER_CLICK_GRACE_MS = 700;
-document.addEventListener("pointerdown", () => { pointer.pressed = true; }, true);
-for (const type of ["pointerup", "pointercancel"]) {
-  document.addEventListener(type, () => {
-    pointer.pressed = false;
-    pointer.releasedAt = performance.now();
-  }, true);
-}
-window.addEventListener("blur", () => { pointer.pressed = false; });
 
 // Connects to data-controller="money-field"
 // when currency select change, update the input value with the correct placeholder and step
@@ -71,6 +60,11 @@ export default class extends Controller {
   };
 
   requestSequence = 0;
+
+  // Whether a pointer is pressed, and when it was last released. Focus moves
+  // on the press, but the click lands on release, so a field that closes its
+  // row on focusout waits for that click before the layout below it shifts.
+  pointer = { pressed: false, releasedAt: 0 };
 
   connect() {
     // The amount field's displayed value can use a comma decimal, but the
@@ -108,16 +102,8 @@ export default class extends Controller {
     this.amountTarget.addEventListener("input", this.updateValidity);
     this.updateValidity();
 
-    this.updatePreview = this.updatePreview.bind(this);
-    this.amountTarget.addEventListener("input", this.updatePreview);
-    this.amountTarget.addEventListener("input", this.updateOverflow);
     this.updatePreview();
-
     this.focused = this.element.contains(document.activeElement);
-    this.handleFocusIn = this.handleFocusIn.bind(this);
-    this.handleFocusOut = this.handleFocusOut.bind(this);
-    this.element.addEventListener("focusin", this.handleFocusIn);
-    this.element.addEventListener("focusout", this.handleFocusOut);
     this.#renderCalculator();
   }
 
@@ -125,10 +111,6 @@ export default class extends Controller {
     this.form?.removeEventListener("formdata", this.canonicalizeForSubmit);
     this.amountTarget.removeEventListener("beforeinput", this.guardSeparator);
     this.amountTarget.removeEventListener("input", this.updateValidity);
-    this.amountTarget.removeEventListener("input", this.updatePreview);
-    this.amountTarget.removeEventListener("input", this.updateOverflow);
-    this.element.removeEventListener("focusin", this.handleFocusIn);
-    this.element.removeEventListener("focusout", this.handleFocusOut);
     this.#cancelPendingCollapse();
   }
 
@@ -362,7 +344,11 @@ export default class extends Controller {
 
   // "=" in the operator row: the same evaluation as leaving the field, run in
   // place so the on-screen keyboard stays up. Bound like insertOperator.
+  // Bound to the press (like the operators, to keep focus in the field) and
+  // to click. A click after a press has detail > 0 and is skipped; a click
+  // with detail 0 comes from assistive technology or the keyboard alone.
   evaluateNow(event) {
+    if (event.type === "click" && event.detail !== 0) return;
     event.preventDefault();
     this.amountTarget.focus();
     this.normalizeAmount();
@@ -372,6 +358,16 @@ export default class extends Controller {
   // A single amount, an empty field or text that does not evaluate shows
   // nothing; the invalid case is reported by updateValidity on submit.
   updatePreview() {
+    if (!this.hasPreviewTarget) return;
+    // Leaving the field by a press evaluates the amount (see normalizeAmount),
+    // which would empty the preview and, in a narrow field, remove its line.
+    // Keep it until the press's click has landed; the collapse updates it.
+    if (!this.element.contains(document.activeElement) && this.#pointerPending()) return;
+
+    this.#renderPreview();
+  }
+
+  #renderPreview() {
     if (!this.hasPreviewTarget) return;
 
     const raw = this.amountTarget.value;
@@ -417,6 +413,7 @@ export default class extends Controller {
     this.#cancelPendingCollapse();
     this.focused = true;
     this.#renderCalculator();
+    this.#renderPreview();
   }
 
   // Closing the row moves everything below the field up. When focus leaves
@@ -432,12 +429,11 @@ export default class extends Controller {
       if (this.element.contains(document.activeElement)) return;
       this.focused = false;
       this.#renderCalculator();
+      this.#renderPreview();
       this.updateOverflow();
     };
 
-    const pressing =
-      pointer.pressed || performance.now() - pointer.releasedAt < POINTER_CLICK_GRACE_MS;
-    if (!pressing) {
+    if (!this.#pointerPending()) {
       collapse();
       return;
     }
@@ -448,13 +444,54 @@ export default class extends Controller {
       this.pendingCollapse = setTimeout(collapse, 0);
       this.cancelCollapse = () => clearTimeout(this.pendingCollapse);
     };
+    // No click after all (released elsewhere, or no click target): close once
+    // the press is over. A press that is still held keeps the row open;
+    // pointercancel and window blur end it.
+    const giveUp = () => {
+      if (this.pointer.pressed) {
+        fallback = setTimeout(giveUp, 250);
+      } else {
+        afterClick();
+      }
+    };
     document.addEventListener("click", afterClick, true);
-    const fallback = setTimeout(afterClick, 1000);
+    let fallback = setTimeout(giveUp, 1000);
     this.cancelCollapse = () => {
       document.removeEventListener("click", afterClick, true);
       clearTimeout(fallback);
       clearTimeout(this.pendingCollapse);
     };
+  }
+
+  #pointerPending() {
+    return (
+      this.pointer.pressed ||
+      performance.now() - this.pointer.releasedAt < POINTER_CLICK_GRACE_MS
+    );
+  }
+
+  pointerPressed() {
+    this.pointer.pressed = true;
+  }
+
+  pointerReleased() {
+    this.pointer.pressed = false;
+    this.pointer.releasedAt = performance.now();
+  }
+
+  // A press whose release never arrives (the window lost focus meanwhile)
+  // must not keep the row waiting.
+  resetPointer() {
+    this.pointer.pressed = false;
+  }
+
+  // A Turbo morph puts the server's markup back (row closed and inert,
+  // default placeholder) without reconnecting the controller, so the state
+  // shown on screen is applied again.
+  refresh() {
+    this.#renderCalculator();
+    this.updatePreview();
+    this.updateOverflow();
   }
 
   #cancelPendingCollapse() {

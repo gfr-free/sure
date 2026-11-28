@@ -1,9 +1,8 @@
 require "application_system_test_case"
 
-# The +/−/×/÷ row under a money field belongs to that field, and opens from
-# its calculator button. A named group keeps focus elsewhere in the same
-# DS::Dialog section (every section is a DS::Disclosure, so a `.group`) from
-# showing it.
+# The +/−/×/÷ row under a money field belongs to that field: it opens from
+# its calculator button and shows only while focus is inside that field, not
+# while another field of the same form or DS::Dialog section has it.
 class MoneyFieldOperatorsTest < ApplicationSystemTestCase
   OPERATOR_ROW = "button[aria-label='Add']".freeze
 

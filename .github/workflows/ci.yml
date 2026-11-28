@@ -124,6 +124,7 @@ jobs:
       REDIS_URL: redis://localhost:6379
       RAILS_ENV: test
       WRITE_TRACE: "1"
+      COVERAGE: "true"
 
     services:
       postgres:
@@ -191,7 +192,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: write-trace-${{ strategy.job-index }}
-          path: tmp/write_trace/
+          path: |
+            tmp/write_trace/
+            coverage/.resultset.json
           if-no-files-found: warn
 
       # Encryption tests skip unless Active Record encryption is configured
@@ -300,6 +303,8 @@ jobs:
       DATABASE_URL: postgres://postgres:postgres@localhost:5432 # pipelock:ignore
       REDIS_URL: redis://localhost:6379
       RAILS_ENV: test
+      WRITE_TRACE: "1"
+      COVERAGE: "true"
 
     services:
       postgres:
@@ -367,6 +372,16 @@ jobs:
           # which builds the Tailwind CSS the pages need.
           bin/rails test:prepare
           DISABLE_PARALLELIZATION=true bin/rails test "${files[@]}"
+
+      - name: Upload write trace
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: write-trace-system-${{ matrix.shard }}
+          path: |
+            tmp/write_trace/
+            coverage/.resultset.json
+          if-no-files-found: warn
 
       - name: Keep screenshots from failed system tests
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0

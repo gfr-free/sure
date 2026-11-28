@@ -39,8 +39,14 @@ class ReportsCategoryTrendTest < ApplicationSystemTestCase
 
     within "section[data-section-key='trends_insights']" do
       click_button I18n.t("reports.trends.category_trend.select")
-      find("label", text: categories(:food_and_drink).display_name).click
-      click_button I18n.t("reports.trends.category_trend.apply")
+      # At this width the fixed bottom navigation can cover the option, and a
+      # click there opens Transactions instead.
+      option = find("label", text: categories(:food_and_drink).display_name)
+      scroll_to(option, align: :center)
+      option.click
+      apply = find_button(I18n.t("reports.trends.category_trend.apply"))
+      scroll_to(apply, align: :center)
+      apply.click
     end
 
     # Apply performs a Turbo visit that replaces the section, so re-find it in

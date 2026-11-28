@@ -35,12 +35,26 @@ module WriteTrace
       end
       return if frames.empty?
 
+      frames.reject! { |f| f.start_with?("app/middleware/") }
+      return if frames.empty?
+
       op = match[1].split.first.upcase
-      key = [ match[2].downcase, op, frames.first, frames.last ]
+      key = [ match[2].downcase, op, frames.first, entry_frame(frames) ]
       row = @rows[key]
       row[:count] += 1
-      row[:chain] ||= frames.uniq.first(12)
+      row[:chain] ||= frames.uniq
       row[:tests] << current_test if current_test && row[:tests].size < 3 && !row[:tests].include?(current_test)
+    end
+
+    # The outermost frame that names a way in: a controller action, a job, an
+    # assistant function, a rule action or a rake task. Falls back to the
+    # outermost app frame (a model the test called directly).
+    ENTRY_PREFIXES = %w[
+      app/controllers/ app/jobs/ app/models/assistant/function/ app/models/rule/action_executor/ lib/tasks/
+    ].freeze
+
+    def entry_frame(frames)
+      frames.reverse.find { |f| f.start_with?(*ENTRY_PREFIXES) && !f.include?("/concerns/") } || frames.last
     end
 
     def dump(tag)

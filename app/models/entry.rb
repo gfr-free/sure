@@ -761,10 +761,10 @@ class Entry < ApplicationRecord
   #
   # @param splits [Array<Hash>] array of { name:, amount:, category_id:, merchant_id:, tag_ids:, excluded: } hashes.
   #   merchant_id and tag_ids are optional per split and fall back to the parent's merchant / no tags.
-  # @param lock_attributes [Boolean] locks the category and merchant each split sets on its child, so
-  #   rules further down (or a later run) don't overwrite them. Tags are only ever added by rules.
-  #   A child that keeps the parent's merchant takes the parent's merchant lock instead, with or
-  #   without this flag.
+  # @param lock_attributes [Boolean] locks the category each split sets on its child, so rules
+  #   further down (or a later run) don't overwrite it. Tags are only ever added by rules.
+  #   Merchants are locked with or without this flag: a merchant of the part's own is always locked,
+  #   and a child that keeps the parent's merchant takes the parent's merchant lock.
   # @return [Array<Entry>] the created child entries
   def split!(splits, lock_attributes: false)
     total = splits.sum { |s| s[:amount].to_d }
@@ -780,12 +780,13 @@ class Entry < ApplicationRecord
           tag_ids: split_attrs[:tag_ids] || [],
           kind: entryable.try(:kind)
         )
-        locked_keys = lock_attributes ? split_attrs.slice(:category_id, :merchant_id).compact_blank.keys.map(&:to_s) : []
-        # A part that keeps the parent's merchant keeps the parent's lock on it: locked only if the
+        locked_keys = lock_attributes ? split_attrs.slice(:category_id).compact_blank.keys.map(&:to_s) : []
+        # A merchant picked for the part itself is always locked, like on a new transaction. A part
+        # that keeps the parent's merchant keeps the parent's lock on it instead: locked only if the
         # parent's merchant was chosen by hand, so an unchanged prefill never counts as a choice.
-        if child_transaction.merchant_id.present? && child_transaction.merchant_id == entryable.try(:merchant_id)
-          locked_keys.delete("merchant_id")
-          locked_keys << "merchant_id" if entryable.locked?(:merchant_id)
+        if child_transaction.merchant_id.present?
+          keeps_parent_merchant = child_transaction.merchant_id == entryable.try(:merchant_id)
+          locked_keys << "merchant_id" if !keeps_parent_merchant || entryable.locked?(:merchant_id)
         end
         if locked_keys.any?
           locked_at = Time.current

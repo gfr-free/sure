@@ -49,7 +49,7 @@ class EntrySplitTest < ActiveSupport::TestCase
     assert children.all? { |child| child.transaction.locked_attributes.empty? }
   end
 
-  test "split! passes a hand-picked parent merchant's lock on to parts that keep that merchant" do
+  test "split! locks own merchants and passes a hand-picked parent merchant's lock on to parts that keep it" do
     parent_merchant = @entry.account.family.merchants.create!(name: "Picked merchant", type: "FamilyMerchant")
     other_merchant = @entry.account.family.merchants.create!(name: "Other merchant", type: "FamilyMerchant")
     @entry.transaction.update!(merchant: parent_merchant)
@@ -63,7 +63,7 @@ class EntrySplitTest < ActiveSupport::TestCase
 
     assert kept_prefill.locked?(:merchant_id)
     assert inherited.locked?(:merchant_id)
-    assert_not own.locked?(:merchant_id), "a split that doesn't lock leaves a different merchant open"
+    assert own.locked?(:merchant_id), "a merchant of the part's own is locked even when the split doesn't lock"
   end
 
   test "split! does not lock a kept parent merchant the parent never locked" do

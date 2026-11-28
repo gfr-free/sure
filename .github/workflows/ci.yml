@@ -196,6 +196,7 @@ jobs:
             tmp/write_trace/
             coverage/.resultset.json
           if-no-files-found: warn
+          include-hidden-files: true
 
       # Encryption tests skip unless Active Record encryption is configured
       # through ENV or credentials (Encryptable.encryption_ready?), so the run
@@ -382,6 +383,7 @@ jobs:
             tmp/write_trace/
             coverage/.resultset.json
           if-no-files-found: warn
+          include-hidden-files: true
 
       - name: Keep screenshots from failed system tests
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0

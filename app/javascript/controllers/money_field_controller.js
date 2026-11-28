@@ -442,7 +442,6 @@ export default class extends Controller {
       return;
     }
 
-    let fallback;
     const afterClick = () => {
       document.removeEventListener("click", afterClick, true);
       clearTimeout(fallback);
@@ -450,7 +449,7 @@ export default class extends Controller {
       this.cancelCollapse = () => clearTimeout(this.pendingCollapse);
     };
     document.addEventListener("click", afterClick, true);
-    fallback = setTimeout(afterClick, 1000);
+    const fallback = setTimeout(afterClick, 1000);
     this.cancelCollapse = () => {
       document.removeEventListener("click", afterClick, true);
       clearTimeout(fallback);

@@ -1,0 +1,1 @@
+Fixed in e3d224b59: editing a transfer no longer changes a split fee's amount, the same way it already leaves a split part's amount alone. Unsplit fees can still be edited. Test "editing a split fee leaves its amount to the split".

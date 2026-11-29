@@ -826,6 +826,9 @@ class LoansControllerTest < ActionDispatch::IntegrationTest
     assert_select "[data-loan-rate-changes-target=rows] input:not([disabled])", count: 0
     assert_select "[data-loan-rate-changes-target=rows] button:not([disabled])", count: 0
     assert_select "[data-loan-rate-changes-target=section] button[data-action='loan-rate-changes#add']:not([disabled])", count: 0
+    # Present though disabled, so switching to a variable rate re-enables it
+    # with the row.
+    assert_select "[data-loan-rate-changes-target=rows] [data-money-field-target=toggle][disabled]", minimum: 1
   end
 
   test "a variable loan's edit form enables the rate-change section server-side" do

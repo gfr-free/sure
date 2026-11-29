@@ -118,6 +118,18 @@ class MoneyFieldCalculatorTest < ApplicationSystemTestCase
       assert_selector "button[aria-label='Add']"
       assert_selector "button[aria-label='Hide calculator']"
     end
+
+    # Each button controls its own field's row, even where fields are
+    # rendered alike (a row cloned from a template).
+    pairs = page.evaluate_script(<<~JS)
+      Array.from(document.querySelectorAll("[data-controller='money-field']")).map((field) => [
+        field.querySelector("[data-money-field-target='toggle']").getAttribute("aria-controls"),
+        field.querySelector("[data-money-field-target='operators']").id
+      ])
+    JS
+    assert_operator pairs.size, :>, 1
+    pairs.each { |controls, id| assert_equal id, controls }
+    assert_equal pairs.size, pairs.map(&:last).uniq.size
   end
 
   test "the example and the result follow the field's currency" do

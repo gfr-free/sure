@@ -425,6 +425,29 @@ class SplitsControllerTest < ActionDispatch::IntegrationTest
     assert own.locked?(:merchant_id)
   end
 
+  test "update leaves an unchanged, unlocked part merchant open when only an amount changes" do
+    @entry.transaction.update!(merchant: merchants(:amazon))
+    @entry.split!([
+      { name: "Part 1", amount: 60, category_id: nil },
+      { name: "Part 2", amount: 40, category_id: nil }
+    ])
+    ruled = @entry.child_entries.find_by!(name: "Part 2").transaction
+    ruled.update!(merchant: merchants(:netflix))
+
+    patch transaction_split_path(@entry), params: {
+      split: {
+        splits: [
+          { name: "Part 1", amount: "-70", category_id: "", merchant_id: merchants(:amazon).id },
+          { name: "Part 2", amount: "-30", category_id: "", merchant_id: merchants(:netflix).id }
+        ]
+      }
+    }
+
+    part_two = @entry.reload.child_entries.find_by!(name: "Part 2").transaction
+    assert_equal merchants(:netflix).id, part_two.merchant_id
+    assert_not part_two.locked?(:merchant_id)
+  end
+
   test "create passes a prefilled parent merchant on to the split as sent" do
     @entry.transaction.update!(merchant: merchants(:amazon))
 

@@ -80,6 +80,25 @@ class EntrySplitTest < ActiveSupport::TestCase
     assert own.locked?(:merchant_id)
   end
 
+  test "resplit! keeps the lock state of merchants the parts already had" do
+    rule_merchant = @entry.account.family.merchants.create!(name: "Rule merchant", type: "FamilyMerchant")
+    picked_merchant = @entry.account.family.merchants.create!(name: "Picked merchant", type: "FamilyMerchant")
+    new_merchant = @entry.account.family.merchants.create!(name: "New merchant", type: "FamilyMerchant")
+    ruled, picked = @entry.split!([ { name: "A", amount: 60 }, { name: "B", amount: 40 } ]).map(&:transaction)
+    ruled.update!(merchant: rule_merchant)
+    picked.update!(merchant: picked_merchant)
+    picked.lock_attr!(:merchant_id)
+
+    assert @entry.resplit!([
+      { name: "A", amount: 50, merchant_id: rule_merchant.id },
+      { name: "B", amount: 30, merchant_id: picked_merchant.id },
+      { name: "C", amount: 20, merchant_id: new_merchant.id }
+    ])
+
+    locks = @entry.reload.child_entries.to_h { |child| [ child.name, child.transaction.locked?(:merchant_id) ] }
+    assert_equal({ "A" => false, "B" => true, "C" => true }, locks)
+  end
+
   test "resplit! keeps passing the parent's merchant lock on" do
     parent_merchant = @entry.account.family.merchants.create!(name: "Picked merchant", type: "FamilyMerchant")
     @entry.transaction.update!(merchant: parent_merchant)

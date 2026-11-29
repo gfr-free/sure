@@ -259,6 +259,30 @@ export default function evaluateAmountExpression(value, options = {}) {
   return result
 }
 
+// True when the text contains a binary operator ("12+4", and also the
+// unfinished "12+"), not a single, possibly signed, amount. Says nothing
+// about validity; evaluateAmountExpression decides that.
+export function isAmountExpression(value) {
+  if (typeof value !== "string") return false
+
+  const tokens = tokenize(value.trim())
+  return tokens !== null && tokens.length > 1
+}
+
+// A single plain number ("0.123456789012345678", "12,5") as dot text, or null
+// for anything else (an expression, grouping). An unrounded field submits
+// such text as typed rather than through a JS number, which keeps only about
+// 16 significant digits, so a share quantity with 18 decimals is not shortened.
+const PLAIN_NUMBER = /^([+-]?)(\d+)(?:[.,](\d+))?$/
+
+export function plainNumberText(text) {
+  const match = typeof text === "string" ? text.trim().match(PLAIN_NUMBER) : null
+  if (!match) return null
+
+  const sign = match[1] === "-" ? "-" : ""
+  return match[3] === undefined ? `${sign}${match[2]}` : `${sign}${match[2]}.${match[3]}`
+}
+
 // toFixed rounds away IEEE-754 float drift (e.g. "0.1+0.2" evaluates to
 // 0.30000000000000004) but, unlike Number/String round-tripping, never
 // switches to exponential notation for very small magnitudes — that only
@@ -289,9 +313,24 @@ export function formatUnroundedAmount(amount) {
 // "12,50" would flip back to "12.50" the instant the field is normalized —
 // exported as a pure function (no DOM) so the round trip is covered by a
 // plain unit test rather than only trusted to work inside a real browser.
+// toFixed rounds the binary value, so a half that the float stores a little
+// below (16.805 is 16.80499...) rounds down: 12,505+4,3 gave 16,80. Shifting
+// the decimal point in the number's shortest text ("16.805e2" = 1680.5)
+// rounds the amount as written, halves away from zero.
+export function formatFixedAmount(amount, precision) {
+  const magnitude = Math.abs(amount)
+  const text = String(magnitude)
+  if (text.includes("e")) return amount.toFixed(precision)
+
+  const shifted = Math.round(Number(`${text}e${precision}`))
+  const rounded = Number(`${shifted}e-${precision}`)
+  if (!Number.isFinite(rounded)) return amount.toFixed(precision)
+  return (amount < 0 && rounded !== 0 ? -rounded : rounded).toFixed(precision)
+}
+
 export function formatAmountForDisplay(amount, precision, raw) {
   const formatted =
-    precision === null ? formatUnroundedAmount(amount) : amount.toFixed(precision)
+    precision === null ? formatUnroundedAmount(amount) : formatFixedAmount(amount, precision)
   return typeof raw === "string" && raw.includes(",")
     ? formatted.replace(".", ",")
     : formatted

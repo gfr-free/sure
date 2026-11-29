@@ -37,6 +37,10 @@ function storeCalculatorOpen(open) {
 // the click that follows it (on touch, the synthetic mouse events come later).
 const POINTER_CLICK_GRACE_MS = 700;
 
+// Ids for the operator rows, given out on the client so a field cloned from a
+// <template> (a repeated form row) does not share its row's id with others.
+let operatorsIdCount = 0;
+
 // Connects to data-controller="money-field"
 // when currency select change, update the input value with the correct placeholder and step
 export default class extends Controller {
@@ -574,6 +578,8 @@ export default class extends Controller {
   #renderCalculator() {
     if (!this.hasOperatorsTarget) return;
 
+    this.operatorsId ??= `money-field-operators-${++operatorsIdCount}`;
+    this.operatorsTarget.id = this.operatorsId;
     const expanded = calculatorOpen && this.focused;
     this.operatorsTarget.toggleAttribute("data-expanded", expanded);
     this.operatorsTarget.inert = !expanded;
@@ -583,6 +589,7 @@ export default class extends Controller {
         : this.placeholderValue;
 
     if (!this.hasToggleTarget) return;
+    this.toggleTarget.setAttribute("aria-controls", this.operatorsId);
     this.toggleTarget.setAttribute("aria-expanded", String(expanded));
     const label = expanded ? this.hideLabelValue : this.showLabelValue;
     if (label) this.toggleTarget.setAttribute("aria-label", label);

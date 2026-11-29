@@ -1,0 +1,47 @@
+2026-11-29T13:12:32.1250673Z test/system/cash_flow_sort_test.rb
+2026-11-29T13:12:32.1250907Z test/system/category_filter_cascading_test.rb
+2026-11-29T13:12:32.1251147Z test/system/chart_touch_test.rb
+2026-11-29T13:12:32.1251360Z test/system/confirm_dialog_test.rb
+2026-11-29T13:12:32.1251500Z test/system/dark_theme_test.rb
+2026-11-29T13:12:32.1251636Z test/system/dashboard_customize_test.rb
+2026-11-29T13:12:32.1251781Z test/system/dialog_back_test.rb
+2026-11-29T13:12:32.1251930Z test/system/find_my_bills_test.rb
+2026-11-29T13:12:32.1252067Z test/system/goals_form_test.rb
+2026-11-29T13:12:32.1252200Z test/system/imports_test.rb
+2026-11-29T13:12:32.1252329Z test/system/mfa_verify_test.rb
+2026-11-29T13:12:32.1252475Z test/system/money_field_operators_test.rb
+2026-11-29T13:12:32.1252648Z test/system/onchain_wallets_test.rb
+2026-11-29T13:12:32.1252790Z test/system/portfolios_test.rb
+2026-11-29T13:12:32.1252945Z test/system/recurring_transaction_frequency_test.rb
+2026-11-29T13:12:32.1253118Z test/system/reports_category_trend_test.rb
+2026-11-29T13:12:32.1253262Z test/system/rules_test.rb
+2026-11-29T13:12:32.1253413Z test/system/settings/categorization_provider_test.rb
+2026-11-29T13:12:32.1253581Z test/system/settings_test.rb
+2026-11-29T13:12:32.1253717Z test/system/sidebar_sparklines_test.rb
+2026-11-29T13:12:32.1253869Z test/system/sortable_list_autoscroll_test.rb
+2026-11-29T13:12:32.1254028Z test/system/trade_republic_qr_login_test.rb
+2026-11-29T13:12:32.1254201Z test/system/transaction_currency_totals_test.rb
+2026-11-29T13:12:32.1254381Z test/system/transaction_quick_category_create_test.rb
+2026-11-29T13:12:32.1254545Z test/system/transactions_test.rb
+2026-11-29T13:12:34.6373022Z ≈ tailwindcss v4.1.8
+2026-11-29T13:12:34.6373247Z 
+2026-11-29T13:12:35.2615526Z Done in 624ms
+2026-11-29T13:12:42.5579507Z Run options: --seed 23573
+2026-11-29T13:12:42.5579735Z 
+2026-11-29T13:12:42.5579809Z # Running:
+2026-11-29T13:12:42.5579906Z 
+2026-11-29T13:12:42.5579969Z Capybara starting Puma...
+2026-11-29T13:12:42.5580131Z * Version 7.2.1, codename: On The Corner
+2026-11-29T13:12:42.5580304Z * Min threads: 0, max threads: 4
+2026-11-29T13:12:42.5581146Z * Listening on http://127.0.0.1:40687
+2026-11-29T13:15:17.2137708Z ...........................................................INFO  2026-11-29T13:15:17.213Z pid=3714 tid=3kpm: Sidekiq 8.0.5 connecting to Redis with options {size: 10, pool_name: "internal", url: "redis://localhost:6379"}
+2026-11-29T13:16:52.2942061Z ..................................................[Screenshot Image]: /home/runner/work/sure/sure/tmp/screenshots/failures_test_the_category_trend_controls_work_at_a_mobile_width.png 
+2026-11-29T13:16:52.4466181Z F
+2026-11-29T13:16:52.4467551Z 
+2026-11-29T13:16:52.4467789Z Failure:
+2026-11-29T13:16:52.4468320Z ReportsCategoryTrendTest#test_the_category_trend_controls_work_at_a_mobile_width [test/system/reports_category_trend_test.rb:48]:
+2026-11-29T13:16:52.4468815Z expected "/transactions" to match /trend_category_ids/
+2026-11-29T13:16:52.4469001Z 
+2026-11-29T13:16:52.4469138Z bin/rails test test/system/reports_category_trend_test.rb:32
+2026-11-29T13:16:52.4469361Z 
+2026-11-29T13:19:12.3101234Z ................................................................

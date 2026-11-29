@@ -12,6 +12,7 @@ const {
   default: evaluateAmountExpression,
   amountBoundViolation,
   formatAmountForDisplay,
+  formatFixedAmount,
   hasWholeNumberGrouping,
   isAmountExpression,
   precisionFromStep,
@@ -698,5 +699,25 @@ describe("isAmountExpression", () => {
 
   it("is true while an operator still waits for its operand", () => {
     assert.equal(isAmountExpression("12+"), true)
+  })
+})
+
+describe("formatFixedAmount", () => {
+  it("rounds a half up as written, though the float stores it a little below", () => {
+    assert.equal(formatFixedAmount(12.505 + 4.3, 2), "16.81")
+    assert.equal(formatFixedAmount(1.005, 2), "1.01")
+    assert.equal(formatFixedAmount(8.345, 2), "8.35")
+    assert.equal(formatFixedAmount(2.23456789, 3), "2.235")
+    assert.equal(formatFixedAmount(37.5, 0), "38")
+  })
+
+  it("rounds negative halves away from zero and never shows -0", () => {
+    assert.equal(formatFixedAmount(-1.005, 2), "-1.01")
+    assert.equal(formatFixedAmount(-0.004, 2), "0.00")
+  })
+
+  it("keeps float drift out of the result", () => {
+    assert.equal(formatFixedAmount(0.1 + 0.2, 2), "0.30")
+    assert.equal(formatFixedAmount(1e-7, 2), "0.00")
   })
 })

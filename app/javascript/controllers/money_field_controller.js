@@ -4,6 +4,7 @@ import parseAmountPaste from "utils/parse_amount_paste";
 import evaluateAmountExpression, {
   amountBoundViolation,
   formatAmountForDisplay,
+  formatFixedAmount,
   formatUnroundedAmount,
   hasWholeNumberGrouping,
   isAmountExpression,
@@ -159,7 +160,8 @@ export default class extends Controller {
     );
   }
 
-  // Only guards plain typed characters (inputType "insertText"): paste has
+  // Apart from the character filter below, only guards plain typed
+  // characters (inputType "insertText"): paste has
   // its own handling (#pasteAmount, which replaces the whole value with an
   // already-clean parse), and IME composition/autofill are left alone so
   // this never fights a browser or assistive-tech input method. Scoped to
@@ -172,6 +174,13 @@ export default class extends Controller {
   // A whole-number field (precision 0) has no decimal point, so a repeated
   // separator there is thousands grouping ("150.000.000") and is allowed.
   guardSeparator(event) {
+    // Only digits, separators, operators and spaces make an amount or an
+    // expression; anything else typed or dropped in is not entered at all.
+    const inserted = event.data ?? event.dataTransfer?.getData("text/plain") ?? "";
+    if (["insertText", "insertFromDrop"].includes(event.inputType) && /[^\d.,+\-*/\s]/.test(inserted)) {
+      event.preventDefault();
+      return;
+    }
     if (event.inputType !== "insertText" || !/[.,]/.test(event.data || "")) return;
     if (this.#fieldPrecision() === 0) return;
 
@@ -284,7 +293,7 @@ export default class extends Controller {
 
     event.preventDefault();
     this.amountTarget.value =
-      precision === null ? formatUnroundedAmount(parsed) : parsed.toFixed(precision);
+      precision === null ? formatUnroundedAmount(parsed) : formatFixedAmount(parsed, precision);
 
     // auto_submit_form listens for "change" on number inputs while validation
     // and the goal form's suggestion listen for "input", and assigning .value
@@ -374,7 +383,9 @@ export default class extends Controller {
   #renderPreview() {
     if (!this.hasPreviewTarget) return;
 
-    const raw = this.amountTarget.value;
+    // An expression still being typed ("12+4+", "12+4,") shows the result of
+    // its finished part, so the result does not blink out at each operator.
+    const raw = this.amountTarget.value.replace(/[\s+\-*/.,]+$/, "");
     let text = "";
     if (isAmountExpression(raw) && !this.#isUnreadAfterCurrencySwitch()) {
       const result = evaluateAmountExpression(raw, this.#readOptions());
@@ -524,7 +535,7 @@ export default class extends Controller {
     if (result === null) return;
 
     const canonical =
-      precision === null ? formatUnroundedAmount(result) : result.toFixed(precision);
+      precision === null ? formatUnroundedAmount(result) : formatFixedAmount(result, precision);
     event.formData.set(this.amountTarget.name, canonical);
   }
 

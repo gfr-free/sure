@@ -48,11 +48,25 @@ class MoneyFieldCalculatorTest < ApplicationSystemTestCase
     amount.send_keys "4.30"
     assert_selector "[data-money-field-target='preview']", exact_text: "= 16.80"
 
+    # The next operator keeps the result of the finished part on screen.
+    find("button[aria-label='Add']").click
+    assert_selector "[data-money-field-target='preview']", exact_text: "= 16.80"
+    amount.send_keys :backspace
+
     find("button[aria-label='Calculate']").click
 
     assert_selector("[data-money-field-target='amount']") { |input| input.value == "16.80" }
     assert_selector "[data-money-field-target='amount']:focus"
     assert_selector "[data-money-field-target='preview']", text: "", exact_text: true, visible: :all
+  end
+
+  test "letters and other text are not entered into the amount" do
+    amount = find("[data-money-field-target='amount']")
+    amount.click
+    amount.send_keys "12abc+4€x.5"
+
+    assert_selector("[data-money-field-target='amount']") { |input| input.value == "12+4.5" }
+    assert_selector "[data-money-field-target='preview']", exact_text: "= 16.50"
   end
 
   test "remembers an open calculator for the next amount field" do

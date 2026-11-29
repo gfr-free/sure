@@ -329,6 +329,7 @@ class EntrySplitTest < ActiveSupport::TestCase
     assert_not sent_again.transaction.locked?(:merchant_id), "an unchanged prefill of an unlocked parent merchant is no choice"
     assert_not left_out.transaction.locked?(:merchant_id)
     assert own.transaction.locked?(:merchant_id)
+    assert_not own.transaction.locked?(:locked_attributes), "the lock list split! set is no choice of its own"
 
     @entry.unsplit!
     @entry.transaction.reload.lock_attr!(:merchant_id)

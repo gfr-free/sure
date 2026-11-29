@@ -723,17 +723,17 @@ class Entry < ApplicationRecord
     end
   end
 
-  # Values a split part can take from its parent (entries and transactions
-  # columns). A part gets them whatever the person entered, so they aren't
-  # locked as the person's choice; the merchant joins them when a part keeps
-  # the parent's merchant and the parent hadn't locked it
-  # (split_inherits_unlocked_merchant?). Kept in step with the "inherited" groups of
-  # Entry::SplitInheritance where that lands; listing a column split! doesn't
-  # copy yet is harmless, since only saved changes are locked.
+  # Columns (entries and transactions) that finish_user_created! never locks
+  # on a new split part. Most come from the parent whatever the person
+  # entered. The merchant is here because split! already decided its lock
+  # (a merchant picked for the part is locked, a kept one follows the parent).
+  # Kept in step with the "inherited" groups of Entry::SplitInheritance where
+  # that lands; listing a column split! doesn't copy yet is harmless, since
+  # only saved changes are locked.
   SPLIT_INHERITED_ATTRIBUTES = %w[
     account_id currency date import_id import_locked
     reconciled_at reconciled_by_statement_id reconciled_status
-    extra investment_activity_label kind
+    extra investment_activity_label kind merchant_id
   ].freeze
 
   def split_parent?
@@ -812,8 +812,9 @@ class Entry < ApplicationRecord
   #
   # @param splits [Array<Hash>] array of { name:, amount:, category_id:, merchant_id:, tag_ids:, excluded: } hashes.
   #   merchant_id and tag_ids are optional per split and fall back to the parent's merchant / no tags.
-  # @param lock_attributes [Boolean] locks the category and merchant each split sets on its child, so
-  #   rules further down (or a later run) don't overwrite them. Tags are only ever added by rules.
+  # @param lock_attributes [Boolean] locks the category each split sets on its child, so rules further
+  #   down (or a later run) don't overwrite it. The merchant lock doesn't depend on it (see below).
+  #   Tags are only ever added by rules.
   # @return [Array<Entry>] the created child entries
   def split!(splits, lock_attributes: false)
     total = splits.sum { |s| s[:amount].to_d }
@@ -829,9 +830,17 @@ class Entry < ApplicationRecord
           tag_ids: split_attrs[:tag_ids] || [],
           kind: entryable.try(:kind)
         )
-        if lock_attributes
+        locked_keys = lock_attributes ? split_attrs.slice(:category_id).compact_blank.keys.map(&:to_s) : []
+        # A merchant picked for the part itself is always locked, like on a new transaction. A part
+        # that keeps the parent's merchant keeps the parent's lock on it instead: locked only if the
+        # parent's merchant was chosen by hand, so an unchanged prefill never counts as a choice.
+        if child_transaction.merchant_id.present?
+          keeps_parent_merchant = child_transaction.merchant_id == entryable.try(:merchant_id)
+          locked_keys << "merchant_id" if !keeps_parent_merchant || entryable.locked?(:merchant_id)
+        end
+        if locked_keys.any?
           locked_at = Time.current
-          child_transaction.locked_attributes = split_attrs.slice(:category_id, :merchant_id).compact_blank.keys.index_with { locked_at }
+          child_transaction.locked_attributes = locked_keys.index_with { locked_at }
         end
 
         child_entries.create!(
@@ -845,10 +854,7 @@ class Entry < ApplicationRecord
           import_locked: import_locked,
           excluded: TRUTHY_VALUES.include?(split_attrs[:excluded]),
           entryable: child_transaction
-        ).tap do |child|
-          child.split_inherited_attributes = SPLIT_INHERITED_ATTRIBUTES +
-            (split_inherits_unlocked_merchant?(child_transaction) ? %w[merchant_id] : [])
-        end
+        ).tap { |child| child.split_inherited_attributes = SPLIT_INHERITED_ATTRIBUTES }
       end
 
       update!(excluded: true)
@@ -1137,17 +1143,6 @@ class Entry < ApplicationRecord
     #
     # Explicit transaction + lock!, not with_lock: Entry#transaction is the delegated_type
     # accessor for the Transaction entryable, so with_lock silently never yields.
-    # A part that keeps the parent's merchant (prefilled in the dialog, sent
-    # again, or left out in the API) takes the parent's lock on it: locked only
-    # if the parent's merchant was chosen by hand. A merchant picked for the
-    # part itself is the person's choice and is locked like on a new transaction.
-    def split_inherits_unlocked_merchant?(child_transaction)
-      parent_merchant_id = entryable.try(:merchant_id)
-      parent_merchant_id.present? &&
-        child_transaction.merchant_id == parent_merchant_id &&
-        !entryable.locked?(:merchant_id)
-    end
-
     def with_split_lock
       self.class.transaction do
         txn = entryable if entryable.is_a?(Transaction)

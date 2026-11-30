@@ -96,7 +96,7 @@ class SplitsController < ApplicationController
     end
 
     def split_params
-      params.require(:split).permit(splits: [ :name, :amount, :category_id, :merchant_id, :excluded, tag_ids: [] ])
+      params.require(:split).permit(splits: [ :part_id, :name, :amount, :category_id, :merchant_id, :excluded, tag_ids: [] ])
     end
 
     def set_form_options
@@ -116,6 +116,9 @@ class SplitsController < ApplicationController
 
       raw_splits.map do |s|
         {
+          # The edit dialog names the part each row came from; resplit! only matches it against
+          # the parent's own parts, so it decides nothing but that part's merchant lock.
+          part_id: s[:part_id].presence,
           name: s[:name],
           amount: s[:amount].to_d * -1,
           excluded: s[:excluded],

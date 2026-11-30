@@ -11,6 +11,7 @@ Two follow-ups from the calculator work:
 
 - `amountBoundViolation` takes the raw text and checks min/max against the amount as it will be submitted (`fixedAmountText`, the same rounding the submit uses). The money field passes its raw value.
 - The input filter keeps parentheses. The expression parser does not support them, so "2*(3+4)" stays visible and the field is marked invalid, like any other unsupported expression. Nothing typed is changed behind the user's back.
+- Input the field ignores or cannot read now says so. A letter or a second decimal point in one number used to be dropped without any feedback. The result slot next to the amount now shows a short hint in red ("Numbers and + − × ÷ only", "One decimal point per number") for 2.5 seconds or until the next accepted key. While the text cannot be evaluated, it shows "Not a valid amount" (or "Parentheses aren't supported"). The slot is an `aria-live` region, and it reuses the space already reserved for the result, so the field keeps its size. Texts are added for every locale that already has the calculator strings.
 
 ## Screenshots
 
@@ -26,6 +27,11 @@ New transaction, "2*(3+4)" typed with the calculator open:
 |---|---|
 | ![before](https://raw.githubusercontent.com/gfr-free/sure/pr-screenshots/issue-5944/before-parentheses.png) | ![after](https://raw.githubusercontent.com/gfr-free/sure/pr-screenshots/issue-5944/after-parentheses.png) |
 
+Hints for a letter, a second decimal point and parentheses, with the calculator closed and open:
+
+![hints, calculator closed](https://raw.githubusercontent.com/gfr-free/sure/pr-screenshots/issue-5944/hints-closed.png)
+![hints, calculator open](https://raw.githubusercontent.com/gfr-free/sure/pr-screenshots/issue-5944/hints-open.png)
+
 Field sizes are unchanged: this PR touches no markup or CSS. Measured in the browser, the amount field on the new transaction form is 518 × 102 px before and after.
 
 ## Owner decisions
@@ -35,6 +41,6 @@ Field sizes are unchanged: this PR touches no markup or CSS. Measured in the bro
 
 ## Validation
 
-- New tests: JS unit test for bounds on the raw digits (0.0049999999999999999999 against min 0.01, 1.005 against max 1), system test that Enter before blur on the goal consume form is blocked and nothing is recorded, system test that parentheses stay and mark the amount invalid.
-- Locally green: JS unit tests (324), goals form and money field calculator system tests (21 runs). RuboCop and Biome clean.
+- New tests: system tests for the three hints (shown, replaced by the next accepted key, fading on their own), JS unit test for bounds on the raw digits (0.0049999999999999999999 against min 0.01, 1.005 against max 1), system test that Enter before blur on the goal consume form is blocked and nothing is recorded, system test that parentheses stay and mark the amount invalid.
+- Locally green: JS unit tests (324), goals form and money field calculator system tests (21 runs). RuboCop, erb_lint, Biome and the i18n test clean.
 - Full CI green on a copy of the branch, except `scan_ruby`: bundler-audit reports today's websocket-driver advisory (GHSA-pf93-24xc-xgxc), which affects main the same way and is not touched by this PR.

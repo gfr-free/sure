@@ -1,4 +1,4 @@
-> **Stacked PR.** Base is `stack/transfer-form-keeps-entries` (= head of #5850, which sits on #5833). Review #5833 and #5850 first; once they land, this PR can be retargeted to `main` and shows only its own part. Overlaps #5938 (calculator button) in four files: the money field controller and partial, the amount helpers and their JS tests. Both PRs round with the same `formatFixedAmount`; whichever lands second is rebased onto the other, keeping one rounding helper and the operator row from #5938.
+> **Stacked PR.** Base is `stack/transfer-form-keeps-entries` (= head of #5850, which sits on #5833). Review #5833 and #5850 first; once they land, this PR can be retargeted to `main` and shows only its own part. Includes `main` with #5938 (calculator button): the decimal fields use its operator row and its rounding helper (`fixedAmountText`), so there is one rounding for every field.
 
 ## Problem
 
@@ -20,7 +20,7 @@
 ## Owner decisions
 
 - Build on #5850 so the decimal fields share the money field's parsing, paste handling and raw value option.
-- Keep #5833, #5850 and #5938 as separate PRs; no calculator code in this one.
+- Keep #5833, #5850 and #5938 as separate PRs; no calculator code of its own in this one.
 - Integer fields keep the plain number input.
 
 ## Validation

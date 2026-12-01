@@ -12,6 +12,10 @@
    amount_min = options[:min] || -99999999999999
    amount_max = options[:max] || 99999999999999
    amount_placeholder = options[:placeholder] || "100"
+   # calculator: false is for settings, rates and limits, where nobody adds
+   # anything up: no button, no operator row and no result slot. A typed
+   # expression is still evaluated on blur.
+   calculator = options[:calculator] != false
    # A caller's own placeholder can carry meaning (e.g. "blank: whole
    # balance"), so the example expression only replaces the default one.
    # Focus, pointer and Turbo morph events drive the calculator row; see
@@ -107,11 +111,11 @@
           **options.slice(:name) %>
       </div>
 
-      <%# Why the text cannot be read, or why a keystroke was not taken. On its
-          own line under the amount, so a long expression and a long hint both
-          stay whole; in a narrow field it shares the result's line. It takes no
-          space while empty. %>
-      <p class="peer order-last basis-full text-xs text-destructive empty:hidden pointer-coarse:group-data-calculator-open/money-field:hidden @max-sm:grow @max-sm:basis-[calc(100%-var(--spacing)*21)]"
+      <%# Why the text cannot be read, or why a keystroke was not taken. Always
+          on its own line under the amount, so neither the hint nor the amount
+          is squeezed, even in a narrow column. It takes no space while
+          empty. %>
+      <p class="peer order-last basis-full text-xs text-destructive empty:hidden pointer-coarse:group-data-calculator-open/money-field:hidden"
          aria-live="polite"
          data-money-field-target="hint"></p>
 
@@ -119,20 +123,24 @@
           shows in the operator bar instead while that is open (see below). Its width stays
           reserved while empty so the toggle and currency don't move when a
           result appears. In a narrow field (a phone, or a narrow column) it
-          moves to the line under the amount, right of any hint, so a long
+          moves to the line under the amount (under any hint), so a long
           expression keeps the full width of the row. %>
+      <% if calculator %>
       <span class="min-w-20 text-right text-sm text-success tabular-nums privacy-sensitive pointer-coarse:group-data-calculator-open/money-field:hidden @max-sm:order-last @max-sm:ml-auto @max-sm:peer-empty:basis-full @max-sm:empty:hidden"
             aria-live="polite"
             data-money-field-target="preview"></span>
+      <% end %>
 
       <%# Rendered (disabled) for a disabled field too, so a form that enables
           the field later gets the button back with it. %>
       <%# Negative margins: the button (28px, 44px on touch screens) is taller
           than the text line, and the field should keep the height it has
           without the button. %>
+      <% if calculator %>
       <%= render DS::Button.new(disabled: options[:disabled], variant: :icon, icon: "calculator", size: :sm, class: "-my-1 pointer-coarse:-my-3",
             data: { "money-field-target": "toggle", action: "mousedown->money-field#keepFocus click->money-field#toggleCalculator" },
             aria: { label: t(".calculator_show"), expanded: "false" }) %>
+      <% end %>
 
       <% unless options[:hide_currency] %>
         <div>
@@ -180,6 +188,7 @@
         however narrow it is, and the buttons stay large enough to tap.
         -mt-1 takes back the field body's gap, so the closed row adds no
         height. %>
+    <% if calculator %>
     <div class="-mt-1 grid grid-rows-[0fr] transition-[grid-template-rows] duration-200 motion-reduce:transition-none data-[expanded]:grid-rows-[1fr]
                 pointer-coarse:fixed pointer-coarse:inset-x-0 pointer-coarse:bottom-(--money-field-keyboard-inset,0px) pointer-coarse:z-50 pointer-coarse:mt-0 pointer-coarse:bg-container pointer-coarse:border-t pointer-coarse:border-secondary pointer-coarse:shadow-lg pointer-coarse:not-data-[expanded]:hidden"
          data-money-field-target="operators"
@@ -201,5 +210,6 @@
         </div>
       </div>
     </div>
+    <% end %>
   </div>
 </div>

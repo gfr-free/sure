@@ -54,6 +54,8 @@ export default class extends Controller {
     max: Number,
     invalidMessage: String,
     rejectedCharacterHint: String,
+    rejectedNumberHint: String,
+    calculator: { type: Boolean, default: true },
     secondSeparatorHint: String,
     invalidExpressionHint: String,
     minMessage: String,
@@ -204,6 +206,11 @@ export default class extends Controller {
     const typedOrDropped = ["insertText", "insertFromDrop"].includes(event.inputType);
     const raw = event.data ?? event.dataTransfer?.getData("text/plain") ?? "";
     const inserted = normalizeOperators(raw);
+    if (typedOrDropped && !this.calculatorValue && this.#rejectsAsNumber(event.target, inserted)) {
+      event.preventDefault();
+      this.#showHint(this.rejectedNumberHintValue);
+      return;
+    }
     if (typedOrDropped && /[^\d.,+\-*/\s()]/.test(inserted)) {
       event.preventDefault();
       this.#showHint(this.rejectedCharacterHintValue);
@@ -234,6 +241,14 @@ export default class extends Controller {
 
     event.preventDefault();
     this.#showHint(this.secondSeparatorHintValue);
+  }
+
+  // A field without the calculator takes a plain number: digits,
+  // separators and a minus sign in front, no operators or parentheses.
+  #rejectsAsNumber(input, inserted) {
+    if (/[^\d.,\-\s]/.test(inserted)) return true;
+    const start = input.selectionStart ?? input.value.length;
+    return inserted.includes("-") && (start > 0 || inserted.lastIndexOf("-") > 0);
   }
 
   handleCurrencyChange(e) {

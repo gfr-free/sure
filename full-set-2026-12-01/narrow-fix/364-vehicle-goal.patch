@@ -1,0 +1,31 @@
+diff --git a/app/views/goals/_form.html.erb b/app/views/goals/_form.html.erb
+index 47764d21d..c38eca521 100644
+--- a/app/views/goals/_form.html.erb
++++ b/app/views/goals/_form.html.erb
+@@ -68,7 +68,9 @@
+     <%# Flex, not a two-column grid. A reserve hides the date, and a hidden grid
+         cell still holds its column, which left the amount at half the width of
+         the months field above it. Flex children share whatever is visible. %>
+-    <div class="flex gap-3 items-start">
++    <%# Below sm the amount and the date each take a line; half a phone left
++        the amount's input only a few pixels. %>
++    <div class="flex flex-col sm:flex-row gap-3 sm:items-start">
+       <div data-goal-kind-target="amountField" class="flex-1 min-w-0">
+         <%= f.money_field :target_amount,
+                           label: t("goals.form.fields.target_amount"),
+diff --git a/app/views/vehicles/_form.html.erb b/app/views/vehicles/_form.html.erb
+index 0c148ebf7..ec064a7c4 100644
+--- a/app/views/vehicles/_form.html.erb
++++ b/app/views/vehicles/_form.html.erb
+@@ -30,7 +30,10 @@
+       </div>
+ 
+       <% unless account.linked? %>
+-        <div class="flex items-center gap-2">
++        <%# One field per line on a phone, where half the width left the
++            price's input only a few pixels; from sm up the price and the
++            purchase date (shown once the account exists) share the row. %>
++        <div class="grid grid-cols-1 <%= "sm:grid-cols-2" if account.persisted? %> gap-2">
+           <%= vehicle_form.money_field :initial_balance,
+                                      label: t("vehicles.form.purchase_price"),
+                                      currency_value_override: account.currency,

@@ -19,7 +19,7 @@
       end
     %>
     <%= tag.div class: class_names(action_value_classes, { "hidden": action.executor.type == "function" }),
-                data: { rule__actions_target: "actionValue" } do %>
+                data: { rule__actions_target: "actionValue", value_name: form.field_name(:value), value_id: form.field_id(:value) } do %>
       <%# Initial rendering based on the action executor type. %>
       <%# Subsequent renders are injected by the Stimulus controller, which uses the templates from below. %>
       <% unless action.executor.type == "split" %>
@@ -62,18 +62,6 @@
     <span class="font-medium text-primary uppercase text-xs"><%= t("rules.actions.to_label") %></span>
     <%= form.select :value, [], {} %>
   </template>
-
-  <%# One blank picker per kind (category, merchant), cloned when the action type changes to one that uses it. %>
-  <% rule.action_executors.select(&:picker).uniq(&:picker).each do |executor| %>
-    <template data-rule--actions-target="pickerTemplate" data-picker="<%= executor.picker %>">
-      <span class="font-medium text-primary uppercase text-xs"><%= t("rules.actions.to_label") %></span>
-      <%= render "rule/value_picker",
-            form: form,
-            rule: rule,
-            picker: executor.picker,
-            records: rule.option_list([ :action_picker, executor.key ]) { executor.picker_records } %>
-    </template>
-  <% end %>
 
   <template data-rule--actions-target="multiSelectTemplate">
     <span class="font-medium text-primary uppercase text-xs"><%= t("rules.actions.to_label") %></span>

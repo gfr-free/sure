@@ -1,4 +1,5 @@
 import { Controller } from "@hotwired/stimulus";
+import { buildRuleValuePicker } from "utils/rule_value_picker";
 
 // Connects to data-controller="rule--conditions"
 export default class extends Controller {
@@ -10,7 +11,6 @@ export default class extends Controller {
     "subConditionTemplate",
     "subConditionsList",
     "plainValueTemplate",
-    "pickerTemplate",
   ];
 
   connect() {
@@ -79,16 +79,14 @@ export default class extends Controller {
     return this.filterValueTarget.querySelector('[name$="[value]"]');
   }
 
-  // Category and merchant use the transaction form's searchable pickers,
-  // rendered blank by the server; the picker's controller connects once the
-  // clone is in the document.
+  // Category and merchant use the transaction form's searchable pickers; the
+  // picker's controller connects once the clone is in the document.
   #buildPickerFor(picker) {
-    const pickerTemplate = this.pickerTemplateTargets.find(
-      (template) => template.dataset.picker === picker,
+    const pickerEl = buildRuleValuePicker(
+      this.filterValueTarget,
+      `condition-${picker}`,
     );
-    if (!pickerTemplate) return;
-
-    this.filterValueTarget.replaceChildren(pickerTemplate.content.cloneNode(true));
+    if (pickerEl) this.filterValueTarget.replaceChildren(pickerEl);
   }
 
   // A picker replaced the plain field; put a plain one back for the select
@@ -159,8 +157,14 @@ export default class extends Controller {
 
     if (this.valuelessOperatorsValue.includes(operator)) {
       this.filterValueTarget.classList.add("hidden");
-      // Clear the value since it's not needed
-      if (this.valueInputEl) {
+      // Clear the value since it's not needed. A picker is swapped for a
+      // blank one, so it doesn't keep showing a choice it no longer posts.
+      const picker = this.filterValueTarget.querySelector(
+        "[data-rule-value-picker]",
+      );
+      if (picker) {
+        this.#buildPickerFor(picker.dataset.ruleValuePicker);
+      } else if (this.valueInputEl) {
         this.valueInputEl.value = "";
       }
     } else {

@@ -65,6 +65,22 @@ class RulesControllerTest < ActionDispatch::IntegrationTest
     assert_select "[data-rule--conditions-target='filterValue'] select[name$='[value]']", count: 0
     # Each category picker on the page gets its own trigger id.
     assert_select "#category_id_trigger", count: 0
+    # Blank pickers for new rows are rendered once per form, not per row.
+    assert_select "template[data-rule-picker-template]", count: 4
+  end
+
+  test "edit labels a saved merchant condition the user can't list" do
+    rule = @user.family.rules.create!(
+      name: "Hidden merchant",
+      resource_type: "transaction",
+      conditions: [ Rule::Condition.new(condition_type: "transaction_merchant", operator: "=", value: SecureRandom.uuid) ],
+      actions: [ Rule::Action.new(action_type: "exclude_transaction") ]
+    )
+
+    get edit_rule_url(rule)
+
+    assert_select "[data-rule-value-picker='merchant'] [data-merchant-select-target='selectionContainer']",
+      text: I18n.t("rules.value_picker.unavailable")
   end
 
   test "rejects a category action saved from the form without a category" do

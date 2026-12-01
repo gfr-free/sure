@@ -41,10 +41,11 @@ class Rule::Action < ApplicationRecord
   }
 
   # The form's category and merchant pickers start empty, unlike a plain select
-  # that always has its first option chosen, so a user must pick one.
+  # that always has its first option chosen, so a user must pick one. An older
+  # action that was saved blank stays valid until its type changes.
   validates :value, presence: true, if: -> {
     Current.user && value.blank? && picker_action? &&
-      (new_record? || will_save_change_to_value? || will_save_change_to_action_type?)
+      (new_record? || value_was.present? || will_save_change_to_action_type?)
   }
 
   # Pre-seed (watermark): when an EMAIL_NOTIFICATION action is created — on a
@@ -127,7 +128,7 @@ class Rule::Action < ApplicationRecord
   def picker_fallback_label
     return if value.blank? || picker_records.any? { |record| record.id.to_s == value.to_s }
 
-    options&.find { |_label, id| id.to_s == value.to_s }&.first
+    options&.find { |_label, id| id.to_s == value.to_s }&.first || I18n.t("rules.value_picker.unavailable")
   end
 
   def claimed_attributes

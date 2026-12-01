@@ -1,4 +1,5 @@
 import { Controller } from "@hotwired/stimulus";
+import { buildRuleValuePicker } from "utils/rule_value_picker";
 
 // Connects to data-controller="rule--actions"
 export default class extends Controller {
@@ -7,7 +8,6 @@ export default class extends Controller {
     "destroyField",
     "actionValue",
     "selectTemplate",
-    "pickerTemplate",
     "multiSelectTemplate",
     "textTemplate",
     "splitTemplate"
@@ -94,16 +94,18 @@ export default class extends Controller {
     this.actionValueTarget.classList.remove("hidden");
   }
 
-  // Category and merchant use the transaction form's searchable pickers. Each
-  // kind is rendered blank by the server; its Stimulus controller connects
-  // once the clone is in the document.
+  // Category and merchant use the transaction form's searchable pickers; the
+  // picker's Stimulus controller connects once the clone is in the document.
   #buildPickerFor(picker) {
-    const pickerTemplate = this.pickerTemplateTargets.find(
-      (template) => template.dataset.picker === picker,
+    const pickerEl = buildRuleValuePicker(
+      this.actionValueTarget,
+      `action-${picker}`,
     );
-    if (!pickerTemplate) return;
+    if (!pickerEl) return;
 
-    this.actionValueTarget.appendChild(pickerTemplate.content.cloneNode(true));
+    const toLabel = this.selectTemplateTarget.content.querySelector("span");
+    if (toLabel) this.actionValueTarget.appendChild(toLabel.cloneNode(true));
+    this.actionValueTarget.appendChild(pickerEl);
     this.actionValueTarget.classList.remove("hidden");
   }
 

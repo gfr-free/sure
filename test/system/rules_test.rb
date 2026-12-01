@@ -398,6 +398,32 @@ class RulesTest < ApplicationSystemTestCase
     assert_operator new_rule.native.rect.x + new_rule.native.rect.width, :<=, viewport_width
   end
 
+  test "a category made in one rule picker can be picked in the others, and is empty resets the picker" do
+    visit new_rule_path(resource_type: "transaction")
+
+    within "dialog" do
+      click_on "Add action"
+      within "[data-rules-target='actionsList']" do
+        find("[data-rule-value-picker='category'] button[data-category-select-target='button']").click
+        find("input[data-category-select-target='search']").fill_in(with: "Coffee shops")
+        find("[data-category-select-target='createForm']").click
+        assert_selector "[data-rule-value-picker='category'] [data-category-select-target='selectionContainer']", text: "Coffee shops"
+      end
+
+      click_on "Add condition"
+      within "[data-rules-target='conditionsList']" do
+        find("select[name$='[condition_type]'] option[value='transaction_category']").select_option
+        pick_category("Coffee shops")
+        assert_equal Category.find_by!(name: "Coffee shops").id, find("[data-rule-value-picker] input[type='hidden']", visible: :all).value
+
+        find("select[name$='[operator]'] option[value='is_null']").select_option
+        find("select[name$='[operator]'] option[value='=']").select_option
+        assert_equal "", find("[data-rule-value-picker] input[type='hidden']", visible: :all).value
+        assert_selector "[data-category-select-target='selectionContainer']", text: I18n.t("transactions.form.category_prompt")
+      end
+    end
+  end
+
   private
     def pick_category(name)
       find("[data-rule-value-picker='category'] button[data-category-select-target='button']").click

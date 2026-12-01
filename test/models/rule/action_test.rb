@@ -51,6 +51,17 @@ class Rule::ActionTest < ActiveSupport::TestCase
     assert_not blank_name.errors.of_kind?(:value, :blank)
   end
 
+  test "an older category action saved without a value stays valid until its type changes" do
+    action = @transaction_rule.actions.create!(action_type: "set_transaction_category", value: nil)
+    Current.stubs(:user).returns(users(:family_admin))
+
+    action.value = ""
+    assert action.valid?
+
+    action.action_type = "set_transaction_merchant"
+    assert_not action.valid?
+  end
+
   test "set_transaction_category" do
     # Does not modify transactions that are locked (user edited them)
     @txn1.lock_attr!(:category_id)

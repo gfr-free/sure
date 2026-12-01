@@ -1574,6 +1574,9 @@ class RecurringTransactionTest < ActiveSupport::TestCase
     live = RecurringTransaction.create_from_transfer(build_transfer_between(source, destination, Date.new(2026, 1, 2)))
     stale.update!(last_occurrence_date: 7.months.ago.to_date)
     live.update!(last_occurrence_date: Date.current)
+    # On the 1st, the current cycle starts on `recent`, so generation has
+    # already created that occurrence.
+    live.recurring_occurrences.delete_all
 
     # The stopped series' tolerance window still covers the live series' day.
     recent = 1.month.ago.to_date.beginning_of_month + 1.day

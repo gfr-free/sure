@@ -165,7 +165,7 @@ class BudgetCategoryTest < ActiveSupport::TestCase
     dinner_club = create_bill(category: @subcategory_with_limit, amount: 120, name: "Dinner club")
     pay_bill(rent, date: @budget.start_date)
     pay_bill(rent, date: @budget.start_date - 1.month)
-    pay_bill(dinner_club, date: @budget.start_date + 1)
+    pay_bill(dinner_club, date: @budget.start_date)
 
     assert_equal 150, @parent_budget_category.bills_paid
     assert_equal 120, @subcategory_with_limit_bc.bills_paid

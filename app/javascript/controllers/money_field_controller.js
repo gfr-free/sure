@@ -296,12 +296,13 @@ export default class extends Controller {
       const rawValue = this.amountTarget.value.trim();
       if (rawValue !== "") {
         const wasUnread = this.#isUnreadAfterCurrencySwitch();
-        const parsedAmount = wasUnread
-          ? null
-          : evaluateAmountExpression(rawValue, {
-              precision: typedPrecision,
-              delimiter: this.delimiterValue,
-            });
+        const parsedAmount =
+          wasUnread || !this.#acceptsText(rawValue)
+            ? null
+            : evaluateAmountExpression(rawValue, {
+                precision: typedPrecision,
+                delimiter: this.delimiterValue,
+              });
         // Text a whole-number currency rejected but read as grouping stays
         // flagged until it is edited. Read with the new currency's rules it
         // would become valid with another meaning: "150.000*12" is rejected

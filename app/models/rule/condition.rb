@@ -98,6 +98,10 @@ class Rule::Condition < ApplicationRecord
     rule.option_list([ :condition, condition_type ]) { filter.options }
   end
 
+  def picker_records
+    rule.option_list([ :condition_picker, condition_type ]) { filter.picker_records }
+  end
+
   def operators
     filter.operators
   end

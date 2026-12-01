@@ -27,12 +27,58 @@ class RulesControllerTest < ActionDispatch::IntegrationTest
     assert_select "input[name*='[value]'][value='Starbucks']"
     assert_select "select[name*='[condition_type]'] option[selected][value='transaction_name']"
     assert_select "select[name*='[action_type]'] option[selected][value='set_transaction_category']"
-    assert_select "select[name*='[value]'] option[selected][value='#{category.id}']"
+    assert_select "[data-rule-value-picker='category'] input[type='hidden'][name*='[actions_attributes]'][name$='[value]'][value='#{category.id}']"
   end
 
   test "should get edit" do
     get edit_rule_url(rules(:one))
     assert_response :success
+  end
+
+  test "edit shows category and merchant values in the transaction form's searchable pickers" do
+    category = categories(:food_and_drink)
+    merchant = merchants(:netflix)
+    rule = @user.family.rules.create!(
+      name: "Pickers",
+      resource_type: "transaction",
+      conditions: [
+        Rule::Condition.new(condition_type: "transaction_merchant", operator: "=", value: merchant.id),
+        Rule::Condition.new(condition_type: "transaction_category", operator: "=", value: category.id)
+      ],
+      actions: [
+        Rule::Action.new(action_type: "set_transaction_category", value: category.id),
+        Rule::Action.new(action_type: "set_transaction_merchant", value: merchant.id)
+      ]
+    )
+
+    get edit_rule_url(rule)
+    assert_response :success
+
+    assert_select "[data-rule-value-picker='merchant'] input[type='hidden'][name*='[conditions_attributes]'][value='#{merchant.id}']"
+    assert_select "[data-rule-value-picker='category'] input[type='hidden'][name*='[conditions_attributes]'][value='#{category.id}']"
+    assert_select "[data-rule-value-picker='category'] input[type='hidden'][name*='[actions_attributes]'][value='#{category.id}']"
+    assert_select "[data-rule-value-picker='merchant'] input[type='hidden'][name*='[actions_attributes]'][value='#{merchant.id}']"
+    assert_select "[data-rule-value-picker] [data-controller='category-select'] input[type='search']"
+    assert_select "[data-rule-value-picker] [data-controller='merchant-select'] input[type='search']"
+    # No plain select is left for these values.
+    assert_select "[data-rule--actions-target='actionValue'] select[name$='[value]']", count: 0
+    assert_select "[data-rule--conditions-target='filterValue'] select[name$='[value]']", count: 0
+    # Each category picker on the page gets its own trigger id.
+    assert_select "#category_id_trigger", count: 0
+  end
+
+  test "rejects a category action saved from the form without a category" do
+    assert_no_difference "Rule.count" do
+      post rules_url, params: {
+        rule: {
+          resource_type: "transaction",
+          conditions_attributes: { "0" => { condition_type: "transaction_name", operator: "like", value: "Coffee" } },
+          actions_attributes: { "0" => { action_type: "set_transaction_category", value: "" } }
+        }
+      }
+    end
+
+    assert_response :unprocessable_entity
   end
 
   # "Set all transactions with a name like 'starbucks' and an amount between 20 and 40 to the 'food and drink' category"

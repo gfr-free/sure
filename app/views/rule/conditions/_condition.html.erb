@@ -26,7 +26,14 @@
     <%= form.select :operator, condition.operators, { container_class: "w-full" }, data: { rule__conditions_target: "operatorSelect", action: "rule--conditions#handleOperatorChange" } %>
 
     <div data-rule--conditions-target="filterValue" class="col-span-2 w-full">
-      <% if condition.filter.type == "select" %>
+      <% if condition.filter.picker %>
+        <%= render "rule/value_picker",
+              form: form,
+              rule: rule,
+              picker: condition.filter.picker,
+              records: condition.picker_records,
+              selected_id: condition.value %>
+      <% elsif condition.filter.type == "select" %>
         <%= form.select :value, condition.options, {} %>
       <% else %>
         <% if condition.filter.type == "number" %>
@@ -44,4 +51,19 @@
     size: "sm",
     data: { action: "rule--conditions#remove", rule__conditions_destroy_param: condition.persisted? }
   ) %>
+
+  <%# Cloned by the controller when the condition type changes: a plain field to turn into a select or text input, or a blank picker per kind. %>
+  <template data-rule--conditions-target="plainValueTemplate">
+    <%= form.select :value, [], {} %>
+  </template>
+
+  <% rule.condition_filters.select(&:picker).uniq(&:picker).each do |filter| %>
+    <template data-rule--conditions-target="pickerTemplate" data-picker="<%= filter.picker %>">
+      <%= render "rule/value_picker",
+            form: form,
+            rule: rule,
+            picker: filter.picker,
+            records: rule.option_list([ :condition_picker, filter.key ]) { filter.picker_records } %>
+    </template>
+  <% end %>
 </li>

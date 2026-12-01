@@ -25,7 +25,15 @@
       <% unless action.executor.type == "split" %>
         <span class="font-medium text-primary uppercase text-xs"><%= t("rules.actions.to_label") %></span>
       <% end %>
-      <% if action.executor.type == "select" %>
+      <% if action.executor.picker %>
+        <%= render "rule/value_picker",
+              form: form,
+              rule: rule,
+              picker: action.executor.picker,
+              records: action.picker_records,
+              selected_id: action.value,
+              fallback_label: action.picker_fallback_label %>
+      <% elsif action.executor.type == "select" %>
         <%= form.select :value, action.options || [], {} %>
       <% elsif action.executor.type == "multi_select" %>
         <%= render DS::TagSelect.new(
@@ -54,6 +62,18 @@
     <span class="font-medium text-primary uppercase text-xs"><%= t("rules.actions.to_label") %></span>
     <%= form.select :value, [], {} %>
   </template>
+
+  <%# One blank picker per kind (category, merchant), cloned when the action type changes to one that uses it. %>
+  <% rule.action_executors.select(&:picker).uniq(&:picker).each do |executor| %>
+    <template data-rule--actions-target="pickerTemplate" data-picker="<%= executor.picker %>">
+      <span class="font-medium text-primary uppercase text-xs"><%= t("rules.actions.to_label") %></span>
+      <%= render "rule/value_picker",
+            form: form,
+            rule: rule,
+            picker: executor.picker,
+            records: rule.option_list([ :action_picker, executor.key ]) { executor.picker_records } %>
+    </template>
+  <% end %>
 
   <template data-rule--actions-target="multiSelectTemplate">
     <span class="font-medium text-primary uppercase text-xs"><%= t("rules.actions.to_label") %></span>

@@ -7,6 +7,7 @@ export default class extends Controller {
     "destroyField",
     "actionValue",
     "selectTemplate",
+    "pickerTemplate",
     "multiSelectTemplate",
     "textTemplate",
     "splitTemplate"
@@ -39,7 +40,9 @@ export default class extends Controller {
     this.actionValueTarget.classList.toggle("items-center", actionExecutor.type !== "split");
     this.actionValueTarget.classList.toggle("gap-2", actionExecutor.type !== "split");
 
-    if (actionExecutor.type === "select") {
+    if (actionExecutor.picker) {
+      this.#buildPickerFor(actionExecutor.picker);
+    } else if (actionExecutor.type === "select") {
       this.#buildSelectFor(actionExecutor);
     } else if (actionExecutor.type === "multi_select") {
       this.#buildMultiSelectFor();
@@ -88,6 +91,19 @@ export default class extends Controller {
 
     // Add the template content to the actionValue target and ensure it's visible
     this.actionValueTarget.appendChild(template);
+    this.actionValueTarget.classList.remove("hidden");
+  }
+
+  // Category and merchant use the transaction form's searchable pickers. Each
+  // kind is rendered blank by the server; its Stimulus controller connects
+  // once the clone is in the document.
+  #buildPickerFor(picker) {
+    const pickerTemplate = this.pickerTemplateTargets.find(
+      (template) => template.dataset.picker === picker,
+    );
+    if (!pickerTemplate) return;
+
+    this.actionValueTarget.appendChild(pickerTemplate.content.cloneNode(true));
     this.actionValueTarget.classList.remove("hidden");
   }
 

@@ -1,9 +1,9 @@
 # Production only. The IBAN chain now stores an account's identification the
 # ISO 20022 way (account_identifier with its scheme) and keeps a
 # counterparty's last four characters with their scheme. Production ran the
-# earlier version: account IBANs sit in accounts.iban, and the counterparty's
-# last four in counterparty_iban_last4 / counterparty_reference_last4. The
-# migration that adds the new counterparty columns already ran there with its
+# earlier version: account and merchant IBANs sit in accounts.iban and
+# merchants.iban, and the counterparty's last four in counterparty_iban_last4
+# and counterparty_reference_last4. The migration that adds the new counterparty columns already ran there with its
 # earlier content, so add them here and carry the values over. The old
 # columns stay untouched, so nothing is lost.
 class CarryIbanOverToAccountIdentification < ActiveRecord::Migration[8.1]
@@ -16,11 +16,22 @@ class CarryIbanOverToAccountIdentification < ActiveRecord::Migration[8.1]
     end
   end
 
+  class LegacyMerchant < ActiveRecord::Base
+    self.table_name = "merchants"
+    self.inheritance_column = nil
+
+    if ActiveRecordEncryptionConfig.ready?
+      encrypts :iban
+      encrypts :account_identifier
+    end
+  end
+
   def up
     add_column :transactions, :counterparty_identifier_scheme, :string, if_not_exists: true
     add_column :transactions, :counterparty_identifier_last4, :string, if_not_exists: true
 
-    carry_over_account_ibans if column_exists?(:accounts, :iban) && column_exists?(:accounts, :account_identifier)
+    carry_over_ibans(LegacyAccount) if column_exists?(:accounts, :iban) && column_exists?(:accounts, :account_identifier)
+    carry_over_ibans(LegacyMerchant) if column_exists?(:merchants, :iban) && column_exists?(:merchants, :account_identifier)
     carry_over_counterparty_last4 if column_exists?(:transactions, :counterparty_iban_last4)
   end
 
@@ -29,13 +40,13 @@ class CarryIbanOverToAccountIdentification < ActiveRecord::Migration[8.1]
   end
 
   private
-    def carry_over_account_ibans
-      LegacyAccount.reset_column_information
-      LegacyAccount.where.not(iban: nil).where(account_identifier: nil).find_each do |account|
-        iban = read_legacy_iban(account).to_s.gsub(/[^a-zA-Z0-9]/, "").upcase.presence
+    def carry_over_ibans(model)
+      model.reset_column_information
+      model.where.not(iban: nil).where(account_identifier: nil).find_each do |record|
+        iban = read_legacy_iban(record).to_s.gsub(/[^a-zA-Z0-9]/, "").upcase.presence
         next if iban.nil?
 
-        account.update_columns(account_identifier: iban, account_identifier_scheme: "IBAN")
+        record.update_columns(account_identifier: iban, account_identifier_scheme: "IBAN")
       end
     end
 
@@ -60,8 +71,8 @@ class CarryIbanOverToAccountIdentification < ActiveRecord::Migration[8.1]
 
     # A value that no longer decrypts (rotated keys) is left for the next
     # sync to fill from the bank again.
-    def read_legacy_iban(account)
-      account.iban
+    def read_legacy_iban(record)
+      record.iban
     rescue ActiveRecord::Encryption::Errors::Decryption
       nil
     end

@@ -1,6 +1,6 @@
 # Einheitlicher Review-Prompt für Sure
 
-Stand: 24.11.2026, vom Owner freigegebene Fassung (Entscheidungen 15./16.10., Ergänzungen 06.11., 17.11. und 24.11.). Gilt für alle Jobs und Threads, die PRs prüfen:
+Stand: 01.12.2026, vom Owner freigegebene Fassung (Entscheidungen 15./16.10., Ergänzungen 06.11., 17.11., 24.11. und 01.12.). Gilt für alle Jobs und Threads, die PRs prüfen:
 PR-Check vor jedem PR (Fork und Upstream), Fork-PR-Job (04:20), 05:27-Upstream-Review-Job,
 Review-Lern-Job (Di 07:10, nur Teil D) und einzelne PR-Threads.
 Aufbau: Teil A ist der eigentliche Prompt (Platzhalter in `{{…}}`), Teil B bis D sind Bausteine,
@@ -105,6 +105,15 @@ Für jede Dimension: zutreffend ja/nein; wenn ja, gezielt prüfen. Lektionsnumme
       unverändertes Absenden ändert nichts (upstream 4184), Summen aus gerundeten Einzelwerten stimmen.
   Dazu Zahlen in wissenschaftlicher Schreibweise ("1e5"), führende Nullen, Plus-Zeichen, Währungssymbole
   im Feld ("5 €"), sehr große Werte (Overflow der Spalte, precision/scale in schema.rb).
+- Zahlenfelder Client und Server (Owner-Ok 01.12., upstream PR 5833, 5850, 5938, 5939): Nutzen
+  Anzeige/Vorschau, Summen- und Grenzprüfung im Browser, Übermittlung und Server dieselbe Rundung
+  und Genauigkeit (Summe aus gerundeten Zeilen, nicht aus 100/3)? Behält ein gespeicherter Wert beim
+  Währungswechsel seine Nachkommastellen? Liest das Feld jede Form, die es wirklich bekommt
+  (Exponent ohne Speicherexplosion, eingefügter Text mit fremdem Trennzeichen, angezeigte
+  Rechenzeichen wie ×, Locale-Trennzeichen wie ٫, Längengrenze ≥ gespeicherte Werte)?
+- Fehlende oder unlesbare Messwerte (nil, false, [], negativ, nicht parsbar) nie als 0 behandeln,
+  wenn daraus Schließen, Löschen oder Überschreiben folgt; dann den letzten bekannten Stand behalten
+  (Owner-Ok 01.12., upstream PR 4255).
 - Datei- und Textformate (Owner 06.11., Anlass upstream 4754): BOM, Leerzeilen am Anfang,
   Felder in Anführungszeichen über mehrere Zeilen, Groß-/Kleinschreibung und Leerzeichen in
   Kopfzeilen, Einstellungen aus einem früheren Schritt (rows_to_skip, Trennzeichen), die das

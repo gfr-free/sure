@@ -12,11 +12,20 @@ export function buildRuleValuePicker(container, key) {
   if (!template) return null;
 
   const { valueName, valueId } = container.dataset;
-  const html = template.innerHTML
-    .replaceAll(PLACEHOLDER_NAME, valueName)
-    .replaceAll(PLACEHOLDER_ID, valueId);
+  const fragment = template.content.cloneNode(true);
 
-  return document.createRange().createContextualFragment(html);
+  // Rename attribute values on the cloned nodes rather than re-parsing HTML.
+  for (const element of fragment.querySelectorAll("*")) {
+    for (const attribute of element.attributes) {
+      if (!attribute.value.includes("RULE_PICKER")) continue;
+
+      attribute.value = attribute.value
+        .replaceAll(PLACEHOLDER_NAME, valueName)
+        .replaceAll(PLACEHOLDER_ID, valueId);
+    }
+  }
+
+  return fragment;
 }
 
 // A category or merchant created inline in one picker is added to every

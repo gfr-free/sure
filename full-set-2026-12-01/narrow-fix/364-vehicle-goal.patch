@@ -1,5 +1,5 @@
 diff --git a/app/views/goals/_form.html.erb b/app/views/goals/_form.html.erb
-index 47764d21d..c38eca521 100644
+index 47764d21d..0663c224e 100644
 --- a/app/views/goals/_form.html.erb
 +++ b/app/views/goals/_form.html.erb
 @@ -68,7 +68,9 @@
@@ -13,6 +13,30 @@ index 47764d21d..c38eca521 100644
        <div data-goal-kind-target="amountField" class="flex-1 min-w-0">
          <%= f.money_field :target_amount,
                            label: t("goals.form.fields.target_amount"),
+@@ -144,8 +146,12 @@
+                    data-rate="<%= earmark_conversion_rate(goal, account, goal_currency) %>"
+                    data-earmarked-by-others="<%= earmarked_by_other_goals(account, pooled: pooled_allocations, current_goal: goal) %>"
+                    data-whole-account-claimed="<%= whole_account_claimed_by_other_goals?(account, pooled: pooled_allocations, current_goal: goal) %>">
+-              <div class="flex items-center gap-3">
+-                <label class="flex items-center gap-3 flex-1 min-w-0 cursor-pointer">
++              <%# On a phone the earmark takes its own line under the account, so
++                  neither the account's name nor the amount is squeezed; from sm
++                  up it sits beside the account, wide enough for its placeholder
++                  next to the calculator button. %>
++              <div class="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3">
++                <label class="flex items-center gap-3 flex-1 min-w-0 w-full cursor-pointer">
+                   <%= check_box_tag "goal[account_ids][]",
+                                     account.id,
+                                     currently_linked_account_ids.include?(account.id.to_s),
+@@ -172,7 +178,7 @@
+                                      currency_value_override: account.currency,
+                                      hide_currency: true,
+                                      min: 0,
+-                                     container_class: "shrink-0 w-48",
++                                     container_class: "w-full sm:w-56 sm:shrink-0",
+                                      input_class: "tabular-nums privacy-sensitive privacy-sensitive-interactive",
+                                      amount_data: { goal_earmark_target: "allocationInput", action: "input->goal-earmark#refresh" } %>
+                 <% end %>
 diff --git a/app/views/vehicles/_form.html.erb b/app/views/vehicles/_form.html.erb
 index 0c148ebf7..ec064a7c4 100644
 --- a/app/views/vehicles/_form.html.erb

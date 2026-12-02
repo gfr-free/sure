@@ -324,6 +324,23 @@ class HoldingLotsControllerTest < ActionDispatch::IntegrationTest
     assert_select "li[data-lot-id] details", 0
   end
 
+  test "a coin's lots read pieces, a security's lots read shares" do
+    coin = BullionCatalog.security_for(:krugerrand, "1oz")
+    Security::Price.insert_all((2.days.ago.to_date..Date.current).map { |date| { security_id: coin.id, date: date, price: 2500, currency: "USD" } })
+    buy = create_trade(coin, account: @account, qty: 2, price: 2400, date: 1.day.ago.to_date)
+    Holding::Materializer.new(@account.reload, strategy: :forward, security_ids: [ coin.id ]).materialize_holdings
+    coin_holding = @account.holdings.find_by!(security: coin, date: Date.current)
+    coin_lot = HoldingLot.find_by!(source_entry: buy)
+
+    get holding_path(coin_holding)
+    assert_select "li[data-lot-id='#{coin_lot.id}']", text: /#{Regexp.escape(I18n.t("holdings.holding.pieces", qty: 2))}/
+    assert_select "li[data-lot-id='#{coin_lot.id}']", text: /#{Regexp.escape(I18n.t("holdings.lots.per_unit_pieces", amount: "|").split("|").last)}/
+    assert_select "li[data-lot-id='#{coin_lot.id}']", text: /#{Regexp.escape(I18n.t("holdings.holding.shares", qty: 2))}/, count: 0
+
+    get holding_path(@holding)
+    assert_select "li[data-lot-id='#{@lot.id}']", text: /#{Regexp.escape(I18n.t("holdings.holding.shares", qty: 40))}/
+  end
+
   private
     # Mocha verifies these at teardown, so a request that skips the lock, the
     # change or the restatement fails.

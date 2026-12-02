@@ -52,13 +52,17 @@ class RuleRun < ApplicationRecord
   end
 
   # Thread-safe method to complete a job and update the run
-  def complete_job!(modified_count: 0)
+  def complete_job!(modified_count: 0, job_id: nil)
     drained = false
+    counted = false
 
     with_lock do
-      drained = pending_jobs_count == 1
-      self.transactions_modified += modified_count
-      self.pending_jobs_count = [ pending_jobs_count - 1, 0 ].max
+      # A redelivered job that already completed must not add its count again.
+      counted = !job_completed?(job_id)
+      self.transactions_modified += modified_count if counted
+      pending_before = pending_jobs_count
+      settle_job(job_id, "completed")
+      drained = pending_before == 1 && pending_jobs_count.zero?
 
       # Preserve a previously recorded failure while still draining pending jobs.
       self.status = "success" if pending_jobs_count <= 0 && !failed?
@@ -68,18 +72,23 @@ class RuleRun < ApplicationRecord
 
     # A Sidekiq retry of a job that failed before finds nothing left to
     # drain, so its changes are offered on their own.
-    offer_job_results if pending_jobs_count.zero? && (drained || modified_count.positive?)
+    offer_job_results if pending_jobs_count.zero? && (drained || (counted && modified_count.positive?))
   end
 
-  def fail_job!(error:, source:, transaction_ids: [])
+  def fail_job!(error:, source:, transaction_ids: [], job_id: nil)
     should_log = false
     drained = false
     current_error_message = "#{error.class}: #{error.message}"
 
     with_lock do
+      # A redelivery of a job that already completed has nothing left to fail.
+      next if job_completed?(job_id)
+
       should_log = !failed?
-      drained = pending_jobs_count == 1
-      self.pending_jobs_count = [ pending_jobs_count - 1, 0 ].max
+
+      pending_before = pending_jobs_count
+      settle_job(job_id, "failed")
+      drained = pending_before == 1 && pending_jobs_count.zero?
       self.status = "failed"
       existing_error_messages = error_message.to_s.split("\n").reject(&:blank?)
       self.error_message = (existing_error_messages + [ current_error_message ]).uniq.join("\n")
@@ -94,6 +103,19 @@ class RuleRun < ApplicationRecord
   end
 
   private
+    # Sidekiq retries a failed job under the same job_id, so a job leaves the
+    # pending count only on its first attempt that reports back.
+    def settle_job(job_id, outcome)
+      previous_outcome = settled_jobs[job_id] if job_id.present?
+
+      self.pending_jobs_count = [ pending_jobs_count - 1, 0 ].max if previous_outcome.nil?
+      self.settled_jobs = settled_jobs.merge(job_id => outcome) if job_id.present?
+    end
+
+    def job_completed?(job_id)
+      job_id.present? && settled_jobs[job_id] == "completed"
+    end
+
     # The jobs of an immediate run with AI actions offer what they changed once
     # the last one is done; ApplyImmediateRulesJob offers the run's other changes.
     def offer_job_results

@@ -6,9 +6,9 @@ class AutoDetectMerchantsJob < ApplicationJob
     modified_count = Ai.available?(:detect_merchants, family:) ? family.auto_detect_transaction_merchants(transaction_ids) : 0
 
     # If this job was part of a rule run, report back the modified count
-    rule_run&.complete_job!(modified_count: modified_count)
+    rule_run&.complete_job!(modified_count: modified_count, job_id: job_id)
   rescue => error
-    rule_run&.fail_job!(error: error, source: self.class.name, transaction_ids: transaction_ids)
+    rule_run&.fail_job!(error: error, source: self.class.name, transaction_ids: transaction_ids, job_id: job_id)
 
     raise
   end

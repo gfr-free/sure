@@ -2490,6 +2490,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_27_120000) do
     t.integer "transactions_processed", default: 0, null: false
     t.integer "transactions_queued", default: 0, null: false
     t.datetime "updated_at", null: false
+    t.jsonb "settled_jobs", default: {}, null: false
     t.index ["executed_at"], name: "index_rule_runs_on_executed_at"
     t.index ["rule_id", "executed_at"], name: "index_rule_runs_on_rule_id_and_executed_at"
   end

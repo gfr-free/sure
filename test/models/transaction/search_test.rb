@@ -547,7 +547,7 @@ class Transaction::SearchTest < ActiveSupport::TestCase
     key2 = search2.cache_key_base
 
     assert_equal key1, key2
-    assert_not_nil cache.read("transaction_search_totals/v4/#{ExchangeRate::CONVERSION_CACHE_VERSION}/#{key2}")
+    assert_not_nil cache.read("transaction_search_totals/v5/#{ExchangeRate::CONVERSION_CACHE_VERSION}/#{key2}")
     assert_equal result1, search2.totals
   end
 
@@ -693,6 +693,71 @@ class Transaction::SearchTest < ActiveSupport::TestCase
 
     # Should not match unrelated transactions
     assert_not_includes result_ids, no_match.entryable.id
+  end
+
+  test "search text finds transactions by their merchant name" do
+    by_merchant = create_transaction(account: @checking_account, amount: 20, name: "AMZN Mktp DE", merchant: merchants(:amazon))
+    other = create_transaction(account: @checking_account, amount: 20, name: "Streaming", merchant: merchants(:netflix))
+
+    result_ids = Transaction::Search.new(@family, filters: { search: "amazon" }).transactions_scope.pluck(:id)
+
+    assert_includes result_ids, by_merchant.entryable.id
+    assert_not_includes result_ids, other.entryable.id
+  end
+
+  test "cached totals for a text search follow a merchant rename" do
+    Rails.stubs(:cache).returns(ActiveSupport::Cache::MemoryStore.new)
+    create_transaction(account: @checking_account, amount: 20, name: "AMZN Mktp DE", merchant: merchants(:amazon))
+
+    assert_equal 1, Transaction::Search.new(@family, filters: { search: "amazon" }).totals.count
+
+    merchants(:amazon).update!(name: "Online retailer")
+
+    assert_equal 0, Transaction::Search.new(@family.reload, filters: { search: "amazon" }).totals.count
+  end
+
+  # Two renames can commit out of updated_at order, so a rename whose
+  # timestamp is not the newest must still change the cached totals.
+  test "cached totals for a text search follow a rename that keeps the newest merchant timestamp" do
+    Rails.stubs(:cache).returns(ActiveSupport::Cache::MemoryStore.new)
+    create_transaction(account: @checking_account, amount: 20, name: "AMZN Mktp DE", merchant: merchants(:amazon))
+    create_transaction(account: @checking_account, amount: 20, name: "Streaming", merchant: merchants(:netflix))
+    merchants(:netflix).touch
+
+    assert_equal 1, Transaction::Search.new(@family, filters: { search: "amazon" }).totals.count
+
+    merchants(:amazon).update_columns(name: "Online retailer")
+
+    assert_equal 0, Transaction::Search.new(@family.reload, filters: { search: "amazon" }).totals.count
+  end
+
+  # Merging or deduplicating merchants moves transactions with update_all,
+  # touching no entry; the set of merchants in use can stay the same.
+  test "cached totals for a text search follow a transaction moved between merchants" do
+    Rails.stubs(:cache).returns(ActiveSupport::Cache::MemoryStore.new)
+    source = @family.merchants.create!(name: "Amazon Marketplace", type: "FamilyMerchant")
+    target = @family.merchants.create!(name: "Online shop", type: "FamilyMerchant")
+    moved = create_transaction(account: @checking_account, amount: 20, name: "Order 1", merchant: source)
+    create_transaction(account: @checking_account, amount: 20, name: "Order 2", merchant: source)
+    create_transaction(account: @checking_account, amount: 20, name: "Order 3", merchant: target)
+
+    assert_equal 2, Transaction::Search.new(@family, filters: { search: "marketplace" }).totals.count
+
+    Transaction.where(id: moved.entryable_id).update_all(merchant_id: target.id)
+
+    assert_equal 1, Transaction::Search.new(@family.reload, filters: { search: "marketplace" }).totals.count
+  end
+
+  # Tagging writes no entry, so the tag filter needs its own cache version.
+  test "cached totals for a tag filter follow a tag removed from a transaction" do
+    Rails.stubs(:cache).returns(ActiveSupport::Cache::MemoryStore.new)
+    tagged = create_transaction(account: @checking_account, amount: 20, name: "Trip", tags: [ tags(:one) ])
+
+    assert_equal 1, Transaction::Search.new(@family, filters: { tags: [ tags(:one).name ] }).totals.count
+
+    Tagging.where(taggable: tagged.entryable).delete_all
+
+    assert_equal 0, Transaction::Search.new(@family.reload, filters: { tags: [ tags(:one).name ] }).totals.count
   end
 
   test "uncategorized filter works regardless of current locale since the filter value is a stable sentinel" do
@@ -1371,7 +1436,7 @@ class Transaction::SearchTest < ActiveSupport::TestCase
   # Callers such as the assistant pass user input as filters, so the caller's
   # options are not among them.
   test "caller options are keywords, not filters" do
-    %i[include_split_parents exclude_split_parents search_merchant_names].each do |key|
+    %i[include_split_parents exclude_split_parents].each do |key|
       assert_raises(ActiveModel::UnknownAttributeError, key.to_s) do
         Transaction::Search.new(@family, filters: { key => false })
       end
@@ -1445,17 +1510,11 @@ class Transaction::SearchTest < ActiveSupport::TestCase
     assert_equal [ outflow, transfer_out ].map(&:entryable_id).sort, search_ids(nature: "outflow")
   end
 
-  test "search_merchant_names also matches the merchant name, with one merchants join" do
+  test "a text search and a merchant filter combine" do
     by_merchant = create_transaction(account: @checking_account, merchant: merchants(:netflix), name: "Monthly plan")
     create_transaction(account: @checking_account, merchant: merchants(:amazon), name: "Order")
 
-    assert_empty search_ids(search: merchants(:netflix).name)
-    by_name = Transaction::Search.new(@family, filters: { search: merchants(:netflix).name }, search_merchant_names: true)
-    assert_equal [ by_merchant.entryable_id ], by_name.transactions_scope.pluck(:id)
-    assert_not_equal Transaction::Search.new(@family, filters: { search: merchants(:netflix).name }).cache_key_base, by_name.cache_key_base
-
-    search = Transaction::Search.new(@family, filters: { search: "plan", merchants: [ merchants(:netflix).name ] }, search_merchant_names: true)
-    assert_equal 1, search.transactions_scope.to_sql.scan("JOIN merchants").size
+    search = Transaction::Search.new(@family, filters: { search: "plan", merchants: [ merchants(:netflix).name ] })
     assert_equal [ by_merchant.entryable_id ], search.transactions_scope.pluck(:id)
   end
 

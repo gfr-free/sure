@@ -1,4 +1,5 @@
 import { Controller } from "@hotwired/stimulus";
+import { shouldCloseOnClick } from "utils/dialog_click_outside";
 
 const FOCUSABLE_SELECTOR = [
   "a[href]",
@@ -25,10 +26,10 @@ export default class extends Controller {
 
   connect() {
     this._priorFocus = null;
-    this._press = null;
     this._frame = this.element.closest("turbo-frame");
     this._onKeydown = this.#onKeydown.bind(this);
     this._onClose = this.#onClose.bind(this);
+    this._pressTarget = null;
 
     this.element.addEventListener("keydown", this._onKeydown);
     this.element.addEventListener("close", this._onClose);
@@ -60,32 +61,26 @@ export default class extends Controller {
     }
   }
 
-  // Close on a pointer click that both started and ended outside the visible
-  // content. A drag across the content's edge (selecting text) still ends in a
-  // click on the backdrop, and a keyboard click (detail 0) on a control that
-  // removes itself is no longer inside the content by the time it gets here.
-  clickOutside(e) {
-    const press = this._press;
-    this._press = null;
-    if (this.disableClickOutsideValue || !press || e.detail === 0) return;
-    if (!press.downInside && !press.upInside) this.close();
-  }
-
+  // Where the gesture that may end in a click started. Only the primary
+  // pointer counts, so a second finger cannot overwrite the first one's origin.
   trackPress(e) {
-    this._press =
-      e.button === 0
-        ? { downInside: this.#inContent(e), upInside: false }
-        : null;
+    if (e.isPrimary === false) return;
+    this._pressTarget = e.target;
   }
 
-  trackRelease(e) {
-    if (this._press) this._press.upInside = this.#inContent(e);
+  clearPress() {
+    this._pressTarget = null;
   }
 
-  // A press the browser took over (a touch turned into a scroll) ends in no
-  // click, so it must not count for the next one.
-  cancelPress() {
-    this._press = null;
+  // If the user clicks anywhere outside of the visible content, close the dialog
+  clickOutside(e) {
+    if (this.disableClickOutsideValue) return;
+    // A click with no detail comes from the keyboard, not from the press kept here.
+    const pressTarget = e.detail === 0 ? null : this._pressTarget;
+    this._pressTarget = null;
+    if (shouldCloseOnClick(pressTarget, e.target, this.contentTarget)) {
+      this.close();
+    }
   }
 
   close() {
@@ -134,10 +129,6 @@ export default class extends Controller {
       e.preventDefault();
       first.focus();
     }
-  }
-
-  #inContent(e) {
-    return this.contentTarget.contains(e.target);
   }
 
   #onClose() {

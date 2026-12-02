@@ -504,6 +504,7 @@ class User < ApplicationRecord
 
       account_shares.delete_all
       contract_shares.delete_all
+      User::CrossFamilyLinks.new(accounts_to_move, new_family).resolve!
 
       old_family = family
       update!(family: new_family, role: role, default_account: moving_default_account ? default_account : nil)

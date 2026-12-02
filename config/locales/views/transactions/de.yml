@@ -364,6 +364,22 @@ de:
       upload_failed: Der Anhang ließ sich nicht hochladen. Versuch es noch einmal oder wende dich an den Support.
       uploaded_many: "%{count} Anhänge hochgeladen"
       uploaded_one: Anhang hochgeladen
+    bulk_deletions:
+      create:
+        transfers_kept:
+          one: 1 Überweisung bleibt bestehen, weil zum Löschen Schreibrechte für beide Konten und ihre Gebühren nötig sind
+          other: "%{count} Überweisungen bleiben bestehen, weil zum Löschen Schreibrechte für beide Konten und ihre Gebühren nötig sind"
+        part_transferred:
+          one: "1 aufgeteilte Transaktion wurde nicht gelöscht: Ein Teil davon ist als Überweisung verknüpft. Entferne zuerst diese Überweisung."
+          other: "%{count} aufgeteilte Transaktionen wurden nicht gelöscht: Jeweils ein Teil ist als Überweisung verknüpft. Entferne zuerst diese Überweisungen."
+    bulk_transfer_unlinks:
+      create:
+        skipped:
+          one: 1 Überweisung bleibt bestehen, weil dir Schreibrechte für ihre Konten oder Gebühren fehlen
+          other: "%{count} Überweisungen bleiben bestehen, weil dir Schreibrechte für ihre Konten oder Gebühren fehlen"
+        success:
+          one: 1 Überweisung entfernt
+          other: "%{count} Überweisungen entfernt"
     bulk_updates:
       new:
         cancel: Abbrechen
@@ -433,6 +449,9 @@ de:
       edit: Bearbeiten
       reconcile: Abgleichen
       selected: ausgewählt
+      unlink_transfers: Überweisungen entfernen
+      unlink_transfers_confirm_body: Die Transaktionen bleiben in beiden Konten erhalten und zählen wieder als Einnahme oder Ausgabe. Überweisungsgebühren werden gelöscht.
+      unlink_transfers_confirm_title: Ausgewählte Überweisungen entfernen?
     split_parent_row:
       split_label: Teilen
     summary:
@@ -455,11 +474,6 @@ de:
       transfer_confirmed: Überweisung bestätigt
     update:
       updated: Transaktion aktualisiert
-    bulk_deletions:
-      create:
-        part_transferred:
-          one: "1 aufgeteilte Transaktion wurde nicht gelöscht: Ein Teil davon ist als Überweisung verknüpft. Entferne zuerst diese Überweisung."
-          other: "%{count} aufgeteilte Transaktionen wurden nicht gelöscht: Jeweils ein Teil ist als Überweisung verknüpft. Entferne zuerst diese Überweisungen."
     category_provenance:
       title: "Automatische Kategorisierung"
       assigned: "„%{category}“ vor %{time_ago} zugewiesen durch %{source}."

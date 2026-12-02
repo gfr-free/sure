@@ -9,9 +9,20 @@ en:
       discard_confirm: Delete this transaction and skip this date of the bill?
     bulk_deletions:
       create:
+        transfers_kept:
+          one: 1 transfer was kept because deleting it needs write access to both of its accounts and its fees
+          other: "%{count} transfers were kept because deleting them needs write access to both of their accounts and their fees"
         part_transferred:
           one: "1 split transaction was not deleted: a part of it is linked as a transfer. Remove that transfer first."
           other: "%{count} split transactions were not deleted: a part of each is linked as a transfer. Remove those transfers first."
+    bulk_transfer_unlinks:
+      create:
+        skipped:
+          one: 1 transfer was kept because you lack write access to its accounts or fees
+          other: "%{count} transfers were kept because you lack write access to their accounts or fees"
+        success:
+          one: 1 transfer removed
+          other: "%{count} transfers removed"
     bulk_updates:
       new:
         cancel: Cancel
@@ -40,6 +51,9 @@ en:
       edit: Edit
       reconcile: Reconcile
       selected: selected
+      unlink_transfers: Remove transfers
+      unlink_transfers_confirm_body: The transactions stay in both accounts and count as income or expense again. Transfer fees are deleted.
+      unlink_transfers_confirm_title: Remove selected transfers?
     form:
       details: Details
       account: Account

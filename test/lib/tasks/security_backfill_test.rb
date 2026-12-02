@@ -525,12 +525,12 @@ class SecurityBackfillTest < ActiveSupport::TestCase
       ActiveRecordEncryptionConfig::BACKFILL_MANIFEST.values.map { |name, _| name.constantize } + [ Session ]
     end
 
-    # Runs the task like an operator would and returns its JSON report. The
-    # task exits 1 when rows fail, which must not end the test process.
     def raw_session_ip_digest(session)
       ActiveRecord::Base.connection.select_value(Session.where(id: session.id).select(:ip_address_digest).to_sql)
     end
 
+    # Runs the task like an operator would and returns its JSON report. The
+    # task exits 1 when rows fail, which must not end the test process.
     def run_backfill(dry_run:)
       task = Rake::Task["security:backfill_encryption"]
       task.reenable

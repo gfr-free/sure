@@ -260,11 +260,16 @@ namespace :security do
     scope = Session.where("ip_address_digest IS NOT NULL")
     processed = scope.count
     updated = 0
+    failed = []
 
     unless dry_run
-      scope.in_batches(of: batch_size) { |batch| updated += batch.update_all("ip_address_digest = NULL") }
+      begin
+        scope.in_batches(of: batch_size) { |batch| updated += batch.update_all("ip_address_digest = NULL") }
+      rescue => e
+        failed << { error: e.class.name, message: e.message }
+      end
     end
 
-    { processed: processed, updated: updated, failed_count: 0, failed_samples: [] }
+    { processed: processed, updated: updated, failed_count: failed.size, failed_samples: failed }
   end
 end

@@ -31,10 +31,17 @@ class EncryptIpAddressesMigrationTest < ActiveSupport::TestCase
   end
 
   test "does not print IP addresses to the migration log" do
-    output = capture_io do
-      EncryptIpAddresses.new.up
-      EncryptIpAddresses.new.down
-    end.join
+    # Other tests may have turned migration output off for the whole process.
+    verbose = ActiveRecord::Migration.verbose
+    ActiveRecord::Migration.verbose = true
+    output = begin
+      capture_io do
+        EncryptIpAddresses.new.up
+        EncryptIpAddresses.new.down
+      end.join
+    ensure
+      ActiveRecord::Migration.verbose = verbose
+    end
 
     assert_includes output, "sessions: 1 IP addresses rewritten"
     assert_not_includes output, "192.0.2.10"

@@ -4,6 +4,14 @@ de:
     attributes:
       recurring_transaction:
         auto_post: Automatisch buchen
+        payment_url: "Zahlungslink"
+        bank_reference: "Verwendungszweck"
+        frequency_interval: "Wiederholungsintervall"
+        anchor_date: "Startdatum"
+        bill_type: "Rechnungsart"
+        expected_amount_min: "Erwarteter Mindestbetrag"
+        account: "Konto"
+        destination_account: "Zielkonto"
     errors:
       models:
         recurring_transaction:
@@ -14,7 +22,6 @@ de:
               fixed_amount_required: braucht einen festen Betrag
               account_currency_required: braucht dieselbe Währung wie das Konto
               destination_not_writable: braucht Schreibrechte auf dem Zielkonto
-          attributes:
             bank_reference:
               needs_account_and_expense: "funktioniert nur bei einer Ausgaben-Rechnung mit Konto, weil er mit den Zahlungen dieses Kontos abgeglichen wird"
             payment_url:
@@ -32,16 +39,6 @@ de:
               same_as_source: "darf nicht dasselbe wie das Ausgangskonto sein"
               family_mismatch: "muss zur selben Familie gehören wie das Ausgangskonto"
               wrong_family: "muss zu dieser Familie gehören"
-    attributes:
-      recurring_transaction:
-        payment_url: "Zahlungslink"
-        bank_reference: "Verwendungszweck"
-        frequency_interval: "Wiederholungsintervall"
-        anchor_date: "Startdatum"
-        bill_type: "Rechnungsart"
-        expected_amount_min: "Erwarteter Mindestbetrag"
-        account: "Konto"
-        destination_account: "Zielkonto"
   recurring_transactions:
     allocator:
       missing_rate: "kein Wechselkurs von %{from} nach %{to}; gib einen Betrag ausdrücklich ein"

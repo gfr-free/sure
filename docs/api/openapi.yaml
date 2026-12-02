@@ -8516,7 +8516,8 @@ paths:
       summary: List imports
       description: List the family's imports the user can view, with pagination and
         filtering. An import made from an account statement is as private as that
-        statement, so it is left out for users who cannot view the statement.
+        statement, so it is left out for users who cannot view the statement. Imports
+        that touch an account not shared with the user are left out too.
       tags:
       - Imports
       security:
@@ -8895,8 +8896,8 @@ paths:
               schema:
                 "$ref": "#/components/schemas/ImportResponse"
         '404':
-          description: import not found, or made from a statement the user cannot
-            view
+          description: import not found, made from a statement the user cannot view,
+            or touches an account not shared with the user
           content:
             application/json:
               schema:
@@ -8952,8 +8953,8 @@ paths:
               schema:
                 "$ref": "#/components/schemas/ErrorResponse"
         '404':
-          description: import not found, or made from a statement the user cannot
-            view
+          description: import not found, made from a statement the user cannot view,
+            or touches an account not shared with the user
           content:
             application/json:
               schema:

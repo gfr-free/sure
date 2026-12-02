@@ -249,10 +249,28 @@ module ApplicationHelper
     BigDecimal(value.to_s).to_s("F").delete_suffix(".0")
   end
 
+  # A saved amount as the field's text with the given decimals, rounded as a
+  # decimal (half away from zero, like the browser side) rather than through a
+  # Float, which keeps only about 16 significant digits and turns 0.125 into
+  # 0.12. Text that is not a number is shown as given.
+  def money_field_text(value, precision:)
+    # A Money's to_s is its formatted text ("$1,234.56"), not a number.
+    value = value.amount if value.is_a?(Money)
+    amount = value.is_a?(BigDecimal) ? value : BigDecimal(value.to_s.strip)
+    return value.to_s unless amount.finite? && amount.exponent.abs <= MONEY_FIELD_MAX_EXPONENT
+
+    rounded = amount.round(precision, BigDecimal::ROUND_HALF_UP)
+    whole, fraction = (rounded.zero? ? rounded.abs : rounded).to_s("F").split(".")
+    precision.zero? ? whole : "#{whole}.#{fraction.to_s.ljust(precision, "0")}"
+  rescue ArgumentError, TypeError
+    value.to_s
+  end
+
   # The decimals a saved amount has (70.1234 has 4, 1500 has 0), counted from
   # its significant digits and exponent and capped, so a stray "1e-15" cannot
   # ask a field for 15 decimals. 0 for anything that is not a finite number.
   def amount_decimals(value)
+    value = value.amount if value.is_a?(Money)
     amount = value.is_a?(BigDecimal) ? value : BigDecimal(value.to_s)
     return 0 unless amount.finite? && amount.exponent.abs <= MONEY_FIELD_MAX_EXPONENT
 
@@ -260,14 +278,6 @@ module ApplicationHelper
     (digits.sub(/0+\z/, "").length - exponent).clamp(0, 10)
   rescue ArgumentError, TypeError
     0
-  end
-
-  # The decimals a money field needs to show a saved amount unchanged, or nil
-  # when the currency's own are enough, so the field keeps following the
-  # currency picker for ordinary amounts.
-  def saved_amount_precision(value, currency:)
-    _amount, precision = money_field_value(value, currency: currency)
-    precision if precision > Money::Currency.new(currency).default_precision
   end
 
   def currency_picker_options_for_family(family = Current.family, extra: [])

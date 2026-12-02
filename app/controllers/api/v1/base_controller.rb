@@ -5,6 +5,14 @@ class Api::V1::BaseController < ApplicationController
 
   InvalidFilterError = Class.new(StandardError)
 
+  # Spellings the strict boolean filters accept (?excluded=true).
+  BOOLEAN_FILTER_VALUES = {
+    "true" => true,
+    "1" => true,
+    "false" => false,
+    "0" => false
+  }.freeze
+
   class << self
     def valid_uuid?(value)
       UuidFormat.valid?(value)
@@ -65,6 +73,9 @@ class Api::V1::BaseController < ApplicationController
       # Manually verify the token (bypassing doorkeeper_authorize! which had scope issues)
       token_string = request.authorization&.split(" ")&.last
       access_token = Doorkeeper::AccessToken.by_token(token_string)
+      # Presenting a refreshed token proves the client received it, so the
+      # refresh token it replaced is retired, as doorkeeper_authorize! would.
+      access_token&.revoke_previous_refresh_token!
 
       # Check token validity and scope (read_write includes read access)
       has_sufficient_scope = access_token&.scopes&.include?("read") || access_token&.scopes&.include?("read_write")
@@ -329,6 +340,15 @@ class Api::V1::BaseController < ApplicationController
       Date.iso8601(params[key].to_s)
     rescue ArgumentError
       raise InvalidFilterError, "#{key} must be an ISO 8601 date"
+    end
+
+    def boolean_filter_param(key, required: false)
+      return nil unless required || params.key?(key)
+
+      value = BOOLEAN_FILTER_VALUES[params[key].to_s.strip.downcase]
+      raise InvalidFilterError, "#{key} must be true or false" if value.nil?
+
+      value
     end
 
     # Log API access for monitoring and debugging

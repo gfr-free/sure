@@ -33,9 +33,16 @@ fr:
       above_max: Saisissez un montant inférieur ou égal à %{max}.
       below_min: Saisissez un montant supérieur ou égal à %{min}.
       invalid_amount: Saisissez un montant ou une expression valide.
+      hint_rejected_character: "Chiffres, + − × ÷ et ( ) uniquement"
+      hint_second_separator: "Un seul séparateur décimal par nombre"
+      hint_invalid_expression: "Montant non valide"
       label: Montant
       operator_add: Additionner
       operator_divide: Diviser
+      operator_equals: Calculer
+      calculator_show: Afficher la calculatrice
+      calculator_hide: Masquer la calculatrice
+      expression_placeholder: "p. ex. %{example}"
       operator_multiply: Multiplier
       operator_subtract: Soustraire
     preview: Aperçu

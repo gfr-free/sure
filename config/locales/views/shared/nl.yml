@@ -18,11 +18,18 @@ nl:
       above_max: "Voer een bedrag in van maximaal %{max}."
       below_min: "Voer een bedrag in van minimaal %{min}."
       invalid_amount: "Voer een geldig bedrag of geldige berekening in."
+      hint_rejected_character: "Alleen cijfers, + − × ÷ en ( )"
+      hint_second_separator: "Eén decimaalteken per getal"
+      hint_invalid_expression: "Geen geldig bedrag"
       label: "Bedrag"
       operator_add: "Optellen"
       operator_subtract: "Aftrekken"
       operator_multiply: "Vermenigvuldigen"
       operator_divide: "Delen"
+      operator_equals: Berekenen
+      calculator_show: Rekenmachine tonen
+      calculator_hide: Rekenmachine verbergen
+      expression_placeholder: "bijv. %{example}"
     exchange_rate_tabs:
       calculate_rate_tab: "Wisselkoers berekenen"
       convert_tab: "Omrekenen met wisselkoers"

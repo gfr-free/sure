@@ -18,11 +18,18 @@ id:
       above_max: Masukkan jumlah maksimal %{max}.
       below_min: Masukkan jumlah minimal %{min}.
       invalid_amount: Masukkan jumlah atau rumus yang valid.
+      hint_rejected_character: "Hanya angka, + − × ÷ dan ( )"
+      hint_second_separator: "Satu pemisah desimal per angka"
+      hint_invalid_expression: "Bukan jumlah yang valid"
       label: Jumlah
       operator_add: Tambah
       operator_subtract: Kurang
       operator_multiply: Kali
       operator_divide: Bagi
+      operator_equals: Hitung
+      calculator_show: Tampilkan kalkulator
+      calculator_hide: Sembunyikan kalkulator
+      expression_placeholder: "mis. %{example}"
     exchange_rate_tabs:
       calculate_rate_tab: Hitung kurs valas
       convert_tab: Konversi dengan kurs valas

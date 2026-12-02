@@ -75,9 +75,12 @@ class MoneyFieldsTest < ApplicationSystemTestCase
     submitted = 'new FormData(document.querySelector("input[name=\'transfer[amount]\']").form).get("transfer[amount]")'
     # Not JPY's grouping reading (1234): the text was typed for USD.
     assert_equal "1.234", page.evaluate_script(submitted)
+    # Until USD's rules land the form is not sent, as they decide the reading.
+    assert_selector "input[name='transfer[amount]']:invalid"
 
     page.execute_script("window.heldCurrencyLookups.forEach((release) => release())")
     within(amount_field) { assert_selector "[data-money-field-target='symbol']", text: "$" }
+    assert_selector "input[name='transfer[amount]']:valid"
     assert_equal "1.23", find_field("transfer[amount]").value
     assert_equal "1.23", page.evaluate_script(submitted)
   end
@@ -185,6 +188,119 @@ class MoneyFieldsTest < ApplicationSystemTestCase
     # A USD statement's "1,234" is a thousands amount, not 1.234.
     assert_equal "1234.00", find_field("transfer[amount]").value
     assert_equal true, page.evaluate_script(validity)
+  end
+
+  test "a paste kept for a lookup into a whole-number currency is read as that currency's paste" do
+    eur_account = @user.family.accounts.create!(name: "EUR Savings", balance: 1_000, currency: "EUR", accountable: Depository.new)
+    clp_account = @user.family.accounts.create!(name: "CLP Savings", balance: 100_000, currency: "CLP", accountable: Depository.new)
+
+    visit new_transfer_url
+    amount_field = find_field("transfer[amount]").ancestor("[data-controller='money-field']")
+    select_ds("From", eur_account)
+    within(amount_field) { assert_selector "[data-money-field-target='symbol']", text: "€" }
+
+    hold_currency_lookups
+    select_ds("From", clp_account)
+    paste_into_amount("1,234")
+    page.execute_script("window.heldCurrencyLookups.forEach((release) => release())")
+
+    # The same reading as a paste after the lookup: CLP has no decimals, so
+    # "1,234" is grouping (1234), not 1.234 rounded to 1.
+    within(amount_field) { assert_selector "[data-money-field-target='symbol']", text: "$" }
+    assert_equal "1234", find_field("transfer[amount]").value
+  end
+
+  test "the bounds are checked on the amount the pending switch will submit" do
+    jpy_account = @user.family.accounts.create!(name: "JPY Savings", balance: 100_000, currency: "JPY", accountable: Depository.new)
+
+    visit new_transfer_url
+    amount_field = find_field("transfer[amount]").ancestor("[data-controller='money-field']")
+    select_ds("From", jpy_account)
+    within(amount_field) { assert_selector "[data-money-field-target='symbol']", text: "¥" }
+
+    # USD's lookup fails, so the typed text is read without its rules.
+    fail_currency_lookups
+    select_ds("From", accounts(:depository))
+    page.document.synchronize do
+      raise Capybara::ExpectationNotMet, "lookup not failed yet" unless page.evaluate_script("window.lookupsFailed === true")
+    end
+    fill_in "transfer[amount]", with: "-0.1"
+
+    # Submitted unrounded (-0.1), as USD's rules never landed, so min 0
+    # rejects it; at JPY's precision it would have been checked as 0.
+    validity = 'document.querySelector("input[name=\'transfer[amount]\']").validity.valid'
+    assert_equal false, page.evaluate_script(validity)
+  end
+
+  test "a submit refused while typed text waits for the currency lookup is sent once it lands" do
+    jpy_account = @user.family.accounts.create!(name: "JPY Savings", balance: 100_000, currency: "JPY", accountable: Depository.new)
+
+    visit new_transfer_url
+    amount_field = find_field("transfer[amount]").ancestor("[data-controller='money-field']")
+    select_ds("From", jpy_account)
+    within(amount_field) { assert_selector "[data-money-field-target='symbol']", text: "¥" }
+
+    hold_currency_lookups
+    select_ds("From", accounts(:depository))
+    fill_in "transfer[amount]", with: "12"
+    assert_selector "input[name='transfer[amount]']:invalid"
+
+    # The browser refusing the submit (Enter, or an auto-saving field) is
+    # remembered; the form is sent once the lookup lands and the amount reads.
+    page.execute_script(<<~JS)
+      const input = document.querySelector("input[name='transfer[amount]']")
+      window.submitsSent = 0
+      window.reformatted = false
+      input.closest("[data-controller~='money-field']").addEventListener("money-field:reformatted", () => { window.reformatted = true })
+      // Sent only after "reformatted", so derived numbers (a rate) are current.
+      input.form.requestSubmit = () => { if (window.reformatted) window.submitsSent += 1 }
+      input.reportValidity()
+    JS
+    page.execute_script("window.heldCurrencyLookups.forEach((release) => release())")
+    within(amount_field) { assert_selector "[data-money-field-target='symbol']", text: "$" }
+    assert_selector "input[name='transfer[amount]']:valid"
+    assert_equal 1, page.evaluate_script("window.submitsSent")
+  end
+
+  test "text edited after a refused submit is not sent when the lookup lands" do
+    jpy_account = @user.family.accounts.create!(name: "JPY Savings", balance: 100_000, currency: "JPY", accountable: Depository.new)
+
+    visit new_transfer_url
+    amount_field = find_field("transfer[amount]").ancestor("[data-controller='money-field']")
+    select_ds("From", jpy_account)
+    within(amount_field) { assert_selector "[data-money-field-target='symbol']", text: "¥" }
+
+    hold_currency_lookups
+    select_ds("From", accounts(:depository))
+    fill_in "transfer[amount]", with: "12"
+    page.execute_script(<<~JS)
+      const input = document.querySelector("input[name='transfer[amount]']")
+      window.submitsSent = 0
+      input.form.requestSubmit = () => { window.submitsSent += 1 }
+      input.reportValidity()
+    JS
+    # Still editing after the refused submit: the form waits for the user.
+    find_field("transfer[amount]").send_keys "5"
+    page.execute_script("window.heldCurrencyLookups.forEach((release) => release())")
+    within(amount_field) { assert_selector "[data-money-field-target='symbol']", text: "$" }
+    assert_selector "input[name='transfer[amount]']:valid"
+    assert_equal 0, page.evaluate_script("window.submitsSent")
+  end
+
+  test "text typed during a lookup that never lands is read without it after a while" do
+    jpy_account = @user.family.accounts.create!(name: "JPY Savings", balance: 100_000, currency: "JPY", accountable: Depository.new)
+
+    visit new_transfer_url
+    amount_field = find_field("transfer[amount]").ancestor("[data-controller='money-field']")
+    select_ds("From", jpy_account)
+    within(amount_field) { assert_selector "[data-money-field-target='symbol']", text: "¥" }
+
+    hold_currency_lookups
+    select_ds("From", accounts(:depository))
+    fill_in "transfer[amount]", with: "12"
+    assert_selector "input[name='transfer[amount]']:invalid"
+    # Never released: after five seconds the field stops waiting.
+    assert_selector "input[name='transfer[amount]']:valid", wait: 8
   end
 
   test "a paste kept for a currency lookup that fails stays invalid until edited" do
@@ -310,6 +426,28 @@ class MoneyFieldsTest < ApplicationSystemTestCase
     end
   end
 
+  # A budget amount is 144 px wide: five padded operator buttons did not fit
+  # and "=" was cut off at the field's right edge.
+  test "the operator row fits inside a narrow budget amount field" do
+    visit budget_budget_categories_path(budgets(:one))
+
+    input = find("input[id^='budgeted_spending_budget_category']", match: :first)
+    field = input.ancestor("[data-controller='money-field']")
+    input.click
+    field.find("[data-money-field-target='toggle']").click
+    assert field.has_selector?("[data-money-field-target='operators'][data-expanded]")
+
+    outside = page.evaluate_script(<<~JS, field)
+      (function (field) {
+        const edge = field.getBoundingClientRect().right
+        return Array.from(field.querySelectorAll("[data-money-field-target='operators'] button"))
+          .filter((button) => button.getBoundingClientRect().right > edge + 0.5)
+          .map((button) => button.getAttribute("aria-label"))
+      })(arguments[0])
+    JS
+    assert_empty outside, "operator buttons past the field's edge"
+  end
+
   test "a budget allocation saves a typed comma expression when the field is left" do
     budget = budgets(:one)
     category = Category.create!(name: "Money field dining", family: @user.family, color: "#4da568", lucide_icon: "utensils")
@@ -324,4 +462,40 @@ class MoneyFieldsTest < ApplicationSystemTestCase
     wait_until { budget_category.reload.budgeted_spending == 75.5.to_d }
     assert_equal 75.5.to_d, budget_category.budgeted_spending
   end
+
+  private
+
+    # Holds every currency lookup until the test releases them.
+    def fail_currency_lookups
+      page.execute_script(<<~JS)
+        const originalFetch = window.fetch;
+        window.fetch = (url, ...rest) => {
+          if (!String(url).includes("/currencies/")) return originalFetch(url, ...rest);
+          return Promise.reject(new TypeError("offline")).finally(() => {
+            setTimeout(() => { window.lookupsFailed = true; }, 0);
+          });
+        };
+      JS
+    end
+
+    def hold_currency_lookups
+      page.execute_script(<<~JS)
+        const originalFetch = window.fetch;
+        window.heldCurrencyLookups = [];
+        window.fetch = (url, ...rest) => {
+          if (!String(url).includes("/currencies/")) return originalFetch(url, ...rest);
+          return new Promise((resolve) => window.heldCurrencyLookups.push(() => resolve(originalFetch(url, ...rest))));
+        };
+      JS
+    end
+
+    def paste_into_amount(text)
+      page.execute_script(<<~JS, find_field("transfer[amount]"), text)
+        const [input, text] = arguments
+        const data = new DataTransfer()
+        data.setData("text/plain", text)
+        input.focus()
+        input.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }))
+      JS
+    end
 end

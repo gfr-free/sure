@@ -21,6 +21,10 @@ Separately, `sync_later` folds a new request into an existing recent sync and wi
 
 Production mode, demo data: the account sync after saving a transaction went from 220 to 150 ms. The refresh after the save arrives correspondingly earlier.
 
+### Manual test
+
+Tested by hand on a self-hosted instance with real data, where this change has been running daily since 25 Nov 2026. No regressions observed.
+
 ### Relation to #4209
 
 #4209 (serialize syncs per syncable) changes the same lookup in `sync_later`. The two are compatible. Keep #4209's `joinable` lookup and add this PR's single line right after it. With both applied, a request beyond a running sync's window joins the sync waiting behind it (which then widens its own window) instead of marking the running one. I tested the combination: sync, sync job, family syncer and transfer matching tests all pass. Whichever lands second, I will do the merge.

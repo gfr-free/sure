@@ -19,3 +19,7 @@ What stays the same: what the sidebar shows, the "always expanded" preference, m
 ### Measured
 
 Production mode, demo data (~30 accounts): opening an account right after a sync went from 442 to 158 ms (76 → 45 queries). Opening the next account afterwards went from 190 to 151 ms. The dashboard after a sync is unchanged, because it still rebuilds the sidebar once, but that one rebuild now serves every page.
+
+### Manual test
+
+Tested by hand on a self-hosted instance with real data, where this change has been running daily since 25 Nov 2026. No regressions observed.

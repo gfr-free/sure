@@ -18,3 +18,7 @@ Related to #1948
 ### Measured
 
 Production mode, demo data (~8,700 transactions): transactions list 218 → 180 ms, page 2 193 → 170 ms, search 201 → 178 ms, 3 queries fewer per request. With a 10× copy of the demo data (81k transactions) the warm index went from 295 to 247 ms.
+
+### Manual test
+
+Tested by hand on a self-hosted instance with real data, where this change has been running daily since 25 Nov 2026. No regressions observed.

@@ -18,3 +18,7 @@ New `test/models/user_active_lock_test.rb` holds the lock in a second real Postg
 ### Measured
 
 Production mode, demo data. A sign-in while another transaction keeps a row referencing the user open for 2 s took 2,035 ms before and 301 ms after this change. A sign-in with no concurrent writer is unchanged (~270 ms).
+
+### Manual test
+
+Tested by hand on a self-hosted instance with real data, where this change has been running daily since 25 Nov 2026. No regressions observed.

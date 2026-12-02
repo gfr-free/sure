@@ -21,6 +21,10 @@ The account page rendered the full activity Filter menu (category, tag, merchant
 
 Production mode, demo data: warm account pages are 9 to 26 % faster (for example a checking account with 5,500 transactions 211 → 183 ms, a credit card 198 → 156 ms), with 4 to 6 queries fewer and about 40 KB less HTML per page.
 
+### Manual test
+
+Tested by hand on a self-hosted instance with real data, where this change has been running daily since 25 Nov 2026. No regressions observed.
+
 ### Note
 
 #5466 adds hidden filter inputs to the transactions page's lazy menu for the same reason (keeping filters when searching before the menu has loaded). Both touch the same block in `transactions/searches/_form.html.erb`. Whichever lands second can reuse the other's approach, and I will take care of the merge if this one is second.

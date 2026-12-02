@@ -939,12 +939,14 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_27_120000) do
     t.string "timezone"
     t.datetime "updated_at", null: false
     t.string "vector_store_id"
+    t.string "paperless_connection_mode", default: "per_user", null: false
     t.index ["bills_feed_token"], name: "index_families_on_bills_feed_token", unique: true
     t.check_constraint "categorization_confidence_threshold >= 0::numeric AND categorization_confidence_threshold <= 1::numeric", name: "chk_families_categorization_confidence_threshold"
     t.check_constraint "categorization_provider::text = ANY (ARRAY['llm'::character varying::text, 'jev'::character varying::text])", name: "chk_families_categorization_provider"
     t.check_constraint "categorization_shadow_rate >= 0::numeric AND categorization_shadow_rate <= 1::numeric", name: "chk_families_categorization_shadow_rate"
     t.check_constraint "default_account_sharing::text = ANY (ARRAY['shared'::character varying::text, 'private'::character varying::text])", name: "chk_families_default_account_sharing"
     t.check_constraint "month_start_day >= 1 AND month_start_day <= 28", name: "month_start_day_range"
+    t.check_constraint "paperless_connection_mode::text = ANY (ARRAY['per_user'::character varying, 'family'::character varying]::text[])", name: "chk_families_paperless_connection_mode"
   end
 
   create_table "family_documents", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -2018,6 +2020,41 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_27_120000) do
     t.index ["family_id"], name: "index_page_cache_entries_on_family_id"
     t.index ["last_used_at"], name: "index_page_cache_entries_on_last_used_at"
     t.index ["page_key"], name: "index_page_cache_entries_on_page_key", unique: true
+  end
+
+  create_table "paperless_connections", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "family_id", null: false
+    t.uuid "user_id"
+    t.string "base_url", null: false
+    t.text "api_token", null: false
+    t.boolean "verify_ssl", default: true, null: false
+    t.string "server_version"
+    t.datetime "last_connected_at"
+    t.text "last_error"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["family_id"], name: "index_paperless_connections_on_family_id"
+    t.index ["family_id"], name: "index_paperless_connections_on_family_id_shared", unique: true, where: "(user_id IS NULL)"
+    t.index ["user_id"], name: "index_paperless_connections_on_user_id", unique: true
+  end
+
+  create_table "paperless_links", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "family_id", null: false
+    t.string "linkable_type", null: false
+    t.uuid "linkable_id", null: false
+    t.uuid "paperless_connection_id"
+    t.uuid "created_by_id"
+    t.integer "document_id", null: false
+    t.string "title"
+    t.date "document_created_on"
+    t.string "correspondent_name"
+    t.string "mime_type"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["created_by_id"], name: "index_paperless_links_on_created_by_id"
+    t.index ["family_id"], name: "index_paperless_links_on_family_id"
+    t.index ["linkable_type", "linkable_id", "paperless_connection_id", "document_id"], name: "index_paperless_links_on_linkable_and_document", unique: true
+    t.index ["paperless_connection_id"], name: "index_paperless_links_on_paperless_connection_id"
   end
 
   create_table "plaid_accounts", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -3386,6 +3423,11 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_27_120000) do
   add_foreign_key "onchain_wallet_accounts", "onchain_wallet_items"
   add_foreign_key "onchain_wallet_items", "families"
   add_foreign_key "page_cache_entries", "families", on_delete: :cascade
+  add_foreign_key "paperless_connections", "families", on_delete: :cascade
+  add_foreign_key "paperless_connections", "users", on_delete: :cascade
+  add_foreign_key "paperless_links", "families", on_delete: :cascade
+  add_foreign_key "paperless_links", "paperless_connections", on_delete: :nullify
+  add_foreign_key "paperless_links", "users", column: "created_by_id", on_delete: :nullify
   add_foreign_key "plaid_accounts", "plaid_items"
   add_foreign_key "plaid_items", "families"
   add_foreign_key "plaid_items", "users", column: "owner_id", on_delete: :nullify

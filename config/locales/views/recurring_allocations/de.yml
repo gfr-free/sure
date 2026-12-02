@@ -17,3 +17,5 @@ de:
       success: Buchung verworfen und der Termin der Rechnung übersprungen
     confirm_posted:
       success: Buchung bestätigt
+    split_counterpart_allocated: "Diese Transaktion ist aufgeteilt, und die ursprüngliche Buchung oder einer ihrer Teile ist schon einer Rechnung zugeordnet"
+    entry_exhausted: "Der volle Betrag dieser Transaktion ist schon anderen fälligen Zahlungen zugeordnet"

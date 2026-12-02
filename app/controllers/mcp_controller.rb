@@ -124,7 +124,7 @@ class McpController < ApplicationController
 
       fn = fn_class.new(mcp_user)
       Usage.capture("mcp_call_served_daily")
-      result = fn.call(arguments)
+      result = fn.execute(arguments)
 
       { content: [ { type: "text", text: result.to_json } ] }
     rescue => e

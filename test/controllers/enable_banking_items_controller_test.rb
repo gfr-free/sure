@@ -613,6 +613,14 @@ class EnableBankingItemsControllerTest < ActionDispatch::IntegrationTest
     assert_equal "active", orphan.reload.status
   end
 
+  # The setup flow links accounts per connection (setup_accounts). A collection
+  # route without a connection id would have to guess which one is meant.
+  test "accounts cannot be linked without naming the connection" do
+    assert_raises(ActionController::RoutingError) do
+      Rails.application.routes.recognize_path("/enable_banking_items/link_accounts", method: :post)
+    end
+  end
+
   test "setup_accounts does not offer an ignored account" do
     mine = @item.enable_banking_accounts.create!(name: "Mine", uid: "hash_mine", currency: "EUR")
     theirs = @item.enable_banking_accounts.create!(name: "Theirs", uid: "hash_theirs", currency: "EUR")

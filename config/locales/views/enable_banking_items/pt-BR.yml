@@ -27,12 +27,6 @@ pt-BR:
       success: Configuração do Enable Banking concluída com sucesso.
     destroy:
       success: A conexão do Enable Banking foi colocada na fila para exclusão.
-    link_accounts:
-      already_linked: As contas selecionadas já estão vinculadas.
-      link_failed: Falha ao vincular as contas
-      no_accounts_selected: Nenhuma conta selecionada.
-      no_session: Nenhuma conexão ativa do Enable Banking. Conecte-se a um banco primeiro.
-      success: "%{count} conta(s) vinculada(s) com sucesso."
     link_existing_account:
       success: Conta vinculada ao Enable Banking com sucesso
       errors:

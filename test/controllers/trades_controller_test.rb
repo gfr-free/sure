@@ -435,18 +435,51 @@ class TradesControllerTest < ActionDispatch::IntegrationTest
     assert_equal BigDecimal("1000"), securities.first.bullion_spec.fine_weight_grams
   end
 
-  test "many decimals are kept in quantity, price and the trade name" do
+  test "many decimals are kept in the price of a coin trade" do
     post trades_url(account_id: @entry.account_id), params: {
       model: {
         type: "buy", holding_kind: "bullion", bullion_choice: "product:krugerrand", bullion_size: "1oz",
-        date: Date.current, qty: "0.000000000123456789", price: "1234.56789", currency: "USD"
+        date: Date.current, qty: "3", price: "1234.56789", currency: "USD"
       }
     }
 
     entry = Entry.order(created_at: :desc).first
-    assert_equal BigDecimal("0.000000000123456789"), entry.trade.qty
+    assert_equal BigDecimal("3"), entry.trade.qty
     assert_equal BigDecimal("1234.56789"), entry.trade.price
-    assert_equal "Buy 0.000000000123456789 pcs of Krugerrand 1 oz", entry.name
+    assert_equal "Buy 3 pcs of Krugerrand 1 oz", entry.name
+  end
+
+  test "a fractional number of coins or bars is refused" do
+    [
+      { bullion_choice: "product:krugerrand", bullion_size: "1oz", qty: "1.5" },
+      { bullion_choice: "product:gold_bar", bullion_weight: "100", bullion_weight_unit: "g", qty: "0.000000000123456789" }
+    ].each do |fields|
+      assert_no_difference [ "Entry.count", "Trade.count" ] do
+        post trades_url(account_id: @entry.account_id), params: {
+          model: { type: "buy", holding_kind: "bullion", date: Date.current, price: "100", currency: "USD" }.merge(fields)
+        }
+      end
+      assert_response :unprocessable_entity, "qty #{fields[:qty]} should be refused"
+    end
+  end
+
+  test "selling a fractional number of pieces is refused as well" do
+    post trades_url(account_id: @entry.account_id), params: {
+      model: {
+        type: "sell", holding_kind: "bullion", bullion_choice: "product:krugerrand", bullion_size: "1oz",
+        date: Date.current, qty: "0.5", price: "100", currency: "USD"
+      }
+    }
+
+    assert_response :unprocessable_entity
+  end
+
+  test "the bullion quantity field asks for whole pieces, the security one does not" do
+    get new_trade_url(account_id: @entry.account_id, type: "buy", holding_kind: "bullion")
+    assert_select "input[name='model[qty]'][step='1'][min='1']"
+
+    get new_trade_url(account_id: @entry.account_id, type: "buy", holding_kind: "security")
+    assert_select "input[name='model[qty]'][step='any']"
   end
 
   test "a custom coin heavier than 100 kg is a form error, not a crash" do

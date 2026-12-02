@@ -160,6 +160,34 @@ class TradeTest < ActiveSupport::TestCase
     assert_equal [ BigDecimal(40) ] * 4, trades.map { |t| t.realized_gain_loss.value.amount }
   end
 
+  test "a coin or bar trade needs a whole number of pieces" do
+    coin = BullionCatalog.security_for(:krugerrand, "1oz")
+    bar = BullionCatalog.bar_security_for(:gold_bar, 100, "g")
+
+    [ coin, bar ].each do |security|
+      assert Trade.new(qty: 2, price: 100, currency: "USD", security: security).valid?
+      assert Trade.new(qty: -3, price: 100, currency: "USD", security: security).valid?, "a sell of whole pieces is fine"
+
+      trade = Trade.new(qty: 1.5, price: 100, currency: "USD", security: security)
+      assert_not trade.valid?
+      assert_includes trade.errors.details[:qty], { error: :whole_pieces }
+    end
+  end
+
+  test "securities keep fractional quantities" do
+    assert Trade.new(qty: 0.5, price: 100, currency: "USD", security: securities(:aapl)).valid?
+  end
+
+  test "an older fractional coin trade stays editable in fields other than its quantity" do
+    coin = BullionCatalog.security_for(:krugerrand, "1oz")
+    entry = create_trade(coin, account: accounts(:investment), qty: 2, date: Date.current, price: 100)
+    entry.trade.update_column(:qty, 1.5)
+
+    assert entry.trade.reload.update(price: 120)
+    assert_not entry.trade.update(qty: 2.5)
+    assert entry.trade.update(qty: 2)
+  end
+
   test "build_name generates buy trade name" do
     name = Trade.build_name("buy", 10, "AAPL")
     assert_equal "Buy 10.0 shares of AAPL", name

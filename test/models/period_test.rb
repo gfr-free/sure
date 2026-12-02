@@ -232,4 +232,12 @@ class PeriodTest < ActiveSupport::TestCase
       assert_equal Period.from_key("last_30_days").start_date, Period.from_key_for("last_30_days", family).start_date
     end
   end
+
+  test "key options list every preset without evaluating its date range" do
+    Current.stubs(:family).returns(families(:dylan_family))
+    Family.any_instance.expects(:earliest_activity_date).never
+
+    assert_equal Period::PERIODS.keys, Period.key_options.map(&:first)
+    assert_equal "All", Period.key_options.to_h.fetch("all_time")
+  end
 end

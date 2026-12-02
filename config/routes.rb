@@ -717,6 +717,7 @@ Rails.application.routes.draw do
   end
 
   resources :accountable_sparklines, only: :show, param: :accountable_type
+  resource :account_group_sparkline, only: :show
 
   direct :entry do |entry, options|
     if entry.new_record?
@@ -912,6 +913,7 @@ Rails.application.routes.draw do
         get "test_family_access", to: "test#family_access"
         get "test_scope_required", to: "test#scope_required"
         get "test_multiple_scopes_required", to: "test#multiple_scopes_required"
+        get "test_filters", to: "test#filters"
       end
     end
   end

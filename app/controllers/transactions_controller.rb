@@ -23,8 +23,12 @@ class TransactionsController < ApplicationController
 
   def index
     @q = search_params
+    # q[budget_id] keeps the rows that budget's drill-down counts, within the
+    # accounts the user can see, as budget_id does in the API.
+    @budget_filter = Budget.find_viewable(@q[:budget_id], user: Current.user) if @q[:budget_id]
+    @q.delete(:budget_id) unless @budget_filter
     @accessible_account_ids = Current.user.accessible_accounts.pluck(:id)
-    @search = Transaction::Search.new(Current.family, filters: @q, accessible_account_ids: @accessible_account_ids)
+    @search = Transaction::Search.new(Current.family, filters: @q.except(:budget_id), accessible_account_ids: @accessible_account_ids, budget: @budget_filter)
 
     base_scope = @search.transactions_scope
                        .reverse_chronological
@@ -231,6 +235,11 @@ class TransactionsController < ApplicationController
               partial: "transactions/mark_recurring",
               locals: { entry: @entry }
             ) if can_edit_entry? && !@entry.split_child?),
+            turbo_stream.replace(
+              dom_id(@entry, :category_provenance),
+              partial: "transactions/category_provenance",
+              locals: { entry: @entry }
+            ),
             turbo_stream.replace(
               dom_id(@entry),
               partial: "entries/entry",
@@ -589,6 +598,10 @@ class TransactionsController < ApplicationController
   end
 
   private
+    def extra_search_param_keys
+      [ :budget_id ]
+    end
+
     def uncategorized_count_cache_key
       "transactions_uncategorized_count/v5/#{Current.family.id}/#{Current.user.id}/" \
         "#{Current.family.entries_version}/#{Current.family.accounts_status_version}/#{Current.account_share_version}"
@@ -825,6 +838,14 @@ class TransactionsController < ApplicationController
         ep
       else
         {} # read_only — no edits allowed
+      end
+
+      # A split part's amount, currency and kind belong to the split; the editor
+      # disables them, and a change would make the parts stop adding up to the
+      # parent or turn a transfer leg back into a plain transaction.
+      if @entry.split_child?
+        permitted = permitted.except(:amount, :currency)
+        permitted[:entryable_attributes] = permitted[:entryable_attributes].except(:kind) if permitted[:entryable_attributes]
       end
 
       # A matched transfer's category lives on its outflow leg; a category

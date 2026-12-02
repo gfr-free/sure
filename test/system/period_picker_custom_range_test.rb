@@ -49,6 +49,24 @@ class PeriodPickerCustomRangeTest < ApplicationSystemTestCase
     assert_equal shown_start, find_field(I18n.t("UI.period_picker.custom_range.start_date")).value
   end
 
+  test "applying a range returns focus to the re-rendered picker" do
+    visit root_path
+    apply_custom_range
+
+    assert_no_selector "dialog[open]"
+    assert_selector "#{period_button(@custom_label)}:focus"
+  end
+
+  test "applying a range on an account page returns focus to its picker" do
+    account = accounts(:depository)
+    visit account_path(account)
+    assert_selector "main h2", text: account.name
+
+    apply_custom_range
+
+    assert_selector "#{period_button(@custom_label)}:focus"
+  end
+
   test "re-applying the custom range already shown adds no history entry" do
     visit root_path
     apply_custom_range

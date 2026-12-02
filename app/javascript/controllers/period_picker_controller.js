@@ -1,10 +1,31 @@
 import { Controller } from "@hotwired/stimulus";
 
+// Applying a range re-renders the Turbo frame the picker lives in, so the
+// trigger that `restoreFocus` focused is replaced and focus falls to <body>.
+// The form's action (the picker's url) is remembered here and the picker the
+// frame renders next takes the focus back. Module scope, because the
+// controller instance that submitted is gone by then.
+let refocusAfterApply = null;
+
+// A request that never comes back must not leave the flag armed for a later,
+// unrelated render of the same picker.
+document.addEventListener("turbo:fetch-request-error", () => {
+  refocusAfterApply = null;
+});
+
 // Opens the period picker's custom range dialog and keeps its two date fields
 // at least one day apart, the shortest range the chart can draw.
 export default class extends Controller {
   static targets = ["trigger", "dialog", "form", "startDate", "endDate"];
   static values = { customSelected: Boolean };
+
+  connect() {
+    if (refocusAfterApply === null) return;
+    if (refocusAfterApply !== this.formTarget.action) return;
+
+    refocusAfterApply = null;
+    this.triggerTarget.focus();
+  }
 
   open() {
     // The menu sits below the modal; leaving it open would show it again,
@@ -36,6 +57,7 @@ export default class extends Controller {
       this.startDateTarget.value === this.startDateTarget.defaultValue &&
       this.endDateTarget.value === this.endDateTarget.defaultValue;
     this.formTarget.dataset.turboAction = unchanged ? "replace" : "advance";
+    refocusAfterApply = this.formTarget.action;
   }
 
   // The menu item that opened the dialog is hidden by now, so focus goes back

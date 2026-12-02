@@ -16,6 +16,54 @@ de:
       short: Fällt am %{date} unter null, auffüllen bis %{by}
       left_over: "%{amount} übrig"
       missing: "%{amount} fehlen"
+    auto_post_pill:
+      label: Automatisch
+      title: Sure bucht diese Buchung an jedem Fälligkeitstag selbst
+    detail:
+      auto_posted: Automatisch gebucht
+      current: "Aktuell"
+      next_payment: "Nächste Zahlung"
+      around: "um den %{date}"
+      overview: "Übersicht"
+      rules: "So wird diese Rechnung zugeordnet"
+      once_kind_hint: "Markiere die Transaktion als einmalig, damit sie nicht in deine Durchschnittswerte einfließt."
+      rule_named: "%{name}"
+      rule_amount_range: "von %{min} bis %{max}"
+      rule_reference: "Zahlungen mit „%{reference}“ im Verwendungszweck werden dieser Rechnung zugeordnet, unabhängig von Betrag oder Datum"
+      rule_reference_only: "Nur Zahlungen mit „%{reference}“ im Verwendungszweck werden dieser Rechnung zugeordnet, unabhängig von Betrag oder Datum"
+      rule_aliases: "Passt auch zu %{names}"
+      rule_detected: "Passt zu Transaktionen mit dem Namen %{name}"
+      rule_learned_tolerance: "Beträge, die höchstens %{percent} vom üblichen Betrag abweichen, werden dieser Rechnung zugeordnet"
+      history_title: "Letzte 12 Monate"
+      history_aria: "Zahlungen der letzten zwölf Monate"
+      key_metrics: "Pro Jahr"
+      year: "Jahr"
+      spent_per_year: "Ausgegeben"
+      avg_payment: "Ø Zahlung"
+      average: "Durchschnittlich bezahlt"
+      range: "%{min} bis %{max}"
+      annualized: "Pro Jahr"
+      ytd: "Dieses Jahr bezahlt"
+      last_account: "Zuletzt genutztes Konto"
+      upcoming: "Demnächst"
+      manual_payment: "Manuelle Zahlung"
+      history: "Verlauf"
+      payment_count:
+        one: "1 Zahlung"
+        other: "%{count} Zahlungen"
+      notes: "Notizen"
+      trial_chip: "Testphase endet am %{date}"
+      renews_chip: "Verlängert sich am %{date}"
+      cancelled_chip: "Gekündigt am %{date}"
+      price_changes: "Preisänderungen"
+      price_change_line: "%{from} → %{to}"
+    show:
+      auto_post_on: Automatisch buchen
+      auto_post_off: Automatisches Buchen beenden
+      auto_posting_since: "Bucht automatisch seit %{date}"
+      auto_posting_stopped_linked: Automatisches Buchen wurde beendet, weil ein Konto dieser Rechnung jetzt mit einer Bank verknüpft ist.
+      auto_posting_stopped_currency: Automatisches Buchen wurde beendet, weil die Währung des Kontos nicht mehr zu dieser Rechnung passt.
+      edit: "Rechnung bearbeiten"
     due_label:
       overdue:
         one: Seit 1 Tag überfällig · fällig am %{date}
@@ -69,6 +117,12 @@ de:
         transfer: "Überweisung"
         other: "Sonstiges"
     index:
+      auto_posted_line: "Sure hat %{entry} für %{bill} gebucht. Behalten?"
+      auto_posted_confirm: Bestätigen
+      auto_posted_discard: Verwerfen und überspringen
+      late_line: "%{bill}: Der Plan wurde geändert oder pausiert, deshalb wurde dieser Termin nicht automatisch gebucht. Buchen?"
+      late_post: Zum Fälligkeitstag buchen
+      late_skip: Überspringen
       title: Rechnungen
       add_bill: Neue Rechnung
       add_income: Neues Einkommen
@@ -160,43 +214,6 @@ de:
         autopay_off: "Aus"
         autopay_on: "An"
         apply: "Auswahl übernehmen"
-    detail:
-      current: "Aktuell"
-      next_payment: "Nächste Zahlung"
-      around: "um den %{date}"
-      overview: "Übersicht"
-      rules: "So wird diese Rechnung zugeordnet"
-      once_kind_hint: "Markiere die Transaktion als einmalig, damit sie nicht in deine Durchschnittswerte einfließt."
-      rule_named: "%{name}"
-      rule_amount_range: "von %{min} bis %{max}"
-      rule_reference: "Zahlungen mit „%{reference}“ im Verwendungszweck werden dieser Rechnung zugeordnet, unabhängig von Betrag oder Datum"
-      rule_reference_only: "Nur Zahlungen mit „%{reference}“ im Verwendungszweck werden dieser Rechnung zugeordnet, unabhängig von Betrag oder Datum"
-      rule_aliases: "Passt auch zu %{names}"
-      rule_detected: "Passt zu Transaktionen mit dem Namen %{name}"
-      rule_learned_tolerance: "Beträge, die höchstens %{percent} vom üblichen Betrag abweichen, werden dieser Rechnung zugeordnet"
-      history_title: "Letzte 12 Monate"
-      history_aria: "Zahlungen der letzten zwölf Monate"
-      key_metrics: "Pro Jahr"
-      year: "Jahr"
-      spent_per_year: "Ausgegeben"
-      avg_payment: "Ø Zahlung"
-      average: "Durchschnittlich bezahlt"
-      range: "%{min} bis %{max}"
-      annualized: "Pro Jahr"
-      ytd: "Dieses Jahr bezahlt"
-      last_account: "Zuletzt genutztes Konto"
-      upcoming: "Demnächst"
-      manual_payment: "Manuelle Zahlung"
-      history: "Verlauf"
-      payment_count:
-        one: "1 Zahlung"
-        other: "%{count} Zahlungen"
-      notes: "Notizen"
-      trial_chip: "Testphase endet am %{date}"
-      renews_chip: "Verlängert sich am %{date}"
-      cancelled_chip: "Gekündigt am %{date}"
-      price_changes: "Preisänderungen"
-      price_change_line: "%{from} → %{to}"
     month_pulse:
       bill_count:
         one: "1 Rechnung"
@@ -331,5 +348,3 @@ de:
       today: "Heute"
       month_totals: "%{expected} erwartet · %{paid} bezahlt"
       empty_month: "In diesem Monat sind keine Rechnungen fällig."
-    show:
-      edit: "Rechnung bearbeiten"

@@ -1,0 +1,96 @@
+# Account availability
+
+Every account carries an availability level ("liquidity") that says how quickly
+its money can be reached. Use it whenever code needs to know whether money is
+available. Do not hardcode `accountable_type: "Depository"` for that question:
+a term deposit is a depository account and is not available, a brokerage
+account is not a depository account and can be sold within days.
+
+## Levels
+
+Stored on `accounts.liquidity`:
+
+| Level | Meaning | Typical subtypes |
+| --- | --- | --- |
+| `immediate` | Reachable today | checking, cash, savings, credit card, line of credit |
+| `short_term` | Reachable within days, possibly with price risk or notice | brokerage, crypto, money market, notice savings |
+| `locked` | Locked until `accounts.available_on` | CD, building savings, VL, Indian FD/RD/NSC/KVP |
+| `long_term` | Locked for years | retirement wrappers, HSA, property, vehicles, loans |
+
+`available_on` is the release date of a locked account. With `auto_renew` and
+`renewal_term_months` the deposit rolls over and never releases by itself.
+
+## Where the logic lives
+
+- `Account::Liquidity` (concern on `Account`): validations, the callback that
+  writes the default and the predicates.
+- `Accountable.rules_for(subtype)` returns `Accountable::Rules`, the rule set a
+  subtype brings: default liquidity and tax treatment. Each accountable class
+  overrides `default_liquidity_for(subtype)` (and `default_tax_treatment_for`
+  where it has one). Add a new subtype there, not in a new constant elsewhere.
+- `Account::RuleDetails` lists the rules for the account page's "Details" tab,
+  with where each value comes from.
+
+## Defaults and manual choices
+
+New accounts, and accounts whose subtype changes, take the subtype default.
+The form's "availability" select writes `liquidity_choice` (the Sure data
+import sets it from an exported lock): a level locks
+`liquidity` in `locked_attributes`, so later subtype changes and provider syncs
+leave it alone; `automatic` unlocks it and restores the default. Provider code
+that changes `accountable.subtype` directly is covered by a callback on the
+accountable.
+
+`liquidity` is excluded from `lock_saved_attributes!`: the default written on
+create must not look like a user choice.
+
+## Asking the question
+
+Pass the date you are asking about; release dates are evaluated per day, which
+keeps historical figures right (today's level, applied with each day's date).
+"Today" comes from `Account.liquidity_today_for(family)`, which uses the
+family's time zone rather than the server's.
+
+```ruby
+today = Account.liquidity_today_for(family)
+
+account.available_now?(today)
+account.effective_liquidity(today)  # a released locked account reads "immediate"
+account.next_release_date(today)
+```
+
+## Preview gating
+
+The columns, the migration backfill and the defaults apply to everyone; they
+change no figure on their own. Code that answers "is this money available?"
+must read the viewer's `preview_features_enabled?` until
+the feature is released. The form section, the header badge and the Details
+tab already do. The API account fields (`liquidity`, `available_on`,
+`available_now`) are always returned (additive).
+
+## Account forecast
+
+`Account::Forecast` answers "what is left in this account after the payments
+expected on it?" (the bills account). It starts from today's balance and
+walks the open bill occurrences that touch the account: expenses paid from
+it, income paid into it, and recurring transfers out of it (`account_id`) or
+into it (`destination_account_id`).
+
+- Window: up to the day before the next declared payday on the account
+  (manual income series), else 30 days; `until_date` overrides it.
+- No statistical daily spend, so a pure bills account does not read as
+  running dry.
+- Only `forecastable?` accounts: visible assets whose effective level today
+  is `immediate`. Credit cards stay out.
+- Each account in its own currency; occurrences in another currency are
+  converted at today's rate or counted in `unconvertible_count`.
+- `Account::Forecast.for_family(family, user:)` builds every account's
+  forecast from one occurrence query and one allocation-sum query. Pass the
+  user wherever a person sees the result: only accounts they can access are
+  forecast, and a transfer from or to an account they cannot access still
+  counts but is marked `restricted` (generic name, no link or ids).
+
+It feeds the account page's Forecast tab, the Bills page's account coverage
+card, `GET /api/v1/accounts/:id/forecast` and the assistant's
+`get_account_forecast`. It raises no insight of its own: the per-account
+warning is `Insight::Generators::BillNotCoveredGenerator`.

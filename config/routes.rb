@@ -768,6 +768,7 @@ Rails.application.routes.draw do
       post :sync_all
       get :logo_options, action: :new_logo_options
       patch :reorder
+      patch :reorder_groups
     end
 
     resource :sharing, only: [ :show, :update ], controller: "account_sharings"
@@ -912,6 +913,7 @@ Rails.application.routes.draw do
         get "test_family_access", to: "test#family_access"
         get "test_scope_required", to: "test#scope_required"
         get "test_multiple_scopes_required", to: "test#multiple_scopes_required"
+        get "test_filters", to: "test#filters"
       end
     end
   end

@@ -146,6 +146,7 @@ class Assistant::Function::ImportBankStatement < Assistant::Function
     import = family.imports.create!(
       type: "TransactionImport",
       account: account,
+      user: user,
       account_statement: statement,
       raw_file_str: csv_content,
       date_col_label: "date",

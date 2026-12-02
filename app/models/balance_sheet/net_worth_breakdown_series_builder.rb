@@ -157,7 +157,7 @@ class BalanceSheet::NetWorthBreakdownSeriesBuilder
     end
 
     def cache_key(period, group_by = AccountGrouping::DEFAULT_PRIMARY)
-      shares_version = user ? AccountShare.where(user: user).maximum(:updated_at)&.to_i : nil
+      shares_version = user ? AccountShare.cache_version_for(user) : nil
       # Owner groups are named after users, so a renamed user must refresh them.
       owner_names_version = family.users.maximum(:updated_at)&.to_f if group_by == "owner"
       key = [

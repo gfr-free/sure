@@ -36,12 +36,37 @@ class Trade < ApplicationRecord
   # same ownership-preserving rule.
   TRANSFER_LABEL = "Transfer".freeze
 
+  # The same limits hold on every write path (web, API, imports, provider
+  # syncs); test/integration/investment_value_rules_test.rb lists the writers
+  # and fails on a new one. The upper bounds are what the columns hold
+  # (qty numeric(34,18), price numeric(19,10), fee numeric(19,4)), so a larger
+  # value is a validation error instead of a database overflow.
+  MAX_QTY = BigDecimal("1e16")
+  MAX_PRICE = BigDecimal("1e9")
+  MAX_FEE = BigDecimal("1e15")
+
+  # Labels whose trade must move units. Income and fee rows carry qty 0, and
+  # so may provider journal rows under other labels and unlabelled rows from
+  # older data exports.
+  UNIT_MOVING_LABELS = [ "Buy", "Sell" ].freeze
+
   validates :qty, presence: true
   validates :price, :currency, presence: true
+  validates :qty, numericality: { greater_than: -MAX_QTY, less_than: MAX_QTY }, allow_nil: true
+  validates :qty, numericality: { other_than: 0 }, allow_nil: true, if: -> { investment_activity_label.in?(UNIT_MOVING_LABELS) }
+  validates :price, numericality: { greater_than_or_equal_to: 0, less_than: MAX_PRICE }, allow_nil: true
+  validates :fee, numericality: { greater_than_or_equal_to: 0, less_than: MAX_FEE }
   validates :investment_activity_label, inclusion: { in: ACTIVITY_LABELS }, allow_nil: true
 
   def exchange_rate
     extra&.dig("exchange_rate")
+  end
+
+  # Whether the edit drawer offers qty and price (or only the amount). Read
+  # from the stored row, so a rejected edit re-renders the same fields, and a
+  # buy or sell stored with qty 0 before qty 0 was refused can be corrected.
+  def unit_fields_editable?
+    !qty_in_database.to_d.zero? || investment_activity_label_in_database.in?(UNIT_MOVING_LABELS)
   end
 
   # The stored exchange rate as a number, read the way Money#exchange_to reads

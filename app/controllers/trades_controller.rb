@@ -129,12 +129,24 @@ class TradesController < ApplicationController
       fee = update_params[:entryable_attributes][:fee]
       nature = update_params[:nature]
 
-      if qty.present? && price.present?
-        is_sell = nature == "inflow"
-        qty = is_sell ? -qty.to_d.abs : qty.to_d.abs
-        fee_val = fee.present? ? fee.to_d : (@entry.trade&.fee || 0)
-        update_params[:entryable_attributes][:qty] = qty
-        update_params[:amount] = qty * price.to_d + fee_val
+      # A request that changes qty or price alone still recomputes the amount,
+      # from the stored value of the other, so amount stays qty * price + fee.
+      # The price is passed on as sent: the model rejects one that is not a
+      # number, which to_d would turn into 0.
+      if qty.present? || price.present?
+        stored = @entry.trade
+        is_sell = nature.present? ? nature == "inflow" : stored.qty.negative?
+        parsed_qty = qty.present? ? BigDecimal(qty.to_s.strip, exception: false) : stored.qty
+        fee_val = fee.present? ? fee.to_d : (stored.fee || 0)
+
+        # Text as qty goes to the model as sent, which refuses it; to_d would
+        # save it as 0.
+        if parsed_qty
+          parsed_qty = is_sell ? -parsed_qty.abs : parsed_qty.abs
+          update_params[:entryable_attributes][:qty] = parsed_qty
+          update_params[:amount] = parsed_qty * (price.present? ? price.to_d : stored.price) + fee_val
+        end
+        qty = parsed_qty || 0
 
         # Sync investment_activity_label with Buy/Sell type if not explicitly set to something else
         # Check both the submitted param and the existing record's label

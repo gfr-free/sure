@@ -286,7 +286,7 @@ module Security::Provided
       security_id: self.id,
       date: price.date,
       currency: price.currency
-    ) { |record| record.price = price.price } if cache
+    ) { |record| record.price = price.price } if cache && cacheable_price?(price.price)
     price
   end
 
@@ -307,6 +307,13 @@ module Security::Provided
     )
   end
   private :log_failed_price_fetch
+
+  # A quote Security::Price would refuse is returned, not cached, so a bad
+  # provider value cannot fail the page that asked for it.
+  def cacheable_price?(value)
+    value.present? && (0...Security::Price::MAX_PRICE).cover?(value.to_d)
+  end
+  private :cacheable_price?
 
   def import_provider_details(clear_cache: false)
     unless price_data_provider.present?

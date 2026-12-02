@@ -24,11 +24,14 @@
               url: trade_path(@entry),
               class: "space-y-2",
               data: { controller: "auto-submit-form" } do |f| %>
+          <% if @entry.errors.any? %>
+            <%= render "shared/form_errors", model: @entry %>
+          <% end %>
           <%= f.date_field :date,
                 label: t(".date_label"),
                 disabled: @entry.linked?,
                 "data-auto-submit-form-target": "auto" %>
-          <% if trade.qty.zero? %>
+          <% unless trade.unit_fields_editable? %>
             <%= f.money_field :amount,
                   label: t(".amount_label"),
                   value: @entry.amount_money.abs,
@@ -37,7 +40,7 @@
                   step: "any",
                   disabled: @entry.linked? %>
           <% end %>
-          <% unless trade.qty.zero? %>
+          <% if trade.unit_fields_editable? %>
             <div class="flex items-center gap-2">
               <%= f.select :nature,
                             [[t(".buy"), "outflow"], [t(".sell"), "inflow"]],

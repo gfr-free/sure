@@ -279,7 +279,9 @@ class OnchainWalletAccount::Processor
       Entry.transaction do
         discard_display_only_entry(external_id)
 
-        import_adapter.import_trade(
+        # A trade the rules refuse comes back nil; roll back so the
+        # display-only entry stays instead of the movement vanishing.
+        trade_entry = import_adapter.import_trade(
           security: security,
           quantity: quantity,
           price: price,
@@ -306,6 +308,9 @@ class OnchainWalletAccount::Processor
           # not a purchase, and nothing here knows whether they were ever bought.
           activity_label: TRANSFER_LABEL
         )
+        raise ActiveRecord::Rollback if trade_entry.nil?
+
+        trade_entry
       end
     end
 

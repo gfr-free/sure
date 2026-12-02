@@ -182,7 +182,7 @@ class Assistant::Function::ImportBankStatement < Assistant::Function
     # Same visibility as the web's import page: another member's private
     # statement is not found, so it is neither sent to the model nor echoed back.
     def find_pdf_import(id)
-      pdf_import = family.imports.find_by(id: id, type: "PdfImport")
+      pdf_import = family.imports.visible_to(user).find_by(id: id, type: "PdfImport")
       pdf_import if pdf_import&.viewable_by?(user)
     end
 

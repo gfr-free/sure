@@ -32,10 +32,6 @@ class Api::V1::InsightsController < Api::V1::BaseController
   end
 
   private
-    def ensure_read_scope
-      authorize_scope!(:read)
-    end
-
     def serialize(insight)
       {
         id: insight.id,

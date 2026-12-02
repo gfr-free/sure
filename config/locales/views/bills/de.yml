@@ -3,6 +3,7 @@ de:
   bills:
     feed:
       notice_deadline: "Kündigungsfrist: %{name}"
+      calendar_name: "Sure-Rechnungen"
     contract_line:
       linked: "Vertrag: %{name}"
       ended_on: "Der Vertrag ist am %{date} geendet, aber diese Rechnung erwartet weiter Zahlungen."
@@ -131,8 +132,6 @@ de:
         other: "%{count} mögliche Rechnungen gefunden. Prüfe sie unten."
       none_found: "Keine neuen wiederkehrenden Muster gefunden. Du kannst Rechnungen von Hand hinzufügen."
       already_running: "Die Erkennung läuft bereits. Schau gleich noch einmal vorbei."
-    feed:
-      calendar_name: "Sure-Rechnungen"
     ai_prompts:
       due_before_paycheck: "Was ist vor meinem nächsten Zahltag fällig?"
       subscriptions_up: "Welche Abos sind dieses Jahr teurer geworden?"

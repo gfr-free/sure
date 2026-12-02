@@ -9,8 +9,14 @@
    # A text input has no native min/max constraint, so the bounds the old
    # number_field enforced (the caller's, or these defaults) are handed to
    # money_field_controller, which checks the evaluated amount against them.
+   # min_precision: decimals kept whatever currency the field follows.
+   display_precision = options[:precision].presence || [ currency.default_precision, options[:min_precision].to_i ].max
    amount_min = options[:min] || -99999999999999
    amount_max = options[:max] || 99999999999999
+   # raw_value: text shown as given, for a value that is not a currency
+   # amount (an exchange rate) and must not be rounded to its precision.
+   label_options = { class: class_names("form-field__label", options[:label_class]) }
+   label_options[:for] = options[:id] if options[:id]
    amount_placeholder = options[:placeholder] || "100"
    # A caller's own placeholder can carry meaning (e.g. "blank: whole
    # balance"), so the example expression only replaces the default one.
@@ -27,13 +33,15 @@
      ("change@document->money-field#followCurrencySource" if options[:currency_source].present?)
    ].compact.join(" ") %>
 
-<div class="form-field @container <%= options[:container_class] %>"
+<div class="form-field @container group/money-field <%= options[:container_class] %>"
      data-controller="money-field"
      data-money-field-separator-value="<%= currency.separator %>"
      data-money-field-delimiter-value="<%= currency.delimiter %>"
      data-money-field-separator-currency-value="<%= currency.iso_code %>"
      <% if options[:precision].present? %> data-money-field-precision-value="<%= options[:precision] %>"<% end %>
+     <% if options[:min_precision].present? %> data-money-field-min-precision-value="<%= options[:min_precision] %>"<% end %>
      <% if options[:step].present? %> data-money-field-step-value="<%= options[:step] %>"<% end %>
+     <% if options[:paste_hint] == false %> data-money-field-paste-hint-value="false"<% end %>
      <% if options[:currency_source].present? %> data-money-field-currency-source-value="<%= options[:currency_source] %>"<% end %>
      data-action="<%= root_actions %>"
      data-money-field-min-value="<%= amount_min %>"
@@ -43,11 +51,14 @@
      data-money-field-show-label-value="<%= t(".calculator_show") %>"
      data-money-field-hide-label-value="<%= t(".calculator_hide") %>"
      data-money-field-invalid-message-value="<%= t(".invalid_amount") %>"
+     data-money-field-rejected-character-hint-value="<%= t(".hint_rejected_character") %>"
+     data-money-field-second-separator-hint-value="<%= t(".hint_second_separator") %>"
+     data-money-field-invalid-expression-hint-value="<%= t(".hint_invalid_expression") %>"
      data-money-field-min-message-value="<%= t(".below_min", min: amount_min) %>"
      data-money-field-max-message-value="<%= t(".above_max", max: amount_max) %>">
   <% if options[:label_tooltip] %>
     <div class="form-field__header">
-      <%= form.label amount_method, class: class_names("form-field__label", options[:label_class]) do %>
+      <%= form.label amount_method, label_options do %>
         <%= options[:label] || t(".label") %>
         <% if options[:required] %>
           <span class="text-destructive ml-0.5">*</span>
@@ -66,7 +77,7 @@
 
   <div class="form-field__body">
     <% unless options[:label_tooltip] %>
-      <%= form.label amount_method, class: class_names("form-field__label", options[:label_class]) do %>
+      <%= form.label amount_method, label_options do %>
         <%= options[:label] || t(".label") %>
         <% if options[:required] %>
           <span class="text-destructive ml-0.5">*</span>
@@ -76,7 +87,8 @@
 
     <div class="flex flex-wrap items-center gap-1">
       <div class="flex items-center flex-1 gap-1 min-w-0">
-        <span class="text-subdued text-sm" data-money-field-target="symbol">
+        <%# hide_symbol: a field that holds a percentage as well as an amount. %>
+        <span class="<%= class_names("text-subdued text-sm", hidden: options[:hide_symbol]) %>" data-money-field-target="symbol">
           <%= currency.symbol %>
         </span>
 
@@ -85,11 +97,13 @@
           inline: true,
           placeholder: amount_placeholder,
           inputmode: "decimal",
-          value: if options[:value]
-            sprintf("%.#{options[:precision].presence || currency.default_precision}f", options[:value])
+          value: if options.key?(:raw_value)
+            options[:raw_value]
+          elsif options[:value]
+            money_field_text(options[:value], precision: display_precision)
           elsif form.object && form.object.respond_to?(amount_method)
             val = form.object.public_send(amount_method)
-            sprintf("%.#{options[:precision].presence || currency.default_precision}f", val) if val.present?
+            money_field_text(val, precision: display_precision) if val.present?
           end,
           step: options[:step] || currency.step,
           disabled: options[:disabled],
@@ -101,15 +115,26 @@
           }.compact),
           required: options[:required],
           aria: options[:aria],
-          **options.slice(:name) %>
+          **options.slice(:name, :title, :id, :autocomplete) %>
       </div>
 
-      <%# The result of a typed expression ("= 16.80"). Its width stays
+      <%# Why the text cannot be read, or why a keystroke was not taken. Always
+          on its own line under the amount, so neither the hint nor the amount
+          is squeezed, even in a narrow column. It takes no space while
+          empty, but stays in the accessibility tree (sr-only, not hidden),
+          so a screen reader announces a hint when it appears. %>
+      <p class="peer order-last basis-full text-xs text-destructive empty:sr-only pointer-coarse:group-data-calculator-open/money-field:hidden"
+         aria-live="polite"
+         data-money-field-target="hint"></p>
+
+      <%# The result of a typed expression ("= 16.80"); on a touch screen it
+          shows in the operator bar instead while that is open (see below). Its width stays
           reserved while empty so the toggle and currency don't move when a
           result appears. In a narrow field (a phone, or a narrow column) it
-          takes its own line instead, so a long expression keeps the full
-          width of the row. %>
-      <span class="min-w-20 text-right text-sm text-success tabular-nums privacy-sensitive @max-sm:order-last @max-sm:basis-full @max-sm:empty:hidden"
+          moves to the line under the amount (under any hint), so a long
+          expression keeps the full width of the row. %>
+      <span class="min-w-20 text-right text-sm text-success tabular-nums privacy-sensitive pointer-coarse:group-data-calculator-open/money-field:hidden @max-sm:order-last @max-sm:ml-auto @max-sm:peer-empty:basis-full @max-sm:empty:sr-only"
+            aria-live="polite"
             data-money-field-target="preview"></span>
 
       <%# Rendered (disabled) for a disabled field too, so a form that enables
@@ -160,18 +185,32 @@
         the on-screen keyboard; "keydown.enter"/"keydown.space" cover
         keyboard activation, and "click" (detail 0 only) assistive
         technology that activates a button with a click alone. %>
-    <%# -mt-1 takes back the field body's gap, so the closed row adds no height. %>
-    <div class="-mt-1 grid grid-rows-[0fr] transition-[grid-template-rows] duration-200 motion-reduce:transition-none data-[expanded]:grid-rows-[1fr]"
+    <%# On a touch screen the row is a bar across the whole screen, docked
+        above the on-screen keyboard (money_field_controller keeps
+        --money-field-keyboard-inset at the keyboard's height), with the
+        result and any hint on top. The field then never changes its size,
+        however narrow it is, and the buttons stay large enough to tap.
+        -mt-1 takes back the field body's gap, so the closed row adds no
+        height. %>
+    <div class="-mt-1 grid grid-rows-[0fr] transition-[grid-template-rows] duration-200 motion-reduce:transition-none data-[expanded]:grid-rows-[1fr]
+                pointer-coarse:fixed pointer-coarse:inset-x-0 pointer-coarse:bottom-(--money-field-keyboard-inset,0px) pointer-coarse:z-50 pointer-coarse:mt-0 pointer-coarse:bg-container pointer-coarse:border-t pointer-coarse:border-secondary pointer-coarse:shadow-lg pointer-coarse:not-data-[expanded]:hidden"
          data-money-field-target="operators"
          inert>
-      <div class="overflow-hidden">
-        <div class="flex items-center gap-1 pt-3">
+      <div class="overflow-hidden pointer-coarse:px-4 pointer-coarse:pb-[max(--spacing(2),env(safe-area-inset-bottom))]">
+        <div class="hidden pointer-coarse:flex items-center gap-2 pt-2 min-h-7">
+          <p class="grow text-xs text-destructive" aria-live="polite" data-money-field-target="hint"></p>
+          <span class="text-sm text-success tabular-nums privacy-sensitive" aria-live="polite" data-money-field-target="preview"></span>
+        </div>
+        <%# The buttons share the width equally (basis-0, min-w-0) and drop their
+            side padding in a narrow field (a 144 px budget amount), where
+            five padded buttons would not fit and "=" was cut off. %>
+        <div class="flex items-center gap-1 pt-3 pointer-coarse:pt-1">
           <% [ [ "+", "+", t(".operator_add") ], [ "−", "-", t(".operator_subtract") ], [ "×", "*", t(".operator_multiply") ], [ "÷", "/", t(".operator_divide") ] ].each do |label, operator, aria_label| %>
-            <%= render DS::Button.new(text: label, variant: :secondary, size: :sm, disabled: options[:disabled], class: "grow justify-center pointer-coarse:min-h-11",
+            <%= render DS::Button.new(text: label, variant: :secondary, size: :sm, disabled: options[:disabled], class: "grow basis-0 min-w-0 justify-center @max-2xs:px-0 pointer-coarse:min-h-11",
                   data: { action: "mousedown->money-field#insertOperator touchstart->money-field#insertOperator keydown.enter->money-field#insertOperator keydown.space->money-field#insertOperator click->money-field#insertOperator", "money-field-operator-param": operator },
                   aria: { label: aria_label }) %>
           <% end %>
-          <%= render DS::Button.new(text: "=", variant: :secondary, size: :sm, disabled: options[:disabled], class: "grow justify-center pointer-coarse:min-h-11",
+          <%= render DS::Button.new(text: "=", variant: :secondary, size: :sm, disabled: options[:disabled], class: "grow basis-0 min-w-0 justify-center @max-2xs:px-0 pointer-coarse:min-h-11",
                 data: { action: "mousedown->money-field#evaluateNow touchstart->money-field#evaluateNow keydown.enter->money-field#evaluateNow keydown.space->money-field#evaluateNow click->money-field#evaluateNow" },
                 aria: { label: t(".operator_equals") }) %>
         </div>

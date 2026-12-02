@@ -240,6 +240,63 @@ describe("evaluateAmountExpression", () => {
     })
   })
 
+  describe("parentheses", () => {
+    it("evaluates a group first", () => {
+      assert.equal(evaluateAmountExpression("2*(3+4)"), 14)
+      assert.equal(evaluateAmountExpression("(10-4)/(1+2)"), 2)
+      assert.equal(evaluateAmountExpression("(1,5+2,5)*3"), 12)
+    })
+
+    it("nests groups", () => {
+      assert.equal(evaluateAmountExpression("2*((1+2)*(3+1))"), 24)
+      assert.equal(evaluateAmountExpression("((7))"), 7)
+    })
+
+    it("takes a sign in front of a group", () => {
+      assert.equal(evaluateAmountExpression("-(3+4)"), -7)
+      assert.equal(evaluateAmountExpression("2*-(3+4)"), -14)
+    })
+
+    it("keeps a group's exact decimals for the rest of the expression", () => {
+      assert.equal(evaluateAmountExpression("(1.005+0.2)*1"), 1.205)
+      assert.equal(evaluateAmountExpression("(5/2)+1", { precision: 0 }), 3.5)
+      assert.equal(evaluateAmountExpression("(100/3)*3"), 100)
+    })
+
+    it("rejects unbalanced, empty or implicit-multiplication groups", () => {
+      assert.equal(evaluateAmountExpression("2*(3+4"), null)
+      assert.equal(evaluateAmountExpression("2*3)"), null)
+      assert.equal(evaluateAmountExpression(")("), null)
+      assert.equal(evaluateAmountExpression("()"), null)
+      assert.equal(evaluateAmountExpression("2(3)"), null)
+      assert.equal(evaluateAmountExpression("(2)(3)"), null)
+      assert.equal(evaluateAmountExpression("(1/0)+1"), null)
+      assert.equal(evaluateAmountExpression("(2)0"), null)
+      assert.equal(evaluateAmountExpression("(2)1+(3)"), null)
+      assert.equal(evaluateAmountExpression("-(3)"), -3)
+    })
+
+    it("reads the numbers of a factor group as multipliers in a whole-number field", () => {
+      const options = { precision: 0, delimiter: "," }
+      assert.equal(evaluateAmountExpression("100*(0.5)", options), 50)
+      assert.equal(evaluateAmountExpression("(0.5)*100", options), 50)
+      assert.equal(evaluateAmountExpression("100*-(0.5)", options), -50)
+      assert.equal(evaluateAmountExpression("100*((0.25+0.25))", options), 50)
+      assert.equal(evaluateAmountExpression("100/(0.5)", options), 200)
+      // An added group is still an amount: "1,000" is whole-number grouping.
+      assert.equal(evaluateAmountExpression("(1,000)+1", options), 1001)
+    })
+
+    it("never reads the placeholder used for a group as typed input", () => {
+      assert.equal(evaluateAmountExpression("§0"), null)
+      assert.equal(evaluateAmountExpression("(1)+§0§"), null)
+    })
+
+    it("counts a grouped expression as an expression", () => {
+      assert.equal(isAmountExpression("2*(3+4)"), true)
+    })
+  })
+
   describe("whitespace tolerance", () => {
     it("ignores surrounding and internal spaces around operators", () => {
       assert.equal(evaluateAmountExpression("  12.50  +  4.30  "), 16.8)
@@ -583,6 +640,25 @@ describe("formatAmountForDisplay", () => {
       assert.ok(!formatted.includes("e"), `expected no exponential notation, got ${formatted}`)
     })
 
+    it("keeps the significant digits of a tiny exchange rate", () => {
+      assert.equal(formatAmountForDisplay(0.00000000038, null, "0.00000000038"), "0.00000000038")
+      assert.equal(formatAmountForDisplay(0.00000006712345, null, "x"), "0.00000006712345")
+    })
+
+    it("drops float drift on a large amount", () => {
+      assert.equal(formatAmountForDisplay(12345678.9, null, "12345678.9"), "12345678.9")
+    })
+
+    it("keeps the cents of a large amount", () => {
+      assert.equal(formatAmountForDisplay(12345678901234.25, null, "12345678901234.25"), "12345678901234.25")
+      assert.equal(formatAmountForDisplay(1234567890123.15, null, "1234567890123.15"), "1234567890123.15")
+    })
+
+    it("drops float drift in the last digits", () => {
+      assert.equal(formatAmountForDisplay(0.1 + 0.7, null, "0.1+0.7"), "0.8")
+      assert.equal(formatAmountForDisplay(4.35 * 100, null, "4.35*100"), "435")
+    })
+
     it("renders a whole number without a trailing decimal point", () => {
       assert.equal(formatAmountForDisplay(12, null, "12"), "12")
     })
@@ -645,6 +721,16 @@ describe("amountBoundViolation", () => {
     assert.equal(amountBoundViolation(-5, { min: undefined, max: Number.NaN }), null)
   })
 
+  it("rounds a typed plain number on its own digits, as it is submitted", () => {
+    const raw = "0.0049999999999999999999"
+    const amount = evaluateAmountExpression(raw)
+    // As a JS number this is 0.005, which rounds to 0.01 ...
+    assert.equal(amountBoundViolation(amount, { min: 0.01, precision: 2 }), null)
+    // ... but the field submits the typed digits rounded: 0.00.
+    assert.equal(amountBoundViolation(amount, { min: 0.01, precision: 2, raw }), "min")
+    assert.equal(amountBoundViolation(1.005, { max: 1, precision: 2, raw: "1.005" }), "max")
+  })
+
   it("checks the amount as rounded to the field's precision", () => {
     // "0.001" on a 2-decimal field is submitted as "0.00", below a 0.01 min.
     assert.equal(amountBoundViolation(0.001, { min: 0.01, precision: 2 }), "min")
@@ -665,13 +751,58 @@ describe("amountBoundViolation", () => {
 })
 
 describe("hasWholeNumberGrouping", () => {
+  // Every shape a grouped number can take in an expression: signs,
+  // operators and their glyphs, spaces, single, nested and spaced brackets.
+  // A grouped number is flagged in each well-formed shape; malformed text
+  // (unbalanced brackets, a number glued to a bracket) is invalid in every
+  // currency and is not.
+  const WELL_FORMED = [
+    (x) => x, (x) => `${x}*12`, (x) => `12*${x}`, (x) => `-${x}`, (x) => `+${x}`, (x) => ` ${x} `,
+    (x) => `(${x})`, (x) => `((${x}))`, (x) => `( (${x}) )`, (x) => `(${x})*12`, (x) => `2*(${x}+3)`,
+    (x) => `-(${x})`, (x) => `(-${x})`, (x) => `${x} *  2`, (x) => `${x}×2`, (x) => `${x}−1`,
+  ]
+  const MALFORMED = [
+    (x) => `(${x}`, (x) => `${x})`, (x) => `(${x}))*2`, (x) => `1(${x})`, (x) => `(${x})(2)`, (x) => `( )${x}`,
+  ]
+
+  it("flags a grouped number in every well-formed shape and no malformed one", () => {
+    for (const grouped of ["150.000", "1.500", "1,500", "1.500,00", "1.500.000"]) {
+      for (const shape of WELL_FORMED) assert.equal(hasWholeNumberGrouping(shape(grouped)), true, shape(grouped))
+      for (const shape of MALFORMED) assert.equal(hasWholeNumberGrouping(shape(grouped)), false, shape(grouped))
+    }
+  })
+
+  it("flags no plain decimal or zero cents in any shape", () => {
+    for (const plain of ["25.50", "150.00", "1500,00"]) {
+      for (const shape of [...WELL_FORMED, ...MALFORMED]) {
+        assert.equal(hasWholeNumberGrouping(shape(plain)), false, shape(plain))
+      }
+    }
+  })
+
   // Decides whether text a whole-number currency rejected still has a
   // grouping reading that a switch to a currency with decimals would change.
   it("is true when a number reads as thousands grouping", () => {
     assert.equal(hasWholeNumberGrouping("150.000*12"), true)
+    assert.equal(hasWholeNumberGrouping("(150.000)*12"), true)
+    assert.equal(hasWholeNumberGrouping("2*(1.500+3)"), true)
+    assert.equal(hasWholeNumberGrouping("(25.50)*2"), false)
     assert.equal(hasWholeNumberGrouping("12*-1.500"), true)
     assert.equal(hasWholeNumberGrouping("1,500/3"), true)
     assert.equal(hasWholeNumberGrouping("1.500,00*2"), true)
+  })
+
+  it("sees grouping inside parentheses", () => {
+    assert.equal(hasWholeNumberGrouping("(150.000)*12"), true)
+    assert.equal(hasWholeNumberGrouping("2*(1.500+3)"), true)
+    assert.equal(hasWholeNumberGrouping("( (150.000) )*12"), true)
+    assert.equal(hasWholeNumberGrouping("(25.50)*2"), false)
+    // Invalid in every currency, so nothing for a switch to change.
+    assert.equal(hasWholeNumberGrouping("1(50.000)"), false)
+    assert.equal(hasWholeNumberGrouping("150 .000*2"), false)
+    assert.equal(hasWholeNumberGrouping("(150.000))*12"), false)
+    assert.equal(hasWholeNumberGrouping("( )150.000*2"), false)
+    assert.equal(hasWholeNumberGrouping("(150.000)(2)"), false)
   })
 
   it("is false for text that is only invalid", () => {

@@ -1,4 +1,6 @@
 module ApplicationHelper
+  MONEY_FIELD_MAX_EXPONENT = 20
+
   include Pagy::Frontend
 
   # Whether an AI feature (a key in Ai::Routes::MATRIX) can run for the current family and user,
@@ -271,6 +273,64 @@ module ApplicationHelper
 
     total = amounts.sum(Money.new(0, rates.to))
     negate ? -total : total
+  end
+
+  # A saved or typed amount kept as text (a rule's split share or amount
+  # condition, a search filter) as a number for a money field, or nil when it
+  # is blank or not a number, and the decimals to show it with: at least the
+  # currency's, more when the value has them, so saving unchanged keeps it.
+  def money_field_value(raw, currency: Current.family.currency, min_precision: nil)
+    min_precision = [ Money::Currency.new(currency).default_precision, min_precision.to_i ].max
+    amount = BigDecimal(raw.to_s)
+    # An exponent far outside any amount ("1e-1000000000") is not one, and
+    # writing it out in plain notation would take a string of that length.
+    return [ nil, min_precision ] unless amount.finite? && amount.exponent.abs <= MONEY_FIELD_MAX_EXPONENT
+
+    [ amount, [ amount_decimals(amount), min_precision ].max ]
+  rescue ArgumentError, TypeError
+    [ nil, min_precision ]
+  end
+
+  # A number as plain decimal text ("0.000063", not Float#to_s's "6.3e-05"),
+  # for a money field that shows a value as given (an exchange rate). Text
+  # that is not a number is returned unchanged, so an invalid entry is shown
+  # as typed.
+  def plain_decimal_text(value)
+    return value.to_s unless value.is_a?(Numeric)
+    return "" unless value.to_f.finite?
+
+    BigDecimal(value.to_s).to_s("F").delete_suffix(".0")
+  end
+
+  # A saved amount as the field's text with the given decimals, rounded as a
+  # decimal (half away from zero, like the browser side) rather than through a
+  # Float, which keeps only about 16 significant digits and turns 0.125 into
+  # 0.12. Text that is not a number is shown as given.
+  def money_field_text(value, precision:)
+    # A Money's to_s is its formatted text ("$1,234.56"), not a number.
+    value = value.amount if value.is_a?(Money)
+    amount = value.is_a?(BigDecimal) ? value : BigDecimal(value.to_s.strip)
+    return value.to_s unless amount.finite? && amount.exponent.abs <= MONEY_FIELD_MAX_EXPONENT
+
+    rounded = amount.round(precision, BigDecimal::ROUND_HALF_UP)
+    whole, fraction = (rounded.zero? ? rounded.abs : rounded).to_s("F").split(".")
+    precision.zero? ? whole : "#{whole}.#{fraction.to_s.ljust(precision, "0")}"
+  rescue ArgumentError, TypeError
+    value.to_s
+  end
+
+  # The decimals a saved amount has (70.1234 has 4, 1500 has 0), counted from
+  # its significant digits and exponent and capped, so a stray "1e-15" cannot
+  # ask a field for 15 decimals. 0 for anything that is not a finite number.
+  def amount_decimals(value)
+    value = value.amount if value.is_a?(Money)
+    amount = value.is_a?(BigDecimal) ? value : BigDecimal(value.to_s)
+    return 0 unless amount.finite? && amount.exponent.abs <= MONEY_FIELD_MAX_EXPONENT
+
+    _sign, digits, _base, exponent = amount.split
+    (digits.sub(/0+\z/, "").length - exponent).clamp(0, 10)
+  rescue ArgumentError, TypeError
+    0
   end
 
   def currency_picker_options_for_family(family = Current.family, extra: [])

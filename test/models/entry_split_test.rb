@@ -392,9 +392,100 @@ class EntrySplitTest < ActiveSupport::TestCase
     refute_includes visible_entries.pluck(:id), excluded_child.id
   end
 
-  test "split_once! splits an entry that is not yet split" do
-    assert @entry.split_once!([ { name: "A", amount: 60 }, { name: "B", amount: 40 } ])
+  test "split_once! splits an entry that is not yet split and returns the parts" do
+    parts = @entry.split_once!([ { name: "A", amount: 60 }, { name: "B", amount: 40 } ])
     assert_equal 2, @entry.reload.child_entries.count
+    assert_equal %w[A B], parts.map(&:name)
+  end
+
+  test "finish_user_created! treats each split part like a transaction a person created" do
+    merchant = @entry.account.family.merchants.create!(name: "Finish merchant", type: "FamilyMerchant")
+    parts = @entry.split_once!([
+      { name: "A", amount: 60, category_id: categories(:food_and_drink).id, merchant_id: merchant.id, tag_ids: [ tags(:one).id ] },
+      { name: "B", amount: 40 }
+    ])
+    Rule.expects(:apply_immediately_later).with(@entry.account.family, parts.map(&:entryable_id)).once
+
+    Entry.finish_user_created!(parts)
+
+    tagged, plain = parts.map(&:reload)
+    assert_includes tagged.locked_attributes.keys, "name"
+    assert_equal %w[category_id merchant_id tag_ids], (tagged.transaction.locked_attributes.keys & %w[category_id kind merchant_id tag_ids]).sort
+    assert_not plain.transaction.locked?(:tag_ids)
+    assert parts.all?(&:user_modified?)
+  end
+
+  test "finish_user_created! doesn't lock what a part took from its parent" do
+    parent_merchant = @entry.account.family.merchants.create!(name: "Parent merchant", type: "FamilyMerchant")
+    @entry.transaction.update!(merchant: parent_merchant, kind: "one_time")
+    parts = @entry.split_once!([ { name: "A", amount: 60 }, { name: "B", amount: 40 } ])
+
+    Entry.finish_user_created!(parts)
+
+    part = parts.first.reload
+    assert_equal parent_merchant, part.transaction.merchant
+    assert_equal "one_time", part.transaction.kind
+    assert_not part.transaction.locked?(:merchant_id)
+    assert_not part.transaction.locked?(:kind)
+    assert_not part.locked?(:date)
+    assert part.locked?(:name)
+    assert part.locked?(:amount)
+  end
+
+  test "a part's merchant is locked when picked for the part, or when it keeps a merchant the parent locked" do
+    parent_merchant = @entry.account.family.merchants.create!(name: "Parent merchant", type: "FamilyMerchant")
+    own_merchant = @entry.account.family.merchants.create!(name: "Own merchant", type: "FamilyMerchant")
+    @entry.transaction.update!(merchant: parent_merchant)
+    finish = ->(parts) { Entry.finish_user_created!(parts) }
+
+    sent_again, left_out, own = @entry.split_once!([
+      { name: "Sent again", amount: 50, merchant_id: parent_merchant.id },
+      { name: "Left out", amount: 30 },
+      { name: "Own", amount: 20, merchant_id: own_merchant.id }
+    ], &finish).map(&:reload)
+    assert_not sent_again.transaction.locked?(:merchant_id), "an unchanged prefill of an unlocked parent merchant is no choice"
+    assert_not left_out.transaction.locked?(:merchant_id)
+    assert own.transaction.locked?(:merchant_id)
+    assert_not own.transaction.locked?(:locked_attributes), "the lock list split! set is no choice of its own"
+
+    @entry.unsplit!
+    @entry.transaction.reload.lock_attr!(:merchant_id)
+    kept, = @entry.reload.split_once!([
+      { name: "Kept", amount: 60, merchant_id: parent_merchant.id },
+      { name: "Rest", amount: 40 }
+    ], &finish).map(&:reload)
+    assert kept.transaction.locked?(:merchant_id), "a part keeps the lock of a merchant chosen for the parent"
+  end
+
+  test "a part whose row only sets name and amount locks nothing else, whatever the parent carries" do
+    merchant = @entry.account.family.merchants.create!(name: "Parent merchant", type: "FamilyMerchant")
+    @entry.update!(notes: "Parent note", reconciled_status: "cleared")
+    @entry.transaction.update!(merchant: merchant, kind: "one_time", extra: { "exchange_rate" => "2" }, tags: [ tags(:one) ])
+    parts = @entry.split_once!([ { name: "A", amount: 60 }, { name: "B", amount: 40 } ]) { |created| Entry.finish_user_created!(created) }
+
+    # Where a part sits (its parent and its own entryable) is locked like on any create.
+    placement = %w[entryable_id entryable_type parent_entry_id]
+    part = parts.first.reload
+    assert_equal %w[amount name], (part.locked_attributes.keys - placement).sort
+    assert_empty part.transaction.locked_attributes.keys
+  end
+
+  test "a block given to split_once! runs inside the split, so its failure undoes the split" do
+    assert_raises(ActiveRecord::RecordInvalid) do
+      @entry.split_once!([ { name: "A", amount: 60 }, { name: "B", amount: 40 } ]) { raise ActiveRecord::RecordInvalid }
+    end
+
+    assert_not @entry.reload.split_parent?
+    assert_not @entry.excluded?
+  end
+
+  test "finish_user_created! leaves user_modified alone when asked to" do
+    parts = @entry.split_once!([ { name: "A", amount: 60 }, { name: "B", amount: 40 } ])
+
+    Entry.finish_user_created!(parts, user_modified: false)
+
+    assert parts.map(&:reload).none?(&:user_modified?)
+    assert parts.all? { |part| part.locked?(:name) }
   end
 
   test "split_once! skips an entry another caller split in the meantime" do
@@ -616,4 +707,72 @@ class EntrySplitTest < ActiveSupport::TestCase
     assert_nil part.transaction.provider_entry_reference
     assert_not part.transaction.extra.key?("simplefin")
   end
+
+  test "resplit! keeps each part's own merchant lock state" do
+    rule_merchant = @entry.account.family.merchants.create!(name: "Rule merchant", type: "FamilyMerchant")
+    picked_merchant = @entry.account.family.merchants.create!(name: "Picked merchant", type: "FamilyMerchant")
+    new_merchant = @entry.account.family.merchants.create!(name: "New merchant", type: "FamilyMerchant")
+    ruled, picked = @entry.split!([ { name: "A", amount: 60 }, { name: "B", amount: 40 } ])
+    ruled.transaction.update!(merchant: rule_merchant)
+    picked.transaction.update!(merchant: picked_merchant)
+    picked.transaction.lock_attr!(:merchant_id)
+
+    assert @entry.resplit!([
+      { part_id: ruled.id, name: "A", amount: 50, merchant_id: rule_merchant.id },
+      { part_id: picked.id, name: "B", amount: 30, merchant_id: picked_merchant.id },
+      { name: "C", amount: 20, merchant_id: new_merchant.id }
+    ])
+
+    assert_equal({ "A" => false, "B" => true, "C" => true }, merchant_locks)
+  end
+
+  test "resplit! locks a merchant picked for a part even when another part has it unlocked" do
+    rule_merchant = @entry.account.family.merchants.create!(name: "Rule merchant", type: "FamilyMerchant")
+    other_merchant = @entry.account.family.merchants.create!(name: "Other merchant", type: "FamilyMerchant")
+    ruled, other = @entry.split!([ { name: "A", amount: 60 }, { name: "B", amount: 40 } ])
+    ruled.transaction.update!(merchant: rule_merchant)
+    other.transaction.update!(merchant: other_merchant)
+
+    assert @entry.resplit!([
+      { part_id: ruled.id, name: "A", amount: 60, merchant_id: rule_merchant.id },
+      { part_id: other.id, name: "B", amount: 40, merchant_id: rule_merchant.id }
+    ])
+
+    assert_equal({ "A" => false, "B" => true }, merchant_locks)
+  end
+
+  test "resplit! doesn't pass one part's merchant lock on to another part with the same merchant" do
+    shared_merchant = @entry.account.family.merchants.create!(name: "Shared merchant", type: "FamilyMerchant")
+    locked, open = @entry.split!([ { name: "A", amount: 60 }, { name: "B", amount: 40 } ])
+    locked.transaction.update!(merchant: shared_merchant)
+    locked.transaction.lock_attr!(:merchant_id)
+    open.transaction.update!(merchant: shared_merchant)
+
+    assert @entry.resplit!([
+      { part_id: locked.id, name: "A", amount: 70, merchant_id: shared_merchant.id },
+      { part_id: open.id, name: "B", amount: 30, merchant_id: shared_merchant.id }
+    ])
+
+    assert_equal({ "A" => true, "B" => false }, merchant_locks)
+  end
+
+  test "resplit! ignores a part_id that isn't one of the parent's parts" do
+    rule_merchant = @entry.account.family.merchants.create!(name: "Rule merchant", type: "FamilyMerchant")
+    @entry.split!([ { name: "A", amount: 60 }, { name: "B", amount: 40 } ])
+    foreign = entries(:transaction)
+    foreign.transaction.update!(merchant: rule_merchant)
+
+    assert @entry.resplit!([
+      { part_id: foreign.id, name: "A", amount: 60, merchant_id: rule_merchant.id },
+      { name: "B", amount: 40 }
+    ])
+
+    assert_equal({ "A" => true, "B" => false }, merchant_locks)
+  end
+
+  private
+
+    def merchant_locks
+      @entry.reload.child_entries.to_h { |child| [ child.name, child.transaction.locked?(:merchant_id) ] }
+    end
 end

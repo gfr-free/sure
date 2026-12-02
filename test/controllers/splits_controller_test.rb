@@ -482,6 +482,58 @@ class SplitsControllerTest < ActionDispatch::IntegrationTest
     assert_equal [ "Food & Drink", "Part 2" ], @entry.reload.child_entries.in_split_order.pluck(:name)
   end
 
+  test "rules keep the names and categories the person gave split parts" do
+    post transaction_split_path(@entry), params: { split: { splits: [
+      { name: "Groceries", amount: "-70", category_id: categories(:food_and_drink).id },
+      { name: "Household", amount: "-30", category_id: "" }
+    ] } }
+    assert_split_parts_survive_rules(@entry, expected_categories: [ categories(:food_and_drink), categories(:income) ],
+                                             expected_names: %w[Groceries Household])
+
+    patch transaction_split_path(@entry), params: { split: { splits: [
+      { name: "Food", amount: "-60", category_id: categories(:food_and_drink).id },
+      { name: "Other", amount: "-40", category_id: "" }
+    ] } }
+    assert_split_parts_survive_rules(@entry, expected_categories: [ categories(:food_and_drink), categories(:income) ],
+                                             expected_names: %w[Food Other])
+  end
+
+  test "a split part ends up like the same input in the new transaction form" do
+    create_split_contract_rule(@user.family)
+    merchant = @user.family.merchants.create!(name: "Contract merchant", type: "FamilyMerchant")
+    row = { category_id: categories(:food_and_drink).id, merchant_id: merchant.id, tag_ids: [ tags(:one).id ] }
+
+    post transactions_url, params: { entry: {
+      account_id: @entry.account_id, name: "Contract row", date: @entry.date, currency: @entry.currency,
+      amount: 70, nature: "outflow", entryable_type: "Transaction", entryable_attributes: row
+    } }
+    created = @entry.account.entries.find_by!(name: "Contract row", parent_entry_id: nil)
+
+    post transaction_split_path(@entry), params: { split: { splits: [
+      { name: "Contract row", amount: "-70", **row },
+      { name: "Rest", amount: "-30" }
+    ] } }
+    part = @entry.child_entries.find_by!(name: "Contract row")
+
+    assert_finished_like created, part
+    assert part.user_modified?
+  end
+
+  test "editing a split finishes the new parts like new transactions" do
+    create_split_contract_rule(@user.family)
+    @entry.split!([ { name: "Old A", amount: 50 }, { name: "Old B", amount: 50 } ])
+
+    patch transaction_split_path(@entry), params: { split: { splits: [
+      { name: "Contract row", amount: "-70", category_id: categories(:food_and_drink).id, tag_ids: [ tags(:one).id ] },
+      { name: "Rest", amount: "-30" }
+    ] } }
+    part = @entry.child_entries.find_by!(name: "Contract row")
+
+    assert_equal({ entry: %w[amount name], transaction: %w[category_id tag_ids] }, split_contract_locks(part))
+    assert part.user_modified?
+    assert_immediate_rules_enqueued_for part
+  end
+
   test "update with mismatched amounts rejects" do
     @entry.split!([
       { name: "Part 1", amount: 60, category_id: nil },
@@ -739,6 +791,68 @@ class SplitsControllerTest < ActionDispatch::IntegrationTest
 
     children = @entry.reload.child_entries.order(:amount)
     assert_equal({ "Part 1" => nil, "Part 2" => merchants(:netflix).id }, children.to_h { |c| [ c.name, c.entryable.merchant_id ] })
+  end
+
+  test "update leaves an unchanged, unlocked part merchant open when only an amount changes" do
+    @entry.transaction.update!(merchant: merchants(:amazon))
+    @entry.split!([
+      { name: "Part 1", amount: 60, category_id: nil },
+      { name: "Part 2", amount: 40, category_id: nil }
+    ])
+    part_one, ruled = @entry.child_entries.in_split_order.to_a
+    ruled.transaction.update!(merchant: merchants(:netflix))
+
+    patch transaction_split_path(@entry), params: {
+      split: {
+        splits: [
+          { part_id: part_one.id, name: "Part 1", amount: "-70", category_id: "", merchant_id: merchants(:amazon).id },
+          { part_id: ruled.id, name: "Part 2", amount: "-30", category_id: "", merchant_id: merchants(:netflix).id }
+        ]
+      }
+    }
+
+    part_two = @entry.reload.child_entries.find_by!(name: "Part 2").transaction
+    assert_equal merchants(:netflix).id, part_two.merchant_id
+    assert_not part_two.locked?(:merchant_id)
+  end
+
+  test "update decides each part's merchant lock by the row's own part" do
+    @entry.split!([
+      { name: "Part 1", amount: 60, category_id: nil },
+      { name: "Part 2", amount: 40, category_id: nil }
+    ])
+    ruled, other = @entry.child_entries.in_split_order.to_a
+    ruled.transaction.update!(merchant: merchants(:netflix))
+    other.transaction.update!(merchant: merchants(:amazon))
+
+    # Part 2 picks the merchant a rule set on Part 1: Part 2 is locked, Part 1 stays open.
+    patch transaction_split_path(@entry), params: {
+      split: {
+        splits: [
+          { part_id: ruled.id, name: "Part 1", amount: "-60", category_id: "", merchant_id: merchants(:netflix).id },
+          { part_id: other.id, name: "Part 2", amount: "-40", category_id: "", merchant_id: merchants(:netflix).id }
+        ]
+      }
+    }
+
+    locks = @entry.reload.child_entries.to_h { |child| [ child.name, child.transaction.locked?(:merchant_id) ] }
+    assert_equal({ "Part 1" => false, "Part 2" => true }, locks)
+  end
+
+  test "edit names each existing row's part" do
+    @entry.split!([
+      { name: "Part 1", amount: 60, category_id: nil },
+      { name: "Part 2", amount: 40, category_id: nil }
+    ])
+
+    get edit_transaction_split_path(@entry)
+
+    doc = Nokogiri::HTML(response.body)
+    rows = doc.css("[data-split-transaction-target='rowsContainer'] input[type='hidden'][name$='[part_id]']").map { |input| input["value"] }
+    assert_equal @entry.child_entries.in_split_order.map(&:id), rows
+
+    template = Nokogiri::HTML::DocumentFragment.parse(doc.at_css("template[data-split-transaction-target='rowTemplate']").inner_html)
+    assert_nil template.at_css("input[name$='[part_id]']"), "a new row replaces no part"
   end
 
   # Destroy from child tests

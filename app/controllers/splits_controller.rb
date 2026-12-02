@@ -17,7 +17,7 @@ class SplitsController < ApplicationController
     splits = build_splits
     return unless (people = split_counterparties)
 
-    unless @entry.split_once!(splits, inherit_merchant: false) { |children| assign_counterparties(children, people) }
+    unless @entry.split_once!(splits, inherit_merchant: false) { |children| Entry.finish_user_created!(children); assign_counterparties(children, people) }
       redirect_back_or_to transactions_path, alert: t("splits.create.not_splittable")
       return
     end
@@ -62,7 +62,7 @@ class SplitsController < ApplicationController
     return unless split_counterparty_legs_writable?
 
     # A concurrent unsplit or edit can land between the check above and here.
-    unless @entry.resplit!(splits, inherit_merchant: false) { |children| assign_counterparties(children, people) }
+    unless @entry.resplit!(splits, inherit_merchant: false) { |children| Entry.finish_user_created!(children); assign_counterparties(children, people) }
       redirect_to transactions_path, alert: t("splits.edit.not_split")
       return
     end

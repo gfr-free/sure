@@ -153,6 +153,7 @@ de:
         overview: Übersicht
         schedule: Tilgungsplan
         statements: Auszüge
+        contracts: Verträge
     update:
       success: "%{type}-Konto aktualisiert"
       logo_not_applied: "Das Konto wurde gespeichert, aber das gewählte Symbol konnte nicht heruntergeladen werden. Versuch es noch einmal oder lade ein eigenes hoch."

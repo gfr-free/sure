@@ -8,4 +8,10 @@ class Transactions::FiltersController < ApplicationController
     @q = search_params
     render layout: false if turbo_frame_request?
   end
+
+  private
+    # The filter menu carries the list's budget filter along.
+    def extra_search_param_keys
+      [ :budget_id ]
+    end
 end

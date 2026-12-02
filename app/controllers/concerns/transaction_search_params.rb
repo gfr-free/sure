@@ -4,13 +4,19 @@ module TransactionSearchParams
   extend ActiveSupport::Concern
 
   private
+    # Scalar q keys only one page understands (the transactions list's
+    # budget_id); other pages pass q straight to Transaction::Search.
+    def extra_search_param_keys
+      []
+    end
+
     # Permitted search filters from the q param, with blank values and
     # unsupported ai_status / attachment_status / review_state values dropped.
     def search_params
       cleaned_params = params.fetch(:q, {})
               .permit(
                 :start_date, :end_date, :search, :amount,
-                :amount_operator, :active_accounts_only,
+                :amount_operator, :active_accounts_only, *extra_search_param_keys,
                 accounts: [], account_ids: [],
                 categories: [], merchants: [], types: [], tags: [], status: [], ai_status: [],
                 attachment_status: [], reconcile_status: [], review_state: []

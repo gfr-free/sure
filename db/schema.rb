@@ -1004,6 +1004,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_27_120000) do
     t.uuid "family_id", null: false
     t.string "status", default: "pending", null: false
     t.datetime "updated_at", null: false
+    t.boolean "include_files", default: false, null: false
     t.index ["family_id"], name: "index_family_exports_on_family_id"
   end
 

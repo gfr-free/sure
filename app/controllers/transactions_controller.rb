@@ -39,8 +39,10 @@ class TransactionsController < ApplicationController
     @search = Transaction::Search.new(Current.family, filters: @q.except(:budget_id), accessible_account_ids: @accessible_account_ids, budget: @budget_filter)
     @disabled_accounts_shown = !@search.active_accounts_only
 
+    # transactions_scope already joins entries; Transaction.reverse_chronological
+    # would join them a second time and slow the page count.
     base_scope = @search.transactions_scope
-                       .reverse_chronological
+                       .merge(Entry.reverse_chronological)
                        .includes(
                          { entry: :account },
                          :category, { merchant: { logo_attachment: :blob } }, :tags,

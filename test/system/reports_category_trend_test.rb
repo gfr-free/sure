@@ -39,13 +39,28 @@ class ReportsCategoryTrendTest < ApplicationSystemTestCase
 
     within "section[data-section-key='trends_insights']" do
       click_button I18n.t("reports.trends.category_trend.select")
-      # At this width the fixed bottom navigation can cover the option, and a
-      # click there opens Transactions instead.
-      option = find("label", text: categories(:food_and_drink).display_name)
-      scroll_to(option, align: :center)
-      option.click
+      find("label", text: categories(:food_and_drink).display_name).click
+      assert_checked_field categories(:food_and_drink).display_name, visible: :all
+      # At a phone height the popover opens over the fixed bottom navigation
+      # and is positioned asynchronously, so a click sent while it still moves
+      # can land on the navigation's Transactions tab. Wait until it stands
+      # still and Apply is the element a tap at its centre reaches, then
+      # click it with the pointer, so an Apply covered by the navigation
+      # still fails here.
       apply = find_button(I18n.t("reports.trends.category_trend.apply"))
-      scroll_to(apply, align: :center)
+      last_top = nil
+      page.document.synchronize do
+        top, on_top = page.evaluate_script(<<~JS, apply)
+          (function (button) {
+            const rect = button.getBoundingClientRect()
+            const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2)
+            return [rect.top, !!hit && button.contains(hit)]
+          })(arguments[0])
+        JS
+        settled = top == last_top
+        last_top = top
+        raise Capybara::ExpectationNotMet unless settled && on_top
+      end
       apply.click
     end
 

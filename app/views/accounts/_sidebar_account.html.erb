@@ -6,9 +6,9 @@
           class: class_names(
             "block flex items-center gap-2 px-3 py-2 rounded-lg",
             link_class,
-            page_active?(account_path(account)) ? "bg-container" : "hover:bg-surface-hover"
+            "hover:bg-surface-hover"
           ),
-          data: page_active?(account_path(account)) ? { active_account: true } : {},
+          data: { sidebar_account_id: account.id },
           title: account.name do %>
   <%= tag.span id: sidebar_logo_wrapper_id(copy, account, color), class: "shrink-0", data: kept_element_data do %>
     <%= render "accounts/logo", account: account, size: "sm", color: color %>

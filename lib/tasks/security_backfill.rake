@@ -259,15 +259,22 @@ namespace :security do
     updated = 0
     failed = []
 
-    Session.where.not(ip_address: [ nil, "" ]).where(ip_address_digest: [ nil, "" ])
+    Session.where.not(ip_address: [ nil, "" ])
       .select(:id, :ip_address, :ip_address_digest).order(:id).in_batches(of: batch_size) do |batch|
       batch.each do |session|
         processed += 1
         next if dry_run
 
         begin
-          session.update_columns(ip_address_digest: Digest::SHA256.hexdigest(session.ip_address.to_s))
-          updated += 1
+          # Encrypting the IP is the sessions backfill's job; this recomputes the
+          # keyed digest, also replacing unkeyed SHA-256 digests written by
+          # older releases (safe read for plaintext).
+          ip_address = safe_read_field(session, :ip_address)
+          digest = Session.ip_address_digest(ip_address) if ip_address.present?
+          if digest && digest != session.ip_address_digest
+            session.update_columns(ip_address_digest: digest)
+            updated += 1
+          end
         rescue => e
           failed << { id: session.id, error: e.class.name, message: e.message }
         end

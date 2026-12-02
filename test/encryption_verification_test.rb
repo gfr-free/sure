@@ -182,14 +182,10 @@ class EncryptionVerificationTest < ActiveSupport::TestCase
       session = Session.create!(user: users(:family_admin))
 
       assert_equal "Mozilla/5.0 Test Browser", session.user_agent
-      assert session.ip_address_digest.present?
 
       # Reload and verify
       session.reload
       assert_equal "Mozilla/5.0 Test Browser", session.user_agent
-
-      # Verify IP hash is consistent
-      assert_equal Session.ip_address_digest("192.168.1.100"), session.ip_address_digest
 
       session.destroy
     ensure
@@ -198,15 +194,16 @@ class EncryptionVerificationTest < ActiveSupport::TestCase
     end
   end
 
-  test "session ip_address is encrypted and its digest is keyed" do
+  test "session ip_address is encrypted and no reversible digest is stored" do
     Current.ip_address = "192.168.1.100"
 
     begin
       session = Session.create!(user: users(:family_admin))
 
       assert_equal "192.168.1.100", session.reload.ip_address
-      assert_equal Session.ip_address_digest("192.168.1.100"), session.ip_address_digest
-      assert_not_equal Digest::SHA256.hexdigest("192.168.1.100"), session.ip_address_digest
+      assert_nil ActiveRecord::Base.connection.select_value(
+        Session.where(id: session.id).select(:ip_address_digest).to_sql
+      )
       assert_column_not_plaintext(Session, session.id, :ip_address, "192.168.1.100")
     ensure
       Current.ip_address = nil

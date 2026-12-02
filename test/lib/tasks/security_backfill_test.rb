@@ -137,13 +137,13 @@ class SecurityBackfillTest < ActiveSupport::TestCase
   end
 
   # Rows written by a release without IP encryption (for example during a
-  # rolling deploy) must end up encrypted, and sessions must keep their digest.
+  # rolling deploy) must end up encrypted, and their session IP digest cleared.
   test "backfill encrypts plaintext IP addresses" do
     session = Session.create!(user: users(:family_admin))
     audit_log = SsoAuditLog.create!(event_type: "login", user: users(:family_admin))
     impersonation_log = impersonation_sessions(:in_progress).logs.create!(path: "/accounts")
     ActiveRecord::Base.connection.execute(ActiveRecord::Base.sanitize_sql([
-      "UPDATE sessions SET ip_address = ?, ip_address_digest = NULL WHERE id = ?", "192.0.2.20", session.id ]))
+      "UPDATE sessions SET ip_address = ?, ip_address_digest = ? WHERE id = ?", "192.0.2.20", Digest::SHA256.hexdigest("192.0.2.20"), session.id ]))
     ActiveRecord::Base.connection.execute(ActiveRecord::Base.sanitize_sql([
       "UPDATE sso_audit_logs SET ip_address = ? WHERE id = ?", "192.0.2.21", audit_log.id ]))
     ActiveRecord::Base.connection.execute(ActiveRecord::Base.sanitize_sql([
@@ -152,7 +152,7 @@ class SecurityBackfillTest < ActiveSupport::TestCase
     capture_io { Rake::Task["security:backfill_encryption"].invoke("500", "false") }
 
     assert_equal "192.0.2.20", session.reload.ip_address
-    assert_equal Session.ip_address_digest("192.0.2.20"), session.ip_address_digest
+    assert_nil raw_session_ip_digest(session)
     assert_equal "192.0.2.21", audit_log.reload.ip_address
     assert_equal "192.0.2.22", impersonation_log.reload.ip_address
     refute_includes session.read_attribute_before_type_cast(:ip_address).to_s, "192.0.2.20"
@@ -256,11 +256,11 @@ class SecurityBackfillTest < ActiveSupport::TestCase
       JSON.parse(connection.select_value(KrakenItem.where(id: other.id).select("raw_payload::text").to_sql))
   end
 
-  test "backfill encrypts session user agents and IP addresses and hashes them with the keyed digest" do
+  test "backfill encrypts session user agents and IP addresses and clears the legacy digest" do
     session = sessions(:one)
     ActiveRecord::Base.connection.execute(ActiveRecord::Base.sanitize_sql([
-      "UPDATE sessions SET user_agent = ?, ip_address = ?, ip_address_digest = NULL WHERE id = ?",
-      "Probe-Agent/1.0", "198.51.100.4", session.id ]))
+      "UPDATE sessions SET user_agent = ?, ip_address = ?, ip_address_digest = ? WHERE id = ?",
+      "Probe-Agent/1.0", "198.51.100.4", Digest::SHA256.hexdigest("198.51.100.4"), session.id ]))
 
     output = run_backfill(dry_run: false)
     results = output["results"]
@@ -270,7 +270,7 @@ class SecurityBackfillTest < ActiveSupport::TestCase
     refute_includes session.read_attribute_before_type_cast(:user_agent).to_s, "Probe-Agent"
     assert_equal "198.51.100.4", session.ip_address
     refute_includes session.read_attribute_before_type_cast(:ip_address).to_s, "198.51.100.4"
-    assert_equal Session.ip_address_digest("198.51.100.4"), session.ip_address_digest
+    assert_nil raw_session_ip_digest(session)
     assert_equal 0, results.dig("sessions", "failed_count")
     assert_equal 0, results.dig("session_ip_digests", "failed_count")
   end
@@ -527,6 +527,10 @@ class SecurityBackfillTest < ActiveSupport::TestCase
 
     # Runs the task like an operator would and returns its JSON report. The
     # task exits 1 when rows fail, which must not end the test process.
+    def raw_session_ip_digest(session)
+      ActiveRecord::Base.connection.select_value(Session.where(id: session.id).select(:ip_address_digest).to_sql)
+    end
+
     def run_backfill(dry_run:)
       task = Rake::Task["security:backfill_encryption"]
       task.reenable

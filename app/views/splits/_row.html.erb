@@ -1,5 +1,7 @@
 <%# locals: (index:, currency:, categories:, merchants:, tags:, part_id: nil, name: nil, amount: nil, category_id: nil, merchant_id: nil, tag_ids: [], counterparties: [], counterparty: nil, removable: true, min_precision: nil) %>
 
+<% auto_generate_names = Current.family.auto_generate_transaction_names? %>
+
 <%# Styled builder fields and DS pickers, the same controls as the transaction form. %>
 <%# A removable row gets its remove button on a line of its own above the
     fields, so every field line spans the full width of its row (an inline
@@ -25,7 +27,7 @@
             value: name,
             label: t("splits.new.name_label"),
             placeholder: t("splits.new.name_placeholder"),
-            required: true,
+            required: !auto_generate_names,
             autocomplete: "off",
             container_class: "w-full",
             data: { split_transaction_target: "nameInput" } %>

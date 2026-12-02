@@ -17,7 +17,7 @@ class SplitsController < ApplicationController
     splits = build_splits
     return unless (people = split_counterparties)
 
-    unless @entry.split_once!(splits) { |children| assign_counterparties(children, people) }
+    unless @entry.split_once!(splits, inherit_merchant: false) { |children| assign_counterparties(children, people) }
       redirect_back_or_to transactions_path, alert: t("splits.create.not_splittable")
       return
     end
@@ -62,7 +62,7 @@ class SplitsController < ApplicationController
     return unless split_counterparty_legs_writable?
 
     # A concurrent unsplit or edit can land between the check above and here.
-    unless @entry.resplit!(splits) { |children| assign_counterparties(children, people) }
+    unless @entry.resplit!(splits, inherit_merchant: false) { |children| assign_counterparties(children, people) }
       redirect_to transactions_path, alert: t("splits.edit.not_split")
       return
     end
@@ -182,7 +182,7 @@ class SplitsController < ApplicationController
     def build_splits
       references = Entry::SplitReferences.for_user(Current.family, Current.user)
 
-      raw_splits.map do |s|
+      splits = raw_splits.map do |s|
         {
           # The edit dialog names the part each row came from; resplit! only matches it against
           # the parent's own parts, so it decides nothing but that part's merchant lock.
@@ -193,6 +193,8 @@ class SplitsController < ApplicationController
           **references.scope(category_id: s[:category_id], merchant_id: s[:merchant_id], tag_ids: s[:tag_ids])
         }
       end
+
+      @entry.name_blank_splits(splits, user: Current.user)
     end
 
     def grouped_categories

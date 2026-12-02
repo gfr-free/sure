@@ -16,7 +16,8 @@ de:
       category_label: Kategorie
       uncategorized: "(nicht kategorisiert)"
       merchant_label: Händler
-      no_merchant: "(Händler der Hauptbuchung)"
+      no_merchant: "(keine)"
+      parent_merchant: "(Händler der Hauptbuchung)"
       counterparty_label: Person
       no_counterparty: "(mein eigener Anteil)"
       tags_label: Tags

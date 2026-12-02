@@ -16,7 +16,8 @@ en:
       category_label: Category
       uncategorized: "(uncategorized)"
       merchant_label: Merchant
-      no_merchant: "(transaction's merchant)"
+      no_merchant: "(none)"
+      parent_merchant: "(transaction's merchant)"
       counterparty_label: Person
       no_counterparty: "(my own share)"
       tags_label: Tags

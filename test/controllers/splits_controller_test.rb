@@ -384,6 +384,183 @@ class SplitsControllerTest < ActionDispatch::IntegrationTest
     assert_equal [ tags(:three) ], part_one.entryable.tags
   end
 
+  test "new prefills every row with the parent's merchant" do
+    @entry.transaction.update!(merchant: merchants(:amazon))
+
+    get new_transaction_split_path(@entry)
+    assert_response :success
+
+    doc = Nokogiri::HTML::Document.parse(response.body)
+    first_row = doc.at_css("[data-split-transaction-target='rowsContainer'] input[type='hidden'][name='split[splits][0][merchant_id]']")
+    assert_equal merchants(:amazon).id, first_row["value"]
+    assert_includes doc.at_css("[data-split-transaction-target='rowsContainer'] #split_splits_0_merchant_id").text, merchants(:amazon).name
+
+    template = Nokogiri::HTML::DocumentFragment.parse(doc.at_css("template[data-split-transaction-target='rowTemplate']").inner_html)
+    assert_equal merchants(:amazon).id, template.at_css("input[type='hidden'][name='split[splits][ROW_IDX_PLACEHOLDER][merchant_id]']")["value"]
+  end
+
+  test "new leaves the merchant empty when the parent has none" do
+    get new_transaction_split_path(@entry)
+    assert_response :success
+
+    doc = Nokogiri::HTML::Document.parse(response.body)
+    assert_equal "", doc.at_css("input[type='hidden'][name='split[splits][0][merchant_id]']")["value"]
+  end
+
+  test "edit prefills added rows with the parent's merchant" do
+    @entry.transaction.update!(merchant: merchants(:amazon))
+    @entry.split!([
+      { name: "Part 1", amount: 60, category_id: nil, merchant_id: merchants(:netflix).id },
+      { name: "Part 2", amount: 40, category_id: nil }
+    ])
+
+    get edit_transaction_split_path(@entry)
+    assert_response :success
+
+    doc = Nokogiri::HTML::Document.parse(response.body)
+    rows = doc.css("[data-split-transaction-target='rowsContainer'] input[type='hidden'][name$='[merchant_id]']").map { |input| input["value"] }
+    assert_equal [ merchants(:netflix).id, merchants(:amazon).id ], rows
+
+    template = Nokogiri::HTML::DocumentFragment.parse(doc.at_css("template[data-split-transaction-target='rowTemplate']").inner_html)
+    assert_equal merchants(:amazon).id, template.at_css("input[type='hidden'][name$='[merchant_id]']")["value"]
+  end
+
+  test "create locks a kept prefilled merchant when the parent's merchant was picked by hand" do
+    @entry.transaction.update!(merchant: merchants(:amazon))
+    @entry.transaction.lock_attr!(:merchant_id)
+
+    post transaction_split_path(@entry), params: {
+      split: {
+        splits: [
+          { name: "Groceries", amount: "-70", category_id: "", merchant_id: merchants(:amazon).id },
+          { name: "Household", amount: "-30", category_id: "", merchant_id: merchants(:netflix).id }
+        ]
+      }
+    }
+
+    kept, own = @entry.reload.child_entries.order(:amount).reverse.map(&:transaction)
+    assert_equal merchants(:amazon).id, kept.merchant_id
+    assert kept.locked?(:merchant_id)
+    assert own.locked?(:merchant_id), "a merchant picked in the row is always locked"
+  end
+
+  test "create leaves a kept prefilled merchant open when the parent's merchant was not picked by hand" do
+    @entry.transaction.update!(merchant: merchants(:amazon))
+
+    post transaction_split_path(@entry), params: {
+      split: {
+        splits: [
+          { name: "Groceries", amount: "-70", category_id: "", merchant_id: merchants(:amazon).id },
+          { name: "Household", amount: "-30", category_id: "", merchant_id: merchants(:netflix).id }
+        ]
+      }
+    }
+
+    kept, own = @entry.reload.child_entries.order(:amount).reverse.map(&:transaction)
+    assert_not kept.locked?(:merchant_id)
+    assert own.locked?(:merchant_id)
+  end
+
+  test "update leaves an unchanged, unlocked part merchant open when only an amount changes" do
+    @entry.transaction.update!(merchant: merchants(:amazon))
+    @entry.split!([
+      { name: "Part 1", amount: 60, category_id: nil },
+      { name: "Part 2", amount: 40, category_id: nil }
+    ])
+    part_one, ruled = @entry.child_entries.in_split_order.to_a
+    ruled.transaction.update!(merchant: merchants(:netflix))
+
+    patch transaction_split_path(@entry), params: {
+      split: {
+        splits: [
+          { part_id: part_one.id, name: "Part 1", amount: "-70", category_id: "", merchant_id: merchants(:amazon).id },
+          { part_id: ruled.id, name: "Part 2", amount: "-30", category_id: "", merchant_id: merchants(:netflix).id }
+        ]
+      }
+    }
+
+    part_two = @entry.reload.child_entries.find_by!(name: "Part 2").transaction
+    assert_equal merchants(:netflix).id, part_two.merchant_id
+    assert_not part_two.locked?(:merchant_id)
+  end
+
+  test "update decides each part's merchant lock by the row's own part" do
+    @entry.split!([
+      { name: "Part 1", amount: 60, category_id: nil },
+      { name: "Part 2", amount: 40, category_id: nil }
+    ])
+    ruled, other = @entry.child_entries.in_split_order.to_a
+    ruled.transaction.update!(merchant: merchants(:netflix))
+    other.transaction.update!(merchant: merchants(:amazon))
+
+    # Part 2 picks the merchant a rule set on Part 1: Part 2 is locked, Part 1 stays open.
+    patch transaction_split_path(@entry), params: {
+      split: {
+        splits: [
+          { part_id: ruled.id, name: "Part 1", amount: "-60", category_id: "", merchant_id: merchants(:netflix).id },
+          { part_id: other.id, name: "Part 2", amount: "-40", category_id: "", merchant_id: merchants(:netflix).id }
+        ]
+      }
+    }
+
+    locks = @entry.reload.child_entries.to_h { |child| [ child.name, child.transaction.locked?(:merchant_id) ] }
+    assert_equal({ "Part 1" => false, "Part 2" => true }, locks)
+  end
+
+  test "edit names each existing row's part" do
+    @entry.split!([
+      { name: "Part 1", amount: 60, category_id: nil },
+      { name: "Part 2", amount: 40, category_id: nil }
+    ])
+
+    get edit_transaction_split_path(@entry)
+
+    doc = Nokogiri::HTML(response.body)
+    rows = doc.css("[data-split-transaction-target='rowsContainer'] input[type='hidden'][name$='[part_id]']").map { |input| input["value"] }
+    assert_equal @entry.child_entries.in_split_order.map(&:id), rows
+
+    template = Nokogiri::HTML::DocumentFragment.parse(doc.at_css("template[data-split-transaction-target='rowTemplate']").inner_html)
+    assert_nil template.at_css("input[name$='[part_id]']"), "a new row replaces no part"
+  end
+
+  test "create passes a prefilled parent merchant on to the split as sent" do
+    @entry.transaction.update!(merchant: merchants(:amazon))
+
+    Entry.any_instance.expects(:split_once!).with do |splits, **|
+      splits.map { |split| split[:merchant_id] } == [ merchants(:amazon).id, merchants(:netflix).id ]
+    end.returns(true)
+
+    post transaction_split_path(@entry), params: {
+      split: {
+        splits: [
+          { name: "Groceries", amount: "-70", category_id: "", merchant_id: merchants(:amazon).id },
+          { name: "Household", amount: "-30", category_id: "", merchant_id: merchants(:netflix).id }
+        ]
+      }
+    }
+  end
+
+  test "update passes a prefilled parent merchant on to the split as sent" do
+    @entry.transaction.update!(merchant: merchants(:amazon))
+    @entry.split!([
+      { name: "Part 1", amount: 60, category_id: nil },
+      { name: "Part 2", amount: 40, category_id: nil }
+    ])
+
+    Entry.any_instance.expects(:resplit!).with do |splits, **|
+      splits.map { |split| split[:merchant_id] } == [ merchants(:amazon).id, merchants(:netflix).id ]
+    end.returns(true)
+
+    patch transaction_split_path(@entry), params: {
+      split: {
+        splits: [
+          { name: "Part 1", amount: "-60", category_id: "", merchant_id: merchants(:amazon).id },
+          { name: "Part 2", amount: "-40", category_id: "", merchant_id: merchants(:netflix).id }
+        ]
+      }
+    }
+  end
+
   # Destroy from child tests
   test "destroy from child resolves to parent and unsplits" do
     @entry.split!([

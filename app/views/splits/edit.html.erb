@@ -43,6 +43,7 @@
                      index: index,
                      currency: @entry.currency,
                      min_precision: total_precision,
+                     part_id: child.id,
                      name: child.name,
                      amount: -child.amount,
                      category_id: child.entryable.try(:category_id),
@@ -62,6 +63,7 @@
                    counterparties: @counterparties,
                    currency: @entry.currency,
                    min_precision: total_precision,
+                   merchant_id: @parent_merchant_id,
                    categories: @categories,
                    merchants: @merchants,
                    tags: @tags %>

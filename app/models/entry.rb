@@ -736,8 +736,14 @@ class Entry < ApplicationRecord
       next false unless split_parent?
 
       previous_marks = child_entries.order(:created_at, :id).includes(:entryable).map { |child| child.entryable.try(:review_attributes) }
+      # Each part being replaced, by id, with its merchant and that merchant's lock state. A split
+      # naming one of them as its part_id (the edit dialog sends it per row) keeps that part's state.
+      replaced_parts = child_entries.includes(:entryable).to_h do |child|
+        [ child.id.to_s, { merchant_id: child.entryable.try(:merchant_id), merchant_locked: child.entryable.try(:locked?, :merchant_id) } ]
+      end
+
       unsplit!
-      children = split!(splits)
+      children = split!(splits, replaced_parts: replaced_parts)
 
       # Editing amounts keeps each part's own review mark; with a different
       # number of parts there is no telling which is which, so they all take
@@ -791,10 +797,15 @@ class Entry < ApplicationRecord
   #
   # @param splits [Array<Hash>] array of { name:, amount:, category_id:, merchant_id:, tag_ids:, excluded: } hashes.
   #   merchant_id and tag_ids are optional per split and fall back to the parent's merchant / no tags.
-  # @param lock_attributes [Boolean] locks the category and merchant each split sets on its child, so
-  #   rules further down (or a later run) don't overwrite them. Tags are only ever added by rules.
+  # @param lock_attributes [Boolean] locks the category each split sets on its child, so rules
+  #   further down (or a later run) don't overwrite it. Tags are only ever added by rules.
+  #   Merchants are locked with or without this flag: a merchant of the part's own is always locked,
+  #   and a child that keeps the parent's merchant takes the parent's merchant lock.
+  # @param replaced_parts [Hash{String => Hash}] part id => { merchant_id:, merchant_locked: } of the parts
+  #   being replaced (see resplit!). A split whose :part_id names one of them and that still has that
+  #   part's merchant keeps that part's lock state, so the lock is decided per part, not per merchant.
   # @return [Array<Entry>] the created child entries
-  def split!(splits, lock_attributes: false)
+  def split!(splits, lock_attributes: false, replaced_parts: {})
     total = splits.sum { |s| s[:amount].to_d }
     unless total == amount
       raise ActiveRecord::RecordInvalid.new(self), "Split amounts must sum to parent amount (expected #{amount}, got #{total})"
@@ -810,9 +821,24 @@ class Entry < ApplicationRecord
           # Each part keeps the parent's review mark.
           **(entryable.try(:review_attributes) || {})
         )
-        if lock_attributes
+        locked_keys = lock_attributes ? split_attrs.slice(:category_id).compact_blank.keys.map(&:to_s) : []
+        # A merchant picked for the part itself is always locked, like on a new transaction. A part
+        # that keeps the parent's merchant keeps the parent's lock on it instead: locked only if the
+        # parent's merchant was chosen by hand, so an unchanged prefill never counts as a choice.
+        # A part that keeps the merchant it had before an edit keeps its own lock state instead.
+        if child_transaction.merchant_id.present?
+          keeps_parent_merchant = child_transaction.merchant_id == entryable.try(:merchant_id)
+          replaced_part = replaced_parts[split_attrs[:part_id].to_s]
+          locked = if replaced_part && replaced_part[:merchant_id] == child_transaction.merchant_id
+            replaced_part[:merchant_locked]
+          else
+            !keeps_parent_merchant || entryable.locked?(:merchant_id)
+          end
+          locked_keys << "merchant_id" if locked
+        end
+        if locked_keys.any?
           locked_at = Time.current
-          child_transaction.locked_attributes = split_attrs.slice(:category_id, :merchant_id).compact_blank.keys.index_with { locked_at }
+          child_transaction.locked_attributes = locked_keys.index_with { locked_at }
         end
 
         child_entries.create!(

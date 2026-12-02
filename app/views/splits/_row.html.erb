@@ -1,4 +1,4 @@
-<%# locals: (index:, currency:, categories:, merchants:, tags:, name: nil, amount: nil, category_id: nil, merchant_id: nil, tag_ids: [], counterparties: [], counterparty: nil, removable: true, min_precision: nil) %>
+<%# locals: (index:, currency:, categories:, merchants:, tags:, part_id: nil, name: nil, amount: nil, category_id: nil, merchant_id: nil, tag_ids: [], counterparties: [], counterparty: nil, removable: true, min_precision: nil) %>
 
 <%# Styled builder fields and DS pickers, the same controls as the transaction form. %>
 <%# A removable row gets its remove button on a line of its own above the
@@ -16,6 +16,7 @@
     </div>
   <% end %>
   <%= fields "split[splits][#{index}]", builder: StyledFormBuilder do |row| %>
+    <%= row.hidden_field :part_id, value: part_id if part_id %>
     <%# Name and amount each take a full-width line: the amount's calculator
         row and result preview then have room, and opening it does not leave
         a short name field next to a tall amount. %>

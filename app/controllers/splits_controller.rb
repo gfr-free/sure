@@ -114,7 +114,7 @@ class SplitsController < ApplicationController
     end
 
     def split_params
-      params.require(:split).permit(splits: [ :name, :amount, :category_id, :merchant_id, :excluded, :counterparty_id, tag_ids: [] ])
+      params.require(:split).permit(splits: [ :part_id, :name, :amount, :category_id, :merchant_id, :excluded, :counterparty_id, tag_ids: [] ])
     end
 
     def raw_splits
@@ -172,6 +172,8 @@ class SplitsController < ApplicationController
       @merchants = Current.family.available_merchants_for(Current.user).with_attached_logo.alphabetically
       @tags = Current.family.tags.alphabetically
       @counterparties = preview_features_enabled? ? Current.family.counterparties.visible_to(Current.user).active.alphabetically.to_a : []
+      # New split rows start with the parent's merchant; existing rows in the edit dialog show their own.
+      @parent_merchant_id = @entry.entryable.try(:merchant_id)
     end
 
     # Builds Entry#split! input from submitted params. Category, merchant and tag ids are
@@ -182,6 +184,9 @@ class SplitsController < ApplicationController
 
       raw_splits.map do |s|
         {
+          # The edit dialog names the part each row came from; resplit! only matches it against
+          # the parent's own parts, so it decides nothing but that part's merchant lock.
+          part_id: s[:part_id].presence,
           name: s[:name],
           amount: s[:amount].to_d * -1,
           excluded: s[:excluded],

@@ -4241,6 +4241,7 @@ components:
           - import_rows
           - import_mappings
           - accounts
+          - counterparties
           - account_shares
           - account_providers
           - entries
@@ -4293,6 +4294,9 @@ components:
               type: integer
               minimum: 0
             accounts:
+              type: integer
+              minimum: 0
+            counterparties:
               type: integer
               minimum: 0
             account_shares:
@@ -10531,8 +10535,8 @@ paths:
               schema:
                 "$ref": "#/components/schemas/Split"
         '422':
-          description: a part of the split is linked as a transfer; remove that transfer
-            first
+          description: a part is booked to a person (such splits are edited in the
+            web app) or linked as a transfer (remove that transfer first)
       requestBody:
         content:
           application/json:
@@ -10549,8 +10553,8 @@ paths:
         '204':
           description: split removed
         '422':
-          description: a part of the split is linked as a transfer; remove that transfer
-            first
+          description: a part is booked to a person (such splits are edited in the
+            web app) or linked as a transfer (remove that transfer first)
         '404':
           description: transaction is not split
   "/api/v1/syncs":

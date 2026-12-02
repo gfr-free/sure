@@ -20,9 +20,12 @@ class Transactions::BulkDeletionsController < ApplicationController
                       .where(parent_entry_id: nil)
                       .where.not(id: transfer_entry_ids)
 
+    # Entries whose person legs sit on clearing accounts the user can't write stay.
     kept_split_parents = []
     destroyed = Entry.transaction do
-      per_entry = entries_scope.where(id: entry_ids).filter_map do |entry|
+      per_entry = entries_scope.where(id: entry_ids).includes(:entryable).filter_map do |entry|
+        next unless Counterparty::Assignment.legs_deletable_by?(entry, Current.user)
+
         entry.destroy_unless_split_part_transferred!
       rescue Entry::SplitPartTransferredError
         kept_split_parents << entry

@@ -1982,6 +1982,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_27_120000) do
     t.string "uid", null: false
     t.datetime "updated_at", null: false
     t.uuid "user_id", null: false
+    t.text "pending_id_token_hint"
     t.index ["issuer"], name: "index_oidc_identities_on_issuer"
     t.index ["provider", "uid"], name: "index_oidc_identities_on_provider_and_uid", unique: true
     t.index ["user_id"], name: "index_oidc_identities_on_user_id"
@@ -2600,6 +2601,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_27_120000) do
     t.datetime "updated_at", null: false
     t.string "user_agent"
     t.uuid "user_id", null: false
+    t.text "id_token_hint"
     t.index ["active_impersonator_session_id"], name: "index_sessions_on_active_impersonator_session_id"
     t.index ["ip_address_digest"], name: "index_sessions_on_ip_address_digest"
     t.index ["updated_at"], name: "index_sessions_on_updated_at"

@@ -1,10 +1,12 @@
 class Session < ApplicationRecord
   include Encryptable
 
-  # Encrypt user_agent and ip_address if ActiveRecord encryption is configured
+  # Encrypt user_agent, ip_address and the OIDC id_token kept for RP-initiated
+  # logout if ActiveRecord encryption is configured
   if encryption_ready?
     encrypts :user_agent
     encrypts :ip_address
+    encrypts :id_token_hint
   end
 
   # Sessions have no explicit expiry column; a session is considered expired

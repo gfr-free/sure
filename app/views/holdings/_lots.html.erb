@@ -14,7 +14,7 @@
         <% if can_edit && !provider_cost && !lot.opening? %>
           <%= render DS::Disclosure.new(variant: :bare, summary_class: "list-none flex items-center justify-between gap-2 focus-ring cursor-pointer") do |disclosure| %>
             <% disclosure.with_summary_content do %>
-              <%= render "holdings/lot_summary", lot: lot, editable: true %>
+              <%= render "holdings/lot_summary", lot: lot, editable: true, holding: holding %>
             <% end %>
 
             <div class="mt-3 space-y-3">
@@ -47,7 +47,7 @@
           <% end %>
         <% else %>
           <div class="flex items-center justify-between gap-2">
-            <%= render "holdings/lot_summary", lot: lot, editable: false %>
+            <%= render "holdings/lot_summary", lot: lot, editable: false, holding: holding %>
           </div>
           <% if can_edit && provider_cost && lot.manual_cost? %>
             <div class="mt-2">

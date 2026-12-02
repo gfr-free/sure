@@ -99,6 +99,7 @@ en:
       buy: Buy
       category_label: Category
       cost_per_share_label: Cost per Share
+      cost_per_piece_label: Cost per Piece
       date_label: Date
       delete: Delete
       fee_label: Transaction fee
@@ -115,6 +116,7 @@ en:
       note_label: Note
       note_placeholder: Add any additional notes here...
       quantity_label: Quantity
+      quantity_label_pieces: Quantity (pieces)
       sell: Sell
       settings: Settings
       type_label: Type

@@ -77,6 +77,8 @@ en:
       opening: Held before the first trade
       unknown: Unknown per unit
       per_unit: "%{amount} per unit"
+      per_unit_pieces: "%{amount} per piece"
+      unknown_pieces: Unknown per piece
       total_cost_label: Total paid for this lot
       total_cost_hint: What the whole parcel cost when you acquired it. Deleting
         its trade removes the lot and the cost you set.

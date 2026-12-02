@@ -9,7 +9,12 @@ module HoldingsHelper
   # ".shares" becomes ".pieces", ".per_share" ".per_piece", and a key that
   # names no unit gets a "_pieces" suffix.
   def holding_unit_key(holding, key)
-    return key unless bullion_holding?(holding)
+    bullion_unit_key(holding.ticker, key)
+  end
+
+  # The same for anything that names its security by ticker, e.g. a trade.
+  def bullion_unit_key(ticker, key)
+    return key unless BullionCatalog.kind_for_ticker(ticker)
     return "#{key}_pieces" unless key.include?("share")
 
     key.sub("shares", "pieces").sub("share", "piece")

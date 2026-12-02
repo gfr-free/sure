@@ -590,6 +590,19 @@ class HoldingsControllerTest < ActionDispatch::IntegrationTest
     assert_equal old_coin, holding.reload.security
   end
 
+  test "remap_bullion refuses a product that is not in the catalogue" do
+    old_coin = BullionCatalog.security_for(:krugerrand, "1oz")
+    holding = @account.holdings.create!(security: old_coin, date: Date.current, qty: 1, price: 4000, amount: 4000, currency: "USD")
+
+    [ "product:bogus", "", "custom:#{SecureRandom.uuid}" ].each do |choice|
+      patch remap_bullion_holding_path(holding), params: { model: { bullion_choice: choice, bullion_size: "1oz" } }
+
+      assert_response :unprocessable_entity, "#{choice.inspect} must be refused"
+      assert_nil flash[:notice]
+      assert_equal old_coin, holding.reload.security
+    end
+  end
+
   test "remap_bullion is only for coins and bars" do
     patch remap_bullion_holding_path(@holding), params: { model: { bullion_choice: "product:krugerrand", bullion_size: "1oz" } }
 

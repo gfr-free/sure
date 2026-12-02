@@ -71,6 +71,11 @@ de:
     missing_price_tooltip:
       description: Bei dieser Position fehlen Werte, deshalb ließen sich Rendite und Wert nicht berechnen
       missing_data: Fehlende Daten
+    lots:
+      per_unit: "%{amount} pro Einheit"
+      per_unit_pieces: "%{amount} pro Stück"
+      unknown: Unbekannt pro Einheit
+      unknown_pieces: Unbekannt pro Stück
     show:
       bullion_price_source: "Abgeleitet aus %{metal} (%{source}) × %{ounces} oz Feingewicht"
       bullion_face_value: "Nennwert %{value}: Die Münze wird nicht darunter bewertet, sofern ein für die Umrechnung nötiger Wechselkurs vorliegt."

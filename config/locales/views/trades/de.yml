@@ -91,6 +91,7 @@ de:
       buy: Kaufen
       category_label: Kategorie
       cost_per_share_label: Kosten pro Anteil
+      cost_per_piece_label: Kosten pro Stück
       date_label: Datum
       delete: Löschen
       delete_subtitle: Diese Aktion kann nicht rückgängig gemacht werden
@@ -102,6 +103,7 @@ de:
       note_label: Notiz
       note_placeholder: Füge hier zusätzliche Notizen hinzu …
       quantity_label: Menge
+      quantity_label_pieces: Anzahl (Stück)
       sell: Verkaufen
       settings: Einstellungen
       type_label: Typ

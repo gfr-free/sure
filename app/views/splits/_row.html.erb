@@ -6,8 +6,12 @@
 <%# A removable row gets its remove button on a line of its own above the
     fields, so every field line spans the full width of its row (an inline
     button, or the empty spacer the first row had in its place, made the
-    first line shorter). %>
-<div class="p-3 rounded-lg border border-secondary bg-container space-y-2" data-split-transaction-target="row">
+    first line shorter). Like the transaction form, picking a past name
+    suggests that name's usual category. %>
+<div class="p-3 rounded-lg border border-secondary bg-container space-y-2"
+     data-split-transaction-target="row"
+     data-controller="category-suggestion"
+     data-action="hw-combobox:selection->category-suggestion#onNameSuggestionSelected change->category-suggestion#onCategorySelected">
   <% if removable %>
     <div class="flex justify-end -mt-1 -mr-1">
       <%= icon "x",
@@ -23,14 +27,17 @@
         row and result preview then have room, and opening it does not leave
         a short name field next to a tall amount. %>
     <div class="space-y-2">
-      <%= row.text_field :name,
-            value: name,
-            label: t("splits.new.name_label"),
-            placeholder: t("splits.new.name_placeholder"),
-            required: !auto_generate_names,
-            autocomplete: "off",
-            container_class: "w-full",
-            data: { split_transaction_target: "nameInput" } %>
+      <div class="form-field combobox w-full">
+        <%= row.combobox :name,
+              name_suggestions_transactions_path,
+              value: name,
+              free_text: true,
+              autocomplete: :list,
+              label: t("splits.new.name_label"),
+              placeholder: t("splits.new.name_placeholder"),
+              required: !auto_generate_names,
+              input: { data: { split_transaction_target: "nameInput", category_suggestion_target: "name" } } %>
+      </div>
 
       <%# A saved amount keeps its decimals (an old JPY 40.4 is not shown as 40),
           capped at the 4 the entries table stores so the rows still add up. %>
@@ -53,7 +60,7 @@
     <%# Category and merchant share a row and tags get their own, like in the rule form, so the
         category badge has room for real category names. %>
     <div class="grid grid-cols-1 md:grid-cols-2 items-start gap-2">
-      <div class="category-select-container min-w-0">
+      <div class="category-select-container min-w-0" data-category-suggestion-target="categoryField">
         <%= row.collection_select :category_id,
               categories,
               :id,

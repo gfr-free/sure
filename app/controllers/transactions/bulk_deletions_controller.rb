@@ -20,13 +20,24 @@ class Transactions::BulkDeletionsController < ApplicationController
                       .where(parent_entry_id: nil)
                       .where.not(id: transfer_entry_ids)
 
+    kept_split_parents = []
     destroyed = Entry.transaction do
-      entries_scope.destroy_by(id: entry_ids) + deletable.flat_map(&:destroy_with_transactions!)
+      per_entry = entries_scope.where(id: entry_ids).filter_map do |entry|
+        entry.destroy_unless_split_part_transferred!
+      rescue Entry::SplitPartTransferredError
+        kept_split_parents << entry
+        nil
+      end
+
+      per_entry + deletable.flat_map(&:destroy_with_transactions!)
     end
     destroyed.map(&:account).uniq.each(&:sync_later)
 
+    alerts = []
+    alerts << t(".transfers_kept", count: kept.size) if kept.any?
+    alerts << t(".part_transferred", count: kept_split_parents.size) if kept_split_parents.any?
     flash_options = { notice: "#{destroyed.count} transaction#{destroyed.count == 1 ? "" : "s"} deleted" }
-    flash_options[:alert] = t(".transfers_kept", count: kept.size) if kept.any?
+    flash_options[:alert] = alerts.join(" ") if alerts.any?
 
     redirect_back_or_to transactions_url, **flash_options
   end

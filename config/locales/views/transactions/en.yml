@@ -6,6 +6,9 @@ en:
         transfers_kept:
           one: 1 transfer was kept because deleting it needs write access to both of its accounts and its fees
           other: "%{count} transfers were kept because deleting them needs write access to both of their accounts and their fees"
+        part_transferred:
+          one: "1 split transaction was not deleted: a part of it is linked as a transfer. Remove that transfer first."
+          other: "%{count} split transactions were not deleted: a part of each is linked as a transfer. Remove those transfers first."
     bulk_transfer_unlinks:
       create:
         skipped:
@@ -198,6 +201,21 @@ en:
       payment_confirmed: Payment is confirmed
       reject_match: Reject match
       transfer_confirmed: Transfer is confirmed
+    category_provenance:
+      title: Auto-categorization
+      assigned: 'Assigned "%{category}" by %{source} %{time_ago} ago.'
+      changed_afterwards: The category was changed afterwards.
+      deleted_category: a category that no longer exists
+      sources:
+        ai: AI
+        bayes: the local Bayes classifier
+      labels:
+        ai:
+          current: AI
+          history: AI history
+        bayes:
+          current: Bayes
+          history: Bayes history
     transaction:
       pending: Pending
       pending_tooltip: Pending transaction — may change when posted
@@ -404,6 +422,7 @@ en:
           ai_history: AI history
           attachment_with: With attachment
           attachment_without: Without attachment
+          budget: "Budget: %{name}"
         attachment_filter:
           with: With attachment
           without: Without attachment

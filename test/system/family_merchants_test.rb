@@ -16,6 +16,7 @@ class FamilyMerchantsTest < ApplicationSystemTestCase
     within("[data-select-target='menu']") { find("[role='option']", text: "Netflix").click }
     find("input[name='source_ids[]'][value='#{merchants(:amazon).id}']").check
     click_on I18n.t("family_merchants.merge.submit")
+    click_on I18n.t("family_merchants.merge.confirm_accept")
 
     assert_selector "#notification-tray", text: I18n.t("family_merchants.perform_merge.success", count: 1)
     assert_no_selector "tbody tr", text: "Amazon"

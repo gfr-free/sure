@@ -1,6 +1,6 @@
 import { Controller } from "@hotwired/stimulus"
-import { firstSearchHit } from "utils/search_match"
 import { autoUpdate } from "@floating-ui/dom"
+import { enterTarget, firstSearchHit, isComposing, isConfirmingEnter } from "utils/search_match"
 
 const FOCUSABLE_SELECTOR = [
   "a[href]",
@@ -227,6 +227,9 @@ export default class extends Controller {
   }
 
   handleKeydown(event) {
+    // Keys that end an IME composition only commit the characters.
+    if (isComposing(event)) return
+
     if (!this.isOpen && event.target === this.buttonTarget) {
       if (["ArrowDown", "ArrowUp", " ", "Enter"].includes(event.key)) {
         event.preventDefault()
@@ -257,7 +260,8 @@ export default class extends Controller {
       this.close()
       return
     }
-    if (event.key === "Enter" && event.target.dataset.value) { event.preventDefault(); event.target.click(); return }
+    // The blank option carries data-value="", so this asks for the option role.
+    if (event.key === "Enter" && event.target.matches('[role="option"]')) { event.preventDefault(); event.target.click(); return }
 
     // WAI-ARIA APG listbox keyboard pattern: ArrowUp/Down moves focus
     // between options, Home/End jump to first/last. Options stay at
@@ -269,13 +273,11 @@ export default class extends Controller {
     const visibleOptions = this.visibleOptions()
 
     if (fromSearch) {
-      // keyCode 229: Safari reports the Enter that ends an IME composition
-      // with isComposing === false.
-      if (event.key === "Enter" && !event.isComposing && event.keyCode !== 229) {
+      if (isConfirmingEnter(event)) {
         // The search box sits inside the surrounding form, so Enter must never
-        // fall through and submit it.
+        // fall through and submit it. The shared Enter rule picks the match.
         event.preventDefault()
-        this.selectSearchMatch(event.target.value, visibleOptions)
+        enterTarget(visibleOptions, event.target.value)?.click()
         return
       }
       if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return
@@ -324,46 +326,6 @@ export default class extends Controller {
     } else {
       this.menuTarget.removeAttribute("inert")
     }
-  }
-
-  // Enter picks, in order: the exact label (case and Unicode form only), else
-  // the one label that is equal once accents on Latin letters are ignored
-  // ("epicerie fine" picks "Épicerie fine"), else the first row the search
-  // found that is not the blank row ("Uncategorized" would clear the field,
-  // and auto-submit forms save that at once). Several accent-equal labels
-  // count as no match, so Enter does not guess. Same rule as DS::CategorySelect. A row marked data-filter-context
-  // is only shown around a hit (e.g. a parent category) and is never the
-  // target. An empty query picks nothing.
-  selectSearchMatch(rawQuery, visibleOptions) {
-    const query = rawQuery.trim()
-    if (!this.#normalizeForSearch(query)) return
-
-    const hits = visibleOptions.filter(opt => !opt.hasAttribute("data-filter-context"))
-    const label = opt => (opt.dataset.filterName || "").trim()
-    const exact = this.#exactName(query)
-    const folded = this.#foldLatinAccents(query)
-    const accentEqual = hits.filter(opt => this.#foldLatinAccents(label(opt)) === folded)
-
-    const match = hits.find(opt => this.#exactName(label(opt)) === exact) ??
-      (accentEqual.length === 1 ? accentEqual[0] : null) ??
-      hits.find(opt => opt.dataset.value !== "")
-    match?.click()
-  }
-
-  #exactName(value) {
-    return value.normalize("NFC").toLowerCase()
-  }
-
-  // Marks on other scripts stay: without them Japanese dakuten, Indic vowel
-  // signs or the Cyrillic "й" spell a different word.
-  #foldLatinAccents(value) {
-    return value.normalize("NFD").replace(/(\p{Script=Latin})\p{Mark}+/gu, "$1").normalize("NFC").toLowerCase()
-  }
-
-  // Same folding as list-filter#normalize: only used to tell whether the
-  // query still has something to search for.
-  #normalizeForSearch(value) {
-    return value.normalize("NFD").replace(/\p{Mark}/gu, "").replaceAll("_", " ").toLowerCase()
   }
 
   // Options the user can currently see — list-filter hides non-matches

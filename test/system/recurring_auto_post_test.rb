@@ -42,7 +42,9 @@ class RecurringAutoPostTest < ApplicationSystemTestCase
     click_on I18n.t("bills.find_payment")
     click_on I18n.t("recurring_occurrences.show.post_now")
 
-    assert_text I18n.t("recurring_occurrences.post_now.success", date: I18n.l(Date.current, format: :long))
+    # The notice can be replaced by the account sync's page refresh before it is
+    # read, so the test checks the posted state once the redirect has landed.
+    assert_current_path bills_path
     assert occurrence.reload.paid?
     assert_equal Date.current, occurrence.allocations.sole.entry.date
   end

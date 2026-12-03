@@ -34,7 +34,7 @@ class TransfersControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_select "input[type=hidden][name='transfer[from_account_id]'][value='#{accounts(:depository).id}']"
     assert_select "input[type=hidden][name='transfer[to_account_id]'][value='#{accounts(:credit_card).id}']"
-    assert_select "input[name='transfer[amount]'][value='100.0']"
+    assert_equal BigDecimal("100"), BigDecimal(css_select("input[name='transfer[amount]']").first["value"])
     assert_select "[role=option][data-tag-id='#{tags(:one).id}'][aria-selected=true]"
   end
 

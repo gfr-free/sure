@@ -191,7 +191,8 @@ class SplitsTest < ApplicationSystemTestCase
     visit new_transaction_split_path(entry)
 
     within "dialog" do
-      name_input = find("input[name='split[splits][0][name]']")
+      # The name is a combobox; its visible input shows the placeholder.
+      name_input = find("input#split_splits_0_name")
       assert_equal "Corner shop", name_input[:placeholder]
 
       within find("[data-split-transaction-target='row']") do

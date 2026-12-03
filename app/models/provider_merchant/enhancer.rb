@@ -33,6 +33,11 @@ class ProviderMerchant::Enhancer
       batch_ids = batch.map(&:id)
 
       unless result.success?
+        # Without this the run looked successful ("Enhanced 0 merchants") while
+        # every call failed, e.g. on an expired API key. Only the class: some
+        # messages quote the LLM's answer, which can contain merchant names. The
+        # full error is on the failed llm_usages row (Settings > LLM usage).
+        Rails.logger.warn("Merchant enhancement call failed for family #{@family.id}: #{result.error.class}")
         record_lookup(batch_ids, :failed)
         next
       end

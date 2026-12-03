@@ -46,6 +46,8 @@ class Provider::Openai::PdfProcessor
     response
   rescue => e
     span&.end(output: { error: e.message, error_detail: safe_error_detail(e) }, level: "ERROR")
+    record_usage_error(model.presence || Provider::Openai::DEFAULT_MODEL, operation: "process_pdf", error: e,
+                       metadata: { pdf_size: pdf_content&.bytesize })
     raise
   end
 

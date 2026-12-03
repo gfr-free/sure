@@ -17,10 +17,18 @@ class Provider::Openai::BillSetupSuggester
   # to no constraint for providers that reject it (the AutoCategorizer's
   # lesson: strict formats break some OpenAI-compatible hosts and local LLMs).
   def suggest
-    suggest_with_format({ type: "json_object" })
-  rescue Faraday::BadRequestError => e
-    Rails.logger.warn("json_object mode failed for bill setup suggestion, retrying without: #{e.message}")
-    suggest_with_format(nil)
+    begin
+      suggest_with_format({ type: "json_object" })
+    rescue Faraday::BadRequestError => e
+      Rails.logger.warn("json_object mode failed for bill setup suggestion, retrying without: #{e.message}")
+      suggest_with_format(nil)
+    end
+  rescue => e
+    # Records only the final failure: a json_object rejection that the retry
+    # above recovers from is not one.
+    record_usage_error(model.presence || Provider::Openai::DEFAULT_MODEL, operation: "suggest_bill_setup", error: e,
+                       metadata: { charge_count: charges.size })
+    raise
   end
 
   private

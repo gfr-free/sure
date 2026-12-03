@@ -20,6 +20,10 @@ class Provider::Openai::ProviderMerchantEnhancer
     else
       enhance_merchants_native
     end
+  rescue => e
+    record_usage_error(model.presence || Provider::Openai::DEFAULT_MODEL, operation: "enhance_provider_merchants", error: e,
+                       metadata: { merchant_count: merchants.size })
+    raise
   end
 
   def instructions

@@ -59,7 +59,14 @@ export default class extends Controller {
     this.currentTouchX = 0;
     this.currentTouchY = 0;
     this.isTouching = false;
-    this.keyboardGrabbedElement = null;
+    // A row held with the keyboard stays held when an outer list moves this
+    // list (see disconnect), so its release still saves the move.
+    this.keyboardGrabbedElement =
+      this.itemTargets.find(
+        (item) =>
+          item.getAttribute("aria-grabbed") === "true" &&
+          item.classList.contains("ring-2"),
+      ) ?? null;
     this.holdTimer = null;
     this.holdActivated = false;
     // What the server has; a save that cannot reach it puts this back.

@@ -368,12 +368,8 @@ class SessionsControllerTest < ActionDispatch::IntegrationTest
 
   test "sign out redirects to the IdP logout of the provider the login page offers" do
     oidc_identity = oidc_identities(:bob_google)
-    OmniAuth.config.mock_auth[:openid_connect] = OmniAuth::AuthHash.new({
-      provider: oidc_identity.provider,
-      uid: oidc_identity.uid,
-      info: { email: @user.email, name: "Bob Dylan" },
-      credentials: { id_token: "test-id-token" }
-    })
+    setup_omniauth_mock(provider: oidc_identity.provider, uid: oidc_identity.uid, email: @user.email,
+      name: "Bob Dylan", id_token: "test-id-token")
     get "/auth/openid_connect/callback"
     assert_redirected_to root_path
 

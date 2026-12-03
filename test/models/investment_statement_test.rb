@@ -696,6 +696,23 @@ class InvestmentStatementTest < ActiveSupport::TestCase
     assert_equal Money.new(110, "USD"), totals.dividends
   end
 
+  test "totals convert foreign-currency contributions and withdrawals into family currency" do
+    period = Period.custom(start_date: Date.current.beginning_of_month, end_date: Date.current.end_of_month)
+    account = create_investment_account(balance: 500, currency: "EUR")
+
+    ExchangeRate.create!(from_currency: "EUR", to_currency: "USD", date: period.start_date, rate: 1.1)
+
+    create_labelled_transaction(account: account, label: "Contribution", amount: -100, date: period.start_date)
+    create_labelled_transaction(account: account, label: "Withdrawal", amount: 40, date: period.start_date)
+    create_income_trade(account: account, label: "Interest", amount: 5, date: period.start_date)
+
+    totals = @statement.totals(period: period)
+
+    assert_equal Money.new(110, "USD"), totals.contributions
+    assert_equal Money.new(44, "USD"), totals.withdrawals
+    assert_equal Money.new(5.5, "USD"), totals.interest
+  end
+
   # Income follows the same rule as contributions (#3640): no rate at all
   # leaves the amount out rather than counting it at 1.
   test "a dividend in a currency with no rate is left out of investment income, not counted at 1" do

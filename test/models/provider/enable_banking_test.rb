@@ -498,6 +498,8 @@ class Provider::EnableBankingTest < ActiveSupport::TestCase
     assert_not requested_queries.second.key?(:strategy)
   end
 
+  # Checked with OpenSSL rather than the jwt gem that signs it, so a gem bump
+  # cannot pass by agreeing with itself.
   test "signs requests with an RS256 JWT for the application" do
     key = OpenSSL::PKey::RSA.new(2048)
     provider = Provider::EnableBanking.new(application_id: "test_app_id", client_certificate: key.to_pem)
@@ -518,6 +520,8 @@ class Provider::EnableBankingTest < ActiveSupport::TestCase
     end
   end
 
+  # The settings panel asks for the application's private key. Setups that
+  # pasted the key followed by a certificate must keep working.
   test "accepts a private key followed by a certificate" do
     key = OpenSSL::PKey::RSA.new(2048)
     cert = OpenSSL::X509::Certificate.new
@@ -556,10 +560,4 @@ class Provider::EnableBankingTest < ActiveSupport::TestCase
         certificate.sign(key, OpenSSL::Digest::SHA256.new)
       end
     end
-
-  # Checked with OpenSSL rather than the jwt gem that signs it, so a gem bump
-  # cannot pass by agreeing with itself.
-
-  # The settings panel asks for the application's private key. Setups that
-  # pasted the key followed by a certificate must keep working.
 end

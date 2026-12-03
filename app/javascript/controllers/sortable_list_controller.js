@@ -111,9 +111,10 @@ export default class extends Controller {
     window.removeEventListener("pagehide", this.releaseGrab);
     this.stopAutoscroll();
     this.cancelHold();
-    // An item still grabbed with the keyboard (e.g. the list is removed from
-    // the page) keeps the place it was moved to.
-    this.releaseKeyboardGrab();
+    // An item still grabbed with the keyboard keeps the place it was moved to
+    // when the list leaves the page. A list an outer list only moved (a rule
+    // group's rules) is back in the page by now and keeps the row held.
+    if (!this.element.isConnected) this.releaseKeyboardGrab();
   }
 
   // ===== Mouse Drag Events =====

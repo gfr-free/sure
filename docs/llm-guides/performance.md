@@ -18,7 +18,9 @@ same SQL statement runs more than twice from the same line of code.
 - **The test reports a repeat:** preload the association (`includes`,
   `preload`) or load the data once for the whole list and look it up in memory.
   Add an entry to `ALLOWED_REPEATS` only for a repeat that does not grow with
-  the data, such as one query per chart or per period, and say why.
+  the data, such as one query per chart or per period, and say why. Entries
+  starting with `known:` are N+1s still to fix; the test fails once one stops
+  repeating, so remove the entry with the fix.
 
 ## Patterns
 

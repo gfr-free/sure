@@ -106,9 +106,9 @@ class PageNPlusOneTest < ActionDispatch::IntegrationTest
   }.freeze
 
   # Repeats that are allowed on a page, by the file that runs them. A repeat
-  # that is by design says why; a known N+1 waits for its fix and the entry
-  # goes with it. An entry that no longer repeats fails the test, so the list
-  # cannot go stale.
+  # that is by design says why and may also not occur (a warm cache can save
+  # it). A known N+1 waits for its fix and its entry goes with it: a "known:"
+  # entry that no longer repeats fails the test, so the list cannot go stale.
   ALLOWED_REPEATS = {
     "pages#dashboard" => {
       "app/models/income_statement/totals.rb" => "by design: one total per dashboard widget and period"
@@ -201,7 +201,8 @@ class PageNPlusOneTest < ActionDispatch::IntegrationTest
       not_opened << "#{action} #{path}: #{response.status}" unless response.successful?
       allowed = ALLOWED_REPEATS.fetch(action, {})
       files = repeats.keys.map { |(site, _)| site.sub(/:\d+\z/, "") }
-      stale.concat((allowed.keys - files).map { |file| "#{action} #{file}" })
+      known = allowed.select { |_, reason| reason.start_with?("known:") }.keys
+      stale.concat((known - files).map { |file| "#{action} #{file}" })
       repeats = repeats.reject { |(site, _), _| allowed.key?(site.sub(/:\d+\z/, "")) }
       next if repeats.empty?
 

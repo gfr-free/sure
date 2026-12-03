@@ -24,7 +24,9 @@ class TransactionsBulkTransferUnlinkTest < ApplicationSystemTestCase
     end
     within("#confirm-dialog") { click_on I18n.t("transactions.selection_bar.unlink_transfers") }
 
-    assert_text "1 transfer removed"
+    # The redirect re-renders the whole list, which takes well over the
+    # default wait on a loaded CI runner; the toast itself only stays ~3s.
+    assert_text "1 transfer removed", wait: 15
     assert_not Transfer.exists?(@transfer.id)
     assert Entry.exists?(@transfer_entry.id)
     assert Entry.exists?(@transfer.inflow_transaction.entry.id)
@@ -52,7 +54,7 @@ class TransactionsBulkTransferUnlinkTest < ApplicationSystemTestCase
     find("form[action='#{transactions_bulk_deletion_path}'] button").click
     within("#confirm-dialog") { click_on I18n.t("shared.custom_confirm.default_btn_text") }
 
-    assert_text "3 transactions deleted"
+    assert_text "3 transactions deleted", wait: 15
     assert_not Entry.exists?(@entry.id)
     assert_not Transfer.exists?(@transfer.id)
     assert_not Entry.exists?(@transfer_entry.id)

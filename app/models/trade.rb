@@ -89,6 +89,14 @@ class Trade < ApplicationRecord
 
   validate :exchange_rate_must_be_valid
   validate :lot_source_entry_must_be_a_lot_choice, if: -> { lot_source_entry_id_changed? && lot_source_entry_id }
+  # Only when qty changes, so an older trade with a fractional quantity stays
+  # editable in every other field.
+  validate :bullion_qty_must_be_whole_pieces, if: -> { will_save_change_to_qty? && qty.present? }
+
+  # Coins and bars are counted in whole pieces.
+  def bullion?
+    BullionCatalog.kind_for_ticker(security&.ticker).present?
+  end
   before_validation :drop_lot_source_entry, if: -> { lot_source_entry_id && !lot_source_entry_id_changed? && qty && !disposal? }
 
   # Trade types for categorization
@@ -339,6 +347,12 @@ class Trade < ApplicationRecord
         scope.where("(entries.date, entries.created_at) >= (:date, :created_at)",
                     date: entry.date, created_at: Time.current)
       end
+    end
+
+    def bullion_qty_must_be_whole_pieces
+      return unless bullion?
+
+      errors.add(:qty, :whole_pieces) unless qty.to_d.frac.zero?
     end
 
     def exchange_rate_must_be_valid

@@ -372,8 +372,9 @@ class MoneyFieldsTest < ApplicationSystemTestCase
       rows = all("[data-split-transaction-target='row']", count: 3)
       rows.drop(1).each_with_index do |row, index|
         within(row) do
-          find("[data-split-transaction-target='nameInput']").fill_in(with: "Part #{index + 2}")
+          # The amount first: the name is a combobox whose suggestions load as it is typed.
           find("[data-split-transaction-target='amountInput']").fill_in(with: "-100/3")
+          find("[data-split-transaction-target='nameInput']").fill_in(with: "Part #{index + 2}")
         end
       end
 

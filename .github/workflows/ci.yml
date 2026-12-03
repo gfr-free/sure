@@ -75,6 +75,7 @@ jobs:
         env:
           SHARD: ${{ strategy.job-index }}
           SHARDS: ${{ strategy.job-total }}
+          DIAG_NO_RELEASE: ${{ matrix.shard == 3 && '1' || '' }}
         run: |
           mapfile -t files < test/system/DIAG_FILES.txt
           printf '%s\n' "${files[@]}"

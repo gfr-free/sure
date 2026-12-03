@@ -9,6 +9,10 @@ class TransactionsBulkTransferUnlinkTest < ApplicationSystemTestCase
     @transfer.confirm!
     @transfer_entry = @transfer.outflow_transaction.entry
     @entry = entries(:transaction)
+
+    if ENV["DIAG_NO_RELEASE"].present? && (tag = ReleaseHighlights.pending_tag_for(@user))
+      @user.mark_release_seen!(tag)
+    end
   end
 
   test "removes the selected transfers and keeps their transactions" do
@@ -98,10 +102,27 @@ class TransactionsBulkTransferUnlinkTest < ApplicationSystemTestCase
   JS
 
   def with_diag
+    server_log = Queue.new
+    t0 = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+    ms = -> { ((Process.clock_gettime(Process::CLOCK_MONOTONIC) - t0) * 1000).round }
+    subs = []
+    subs << ActiveSupport::Notifications.subscribe("start_processing.action_controller") do |*, payload|
+      req = payload[:request]
+      flash_in = (req.session["flash"].inspect rescue "err")
+      server_log << "#{ms.call}ms START #{payload[:method]} #{payload[:path]} #{payload[:controller]}##{payload[:action]} thread=#{Thread.current.object_id} session_flash=#{flash_in}"
+    end
+    subs << ActiveSupport::Notifications.subscribe("process_action.action_controller") do |*, payload|
+      req = payload[:request]
+      flash_out = (req.session["flash"].inspect rescue "err")
+      server_log << "#{ms.call}ms END #{payload[:method]} #{payload[:path]} status=#{payload[:status]} location=#{payload[:location]} session_flash_after=#{flash_out}"
+    end
     execute_script(DIAG_JS)
     yield
   rescue Minitest::Assertion
     begin
+      puts "DIAG server:"
+      puts server_log.size.times.map { server_log.pop }.join("\n")
+      puts "DIAG release tag: #{ReleaseHighlights.pending_tag_for(@user).inspect} version=#{Sure.version rescue 'err'}"
       puts "DIAG #{name}"
       puts Array(evaluate_script("window.__diag")).join("\n")
       puts "DIAG session:\n" + evaluate_script("sessionStorage.getItem('__diag')").to_s
@@ -114,6 +135,8 @@ class TransactionsBulkTransferUnlinkTest < ApplicationSystemTestCase
       puts "DIAG failed #{e.class}: #{e.message}"
     end
     raise
+  ensure
+    subs&.each { |sub| ActiveSupport::Notifications.unsubscribe(sub) }
   end
 
   private

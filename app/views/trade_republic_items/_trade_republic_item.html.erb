@@ -130,7 +130,7 @@
               <span class="text-secondary"><%= t(".data_quality.expenses", count: expenses[:count], amount: format_money(expense_money)) %></span>
               <span class="text-secondary"><%= t(".data_quality.reconciliation", matched: reconciliation.count { |check| check[:reconciled] }, total: reconciliation.size) %></span>
             </div>
-            <% recent_syncs = trade_republic_item.sync_history(limit: 3) %>
+            <% recent_syncs = trade_republic_item.sync_history(limit: TradeRepublicItem::PANEL_SYNC_HISTORY_LIMIT) %>
             <% if recent_syncs.any? %>
               <div class="border-t border-secondary pt-2 space-y-1">
                 <p class="text-xs font-medium text-primary"><%= t(".data_quality.sync_history") %></p>

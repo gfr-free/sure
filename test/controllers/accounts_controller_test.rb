@@ -1926,13 +1926,19 @@ class AccountsControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
   end
 
-  test "an investment sparkline is re-rendered after any family sync" do
+  # The linked-investment normalization reads this account's holdings and
+  # entries, so a change to them re-renders it; another account's sync does not.
+  test "an investment sparkline is re-rendered when its holdings change, not on another sync" do
     investment = accounts(:investment)
     get sparkline_account_url(investment)
     etag = response.headers["ETag"]
 
     travel 1.minute do
       investment.family.touch(:latest_sync_completed_at)
+      get sparkline_account_url(investment), headers: { "If-None-Match" => etag }
+      assert_response :not_modified
+
+      investment.holdings.first.touch
       get sparkline_account_url(investment), headers: { "If-None-Match" => etag }
     end
 

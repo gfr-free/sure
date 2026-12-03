@@ -10,6 +10,22 @@ class Account::ChartableTest < ActiveSupport::TestCase
     assert_equal all.to_h { [ _1.id, Account.find(_1.id).sparkline_version ] }, Account.sparkline_versions(all)
   end
 
+  test "an investment sparkline keeps its version when another account syncs" do
+    account = accounts(:investment)
+    before = Account.find(account.id).sparkline_version
+
+    account.family.touch(:latest_sync_completed_at)
+    assert_equal before, Account.find(account.id).sparkline_version
+    assert_equal before, Account.sparkline_versions([ Account.find(account.id) ])[account.id]
+
+    account.holdings.first.touch
+    assert_not_equal before, Account.find(account.id).sparkline_version, "a changed holding renews it"
+
+    after_holding = Account.find(account.id).sparkline_version
+    account.entries.first.touch
+    assert_not_equal after_holding, Account.find(account.id).sparkline_version, "a changed entry renews it"
+  end
+
   test "generates series and memoizes" do
     account = accounts(:depository)
 

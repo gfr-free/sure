@@ -67,7 +67,7 @@ class TransactionsBulkTransferUnlinkTest < ApplicationSystemTestCase
 
     within "#modal" do
       assert_selector "form[action='#{transfers_path}']"
-      assert_selector "input[name='transfer[amount]'][value='100.0']"
+      assert_equal BigDecimal("100"), BigDecimal(find("input[name='transfer[amount]']").value)
     end
   end
 

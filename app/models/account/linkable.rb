@@ -48,13 +48,22 @@ module Account::Linkable
 
   # Returns the provider adapter for a specific provider type
   def provider_for(provider_type)
-    account_provider = account_providers.find_by(provider_type: provider_type)
-    account_provider&.adapter
+    account_provider_for(provider_type)&.adapter
   end
 
   # Returns the raw provider account record (e.g. EnableBankingAccount) for a specific provider type
   def provider_account_for(provider_type)
-    account_providers.find_by(provider_type: provider_type)&.provider
+    account_provider_for(provider_type)&.provider
+  end
+
+  # Reads loaded account_providers in memory, so a page asking for several
+  # provider types queries the links once.
+  def account_provider_for(provider_type)
+    if account_providers.loaded?
+      account_providers.find { |account_provider| account_provider.provider_type == provider_type }
+    else
+      account_providers.find_by(provider_type: provider_type)
+    end
   end
 
   # Convenience method to get the provider name

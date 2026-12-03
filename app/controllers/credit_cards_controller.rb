@@ -12,6 +12,12 @@ class CreditCardsController < ApplicationController
     :due_day
   )
 
+  # The form looks up the card's link for each provider type it can show
+  # settings for; one load answers them all.
+  def edit
+    @account.account_providers.load
+  end
+
   def update
     # The update saves more than once (locks), which clears saved_changes, so
     # compare the limit before and after instead.

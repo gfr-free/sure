@@ -18,7 +18,10 @@ class Trading212Account < ApplicationRecord
   validates :currency, presence: true
   validates :trading212_account_id, uniqueness: { scope: :trading212_item_id, allow_nil: true }
 
+  # A preloaded account answers it alone: linked_account is the same link.
   def current_account
+    return account if association(:account).loaded?
+
     account || linked_account
   end
 

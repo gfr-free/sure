@@ -29,7 +29,13 @@ same SQL statement runs more than twice from the same line of code.
   `Current.user.accessible_accounts` again in each helper or partial. A loaded
   relation filtered in Ruby costs no further query.
 - **Preload rows' associations.** A partial rendered per row must not query; the
-  controller or query object preloads what the row shows.
+  controller or query object preloads what the row shows. Methods a row calls
+  (counts, lists of linked accounts) read a loaded association in memory
+  instead of building a new query. For account pickers, use
+  `Account.with_logo_sources`.
+- **Latest sync from the preloaded map.** Read a provider item's latest sync
+  with `latest_sync_record`, which the accounts page fills for every item in
+  one query, not with `syncs.ordered.first`.
 - **Load content when it opens.** A popover, tab or drawer that is closed when
   the page loads goes in a lazy `turbo_frame_tag` with its own route (see the
   transactions filter menu), so the page does not build it on every view.

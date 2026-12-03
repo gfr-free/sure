@@ -234,6 +234,23 @@ class Settings::ProvidersControllerTest < ActionDispatch::IntegrationTest
     assert_includes needs_attention.map { |entry| entry[:provider_key] }, "monobank"
   end
 
+  test "sync health keeps each provider's syncs apart" do
+    monobank_items(:one).syncs.create!(status: :failed)
+    completed_at = 2.days.ago.change(usec: 0)
+    brex_items(:one).syncs.create!(status: :completed, completed_at: completed_at)
+
+    get settings_providers_url
+    assert_response :success
+
+    health = @controller.view_assigns["provider_sync_health"]
+    assert health["monobank"][:error]
+    assert_nil health["monobank"][:last_synced_at]
+
+    refute health["brex"][:error]
+    assert health["brex"][:stale]
+    assert_equal completed_at, health["brex"][:last_synced_at]
+  end
+
   test "shows configured Brex connections in bank sync settings" do
     get settings_providers_url
 

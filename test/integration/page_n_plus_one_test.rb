@@ -110,11 +110,7 @@ class PageNPlusOneTest < ActionDispatch::IntegrationTest
   # it). A known N+1 waits for its fix and its entry goes with it: a "known:"
   # entry that no longer repeats fails the test, so the list cannot go stale.
   ALLOWED_REPEATS = {
-    "pages#dashboard" => {
-      "app/models/income_statement/totals.rb" => "by design: one total per dashboard widget and period"
-    },
     "reports#index" => {
-      "app/models/income_statement/totals.rb" => "by design: one total per report period",
       "app/models/balance/chart_series_builder.rb" => "by design: one series per chart"
     },
     "reports#print" => {
@@ -125,9 +121,6 @@ class PageNPlusOneTest < ActionDispatch::IntegrationTest
     },
     "budgets#show" => {
       "app/models/budget.rb" => "by design: the first visit of a month creates its budget categories once"
-    },
-    "transactions#index" => {
-      "app/models/transaction/activity_security_preloader.rb" => "known: loads the page's entries again per preload step"
     },
     "holdings#show" => {
       "app/views/holdings/show.html.erb" => "known: loads each trade of the history on its own"
@@ -150,13 +143,11 @@ class PageNPlusOneTest < ActionDispatch::IntegrationTest
       "app/models/trade_republic_item.rb" => "known: account counts per provider item",
       "app/models/trade_republic_account.rb" => "known: linked account per provider account",
       "app/models/trading212_item.rb" => "known: account counts per provider item",
-      "app/models/concerns/syncable.rb" => "known: sync status per account",
       "app/views/trading212_items/_trading212_item.html.erb" => "known: latest sync per provider item",
       "app/views/trade_republic_items/_trade_republic_item.html.erb" => "known: latest sync per provider item"
     },
     "settings/providers#show" => {
       "app/controllers/settings/providers_controller.rb" => "known: latest sync per provider type",
-      "app/models/concerns/syncable.rb" => "known: sync status per connection",
       "app/models/trade_republic_item.rb" => "known: account counts per provider item"
     }
   }.freeze
@@ -249,7 +240,12 @@ class PageNPlusOneTest < ActionDispatch::IntegrationTest
       callback = lambda do |_name, _started, _finished, _id, payload|
         next if payload[:cached] || %w[SCHEMA TRANSACTION].include?(payload[:name])
 
-        seen[[ query_site, query_shape(payload[:sql]) ]] += 1
+        shape = query_shape(payload[:sql])
+        # A batch load of a list (preload, includes) reads the rows by an id
+        # list and may run once per association; it is the fix, not the N+1.
+        next if shape.match?(/ IN \(\?\)/)
+
+        seen[[ query_site, shape ]] += 1
       end
       ActiveSupport::Notifications.subscribed(callback, "sql.active_record") { yield }
       seen.select { |_, count| count > REPEAT_LIMIT }

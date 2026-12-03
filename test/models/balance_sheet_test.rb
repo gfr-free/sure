@@ -49,21 +49,6 @@ class BalanceSheetTest < ActiveSupport::TestCase
     assert_equal 1000 + 600 - 240, balance_sheet.net_worth
   end
 
-  # Documents the current fallback: with no cached rate and no provider to
-  # fetch one, ExchangeRate.rates_for counts the balance 1:1.
-  test "counts foreign-currency balances 1:1 when no exchange rate is available" do
-    ExchangeRate.stubs(:provider).returns(nil)
-    create_account(balance: 1000, accountable: Depository.new)
-    create_account(balance: 500, currency: "EUR", accountable: Depository.new)
-    create_account(balance: 200, currency: "EUR", accountable: CreditCard.new)
-
-    balance_sheet = BalanceSheet.new(@family)
-
-    assert_equal 1000 + 500, balance_sheet.assets.total
-    assert_equal 200, balance_sheet.liabilities.total
-    assert_equal 1000 + 500 - 200, balance_sheet.net_worth
-  end
-
   # Counted at 1, ¥1,000,000 added $1,000,000 to net worth (#3640).
   test "an account in a currency with no rate at all is left out of totals" do
     ExchangeRate.stubs(:provider).returns(nil)

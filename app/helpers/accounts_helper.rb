@@ -94,19 +94,24 @@ module AccountsHelper
     active_id = sidebar_active_account_id
     total = account_group.total_money
 
-    rows = accounts.map do |account|
-      balance = account.balance_money
-      [
-        account.id,
-        account.name,
-        account.subtype,
-        balance.amount.to_s,
-        balance.currency.iso_code,
-        account.syncing?,
-        account.shared?,
-        account.logo_identity,
-        versions[account.id]
-      ]
+    # The same group renders in up to four copies (tabs, desktop and mobile).
+    @accountable_group_rows_digests ||= {}
+    rows_digest = @accountable_group_rows_digests[account_group.accountable_type] ||= begin
+      rows = accounts.map do |account|
+        balance = account.balance_money
+        [
+          account.id,
+          account.name,
+          account.subtype,
+          balance.amount.to_s,
+          balance.currency.iso_code,
+          account.syncing?,
+          account.shared?,
+          account.logo_identity,
+          versions[account.id]
+        ]
+      end
+      Digest::SHA256.hexdigest(rows.to_json)
     end
 
     [
@@ -129,7 +134,7 @@ module AccountsHelper
       (active_id if active_id && accounts.any? { |account| account.id.to_s == active_id }),
       Digest::SHA256.hexdigest(Setting.brand_fetch_client_id.to_s),
       Setting.brand_fetch_logo_size,
-      Digest::SHA256.hexdigest(rows.to_json)
+      rows_digest
     ]
   end
 

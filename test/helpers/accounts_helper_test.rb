@@ -193,6 +193,7 @@ class AccountsHelperTest < ActionView::TestCase
 
     def depository_group
       @sidebar_sparkline_versions = nil
+      @accountable_group_rows_digests = nil
       Family.find(@family.id).balance_sheet.account_groups.find { |group| group.accountable_type.name == "Depository" }
     end
 

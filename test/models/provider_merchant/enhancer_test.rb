@@ -245,14 +245,25 @@ class ProviderMerchant::EnhancerTest < ActiveSupport::TestCase
     assert_equal [ omitted.id ], ProviderMerchant::Enhancer.new(@family).batches.flatten & [ answered.id, omitted.id ]
   end
 
-  test "asks again once the retry period has passed" do
+  # A person never gets a website, so a not_found merchant is not sent again,
+  # however long ago it was asked.
+  test "never asks again about a not_found merchant" do
+    merchant = ProviderMerchant.create!(source: "lunchflow", name: "John Doe", provider_merchant_id: "lf_john")
+    create_transaction(account: @account, name: "Transfer from John Doe", merchant: merchant)
+    merchant.update_columns(website_lookup_status: "not_found", website_lookup_attempted_at: 5.years.ago)
+
+    @llm_provider.expects(:enhance_provider_merchants).never
+
+    assert_empty ProviderMerchant::Enhancer.new(@family).batches
+    assert_equal 0, ProviderMerchant::Enhancer.new(@family).enhance[:enhanced]
+  end
+
+  # A failed lookup is retried, and a later answer replaces the status.
+  test "asks again about a failed merchant" do
     merchant = ProviderMerchant.create!(source: "lunchflow", name: "New Cafe", provider_merchant_id: "lf_cafe")
     create_transaction(account: @account, name: "New Cafe", merchant: merchant)
+    merchant.update_columns(website_lookup_status: "failed", website_lookup_attempted_at: 1.minute.ago)
 
-    merchant.update_columns(website_lookup_status: "not_found", website_lookup_attempted_at: (ProviderMerchant::WEBSITE_LOOKUP_RETRY_AFTER - 1.day).ago)
-    assert_empty ProviderMerchant::Enhancer.new(@family).batches
-
-    merchant.update_column(:website_lookup_attempted_at, (ProviderMerchant::WEBSITE_LOOKUP_RETRY_AFTER + 1.day).ago)
     @llm_provider.expects(:enhance_provider_merchants)
       .returns(provider_success_response([ EnhancedMerchant.new(merchant_id: merchant.id, business_url: "newcafe.com") ])).once
 

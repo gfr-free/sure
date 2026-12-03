@@ -57,19 +57,15 @@ class ProviderMerchant < Merchant
   # nil means the LLM was never asked, e.g. because the provider supplied the website.
   enum :website_lookup_status, { found: "found", not_found: "not_found", failed: "failed" }, prefix: :website_lookup
 
-  # How long a not_found merchant is left out of enhancement. Most of these are
-  # people (bank transfers), whose names would otherwise go to the LLM again on
-  # every run without ever producing a website. A failed lookup says nothing
-  # about the merchant, so it does not hold the merchant back.
-  WEBSITE_LOOKUP_RETRY_AFTER = 90.days
-
-  # Merchants without a website that are not held back by a recent not_found.
+  # Merchants without a website that the LLM may still be asked about. A
+  # not_found merchant is never sent again: most of these are people (bank
+  # transfers), whose names would otherwise go to the LLM on every run without
+  # ever producing a website. If the LLM wrongly missed a real business, the
+  # user can enter the website by hand. A failed lookup says nothing about the
+  # merchant, so it stays due.
   scope :website_lookup_due, -> {
     where(website_url: [ nil, "" ])
-      .where(
-        "merchants.website_lookup_status IS DISTINCT FROM 'not_found' OR merchants.website_lookup_attempted_at IS NULL OR merchants.website_lookup_attempted_at < ?",
-        WEBSITE_LOOKUP_RETRY_AFTER.ago
-      )
+      .where("merchants.website_lookup_status IS DISTINCT FROM 'not_found'")
   }
 
   # Generates Brandfetch logos for merchants in the current scope that have a

@@ -69,10 +69,18 @@ de:
       description: Bei dieser Position fehlen Werte, deshalb ließen sich Rendite und Wert nicht berechnen
       missing_data: Fehlende Daten
     lots:
-      per_unit: "%{amount} pro Einheit"
       per_unit_pieces: "%{amount} pro Stück"
-      unknown: Unbekannt pro Einheit
-      unknown_pieces: Unbekannt pro Stück
+      title: "Tranchen"
+      opening: "Vor dem ersten Trade gehalten"
+      unknown: "Preis pro Anteil unbekannt"
+      per_unit: "%{amount} pro Anteil"
+      unknown_pieces: "Preis pro Stück unbekannt"
+      total_cost_label: "Gesamtkosten dieser Tranche"
+      total_cost_hint: "Was die gesamte Tranche beim Erwerb gekostet hat. Wenn du ihren Trade löschst, werden die Tranche und die von dir gesetzten Kosten entfernt."
+      save: "Speichern"
+      unlock: "Manuelle Kosten entfernen"
+      provider_cost_hint: "Dein Anbieter liefert den Einstandspreis dieser Position, deshalb lassen sich die Kosten ihrer Tranchen nicht festlegen."
+      provider_cost_clear_hint: "Früher gesetzte Kosten kannst du trotzdem entfernen."
     show:
       bullion_price_source: "Abgeleitet aus %{metal} (%{source}) × %{ounces} oz Feingewicht"
       bullion_face_value: "Nennwert %{value}: Die Münze wird nicht darunter bewertet, sofern ein für die Umrechnung nötiger Wechselkurs vorliegt."
@@ -132,14 +140,3 @@ de:
       provider_error: Die aktuellen Kurse ließen sich nicht abrufen. Versuch es in ein paar Minuten noch einmal.
       success: Marktdaten aktualisiert.
       unavailable: Für Offline-Wertpapiere gibt es keinen Marktdaten-Abgleich.
-    lots:
-      title: "Tranchen"
-      opening: "Vor dem ersten Trade gehalten"
-      unknown: "Preis pro Anteil unbekannt"
-      per_unit: "%{amount} pro Anteil"
-      total_cost_label: "Gesamtkosten dieser Tranche"
-      total_cost_hint: "Was die gesamte Tranche beim Erwerb gekostet hat. Wenn du ihren Trade löschst, werden die Tranche und die von dir gesetzten Kosten entfernt."
-      save: "Speichern"
-      unlock: "Manuelle Kosten entfernen"
-      provider_cost_hint: "Dein Anbieter liefert den Einstandspreis dieser Position, deshalb lassen sich die Kosten ihrer Tranchen nicht festlegen."
-      provider_cost_clear_hint: "Früher gesetzte Kosten kannst du trotzdem entfernen."

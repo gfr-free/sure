@@ -100,7 +100,7 @@ class MonarchImport::ConverterTest < ActiveSupport::TestCase
   end
 
   test "existing categories and merchants keep their look" do
-    @family.categories.create!(name: "Groceries", color: "#123456", lucide_icon: "carrot", classification_unused: "expense")
+    @family.categories.create!(name: "Groceries", color: "#123456", lucide_icon: "carrot")
     @family.merchants.create!(name: "Grocer", color: "#abcdef")
     result = convert
 

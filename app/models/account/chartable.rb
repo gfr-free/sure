@@ -57,26 +57,24 @@ module Account::Chartable
   end
 
   class_methods do
-    # #sparkline_version of many accounts from three grouped queries instead of three per account.
+    # #sparkline_version of many accounts from two queries instead of three or more per account.
     def sparkline_versions(accounts)
       ids = accounts.map(&:id)
-      balances = Balance.where(account_id: ids).group(:account_id).pluck(:account_id, *rows_version_columns(Balance))
-      providers = AccountProvider.where(account_id: ids).group(:account_id).pluck(:account_id, *rows_version_columns(AccountProvider))
-      balances = balances.to_h { |id, *version| [ id, rows_version(version) ] }
-      providers = providers.to_h { |id, *version| [ id, rows_version(version) ] }
-      synced = Sync.latest_completed_by_syncable(accounts)
       investment_ids = accounts.select { |account| account.balance_type == :investment }.map(&:id)
-      entries = grouped_rows_versions(Entry, investment_ids)
-      holdings = grouped_rows_versions(Holding, investment_ids)
+      versions = grouped_rows_versions(
+        balances: [ Balance, ids ], providers: [ AccountProvider, ids ],
+        entries: [ Entry, investment_ids ], holdings: [ Holding, investment_ids ]
+      )
+      synced = Sync.latest_completed_by_syncable(accounts)
+      empty = rows_version([ 0, nil ])
 
       accounts.to_h do |account|
         investment_version = if account.balance_type == :investment
-          empty = rows_version([ 0, nil ])
-          [ entries.fetch(account.id, empty), holdings.fetch(account.id, empty) ].join("_")
+          [ versions[:entries].fetch(account.id, empty), versions[:holdings].fetch(account.id, empty) ].join("_")
         end
         key = account.sparkline_cache_key_from(
-          balances_version: balances.fetch(account.id) { rows_version([ 0, nil ]) },
-          providers_version: providers.fetch(account.id) { rows_version([ 0, nil ]) },
+          balances_version: versions[:balances].fetch(account.id, empty),
+          providers_version: versions[:providers].fetch(account.id, empty),
           last_synced_at: synced[[ account.class.base_class.name, account.id ]]&.completed_at,
           investment_version: investment_version
         )
@@ -96,11 +94,22 @@ module Account::Chartable
       count_and_max_updated_at.map { |v| v&.to_f }.join("-")
     end
 
-    def grouped_rows_versions(model, account_ids)
-      return {} if account_ids.empty?
+    # { part => { account_id => rows_version } } for each part's model and
+    # account ids, from one UNION ALL query.
+    def grouped_rows_versions(parts)
+      selects = parts.filter_map do |part, (model, account_ids)|
+        next if account_ids.empty?
 
-      model.where(account_id: account_ids).group(:account_id).pluck(:account_id, *rows_version_columns(model))
-        .to_h { |id, *version| [ id, rows_version(version) ] }
+        model.where(account_id: account_ids).group(:account_id)
+          .select(Arel.sql("#{connection.quote(part.to_s)} AS part"), :account_id, *rows_version_columns(model)).to_sql
+      end
+      versions = parts.keys.index_with { {} }
+      return versions if selects.empty?
+
+      connection.select_all(selects.map { |sql| "(#{sql})" }.join(" UNION ALL ")).cast_values.each do |part, account_id, *version|
+        versions[part.to_sym][account_id] = rows_version(version)
+      end
+      versions
     end
   end
 

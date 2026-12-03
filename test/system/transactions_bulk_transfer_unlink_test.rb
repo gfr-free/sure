@@ -9,6 +9,13 @@ class TransactionsBulkTransferUnlinkTest < ApplicationSystemTestCase
     @transfer.confirm!
     @transfer_entry = @transfer.outflow_transaction.entry
     @entry = entries(:transaction)
+
+    # The "What's new" popup fetches its notes after the first interaction,
+    # which can land right as the confirm button submits. Finishing after the
+    # submission, that request writes back the session cookie it started
+    # with, dropping the flash, so the redirected page shows no toast.
+    # Marking the release seen keeps the popup out of these tests.
+    @user.mark_release_seen!(Sure.version.to_release_tag)
   end
 
   test "removes the selected transfers and keeps their transactions" do
@@ -24,9 +31,7 @@ class TransactionsBulkTransferUnlinkTest < ApplicationSystemTestCase
     end
     within("#confirm-dialog") { click_on I18n.t("transactions.selection_bar.unlink_transfers") }
 
-    # The redirect re-renders the whole list, which takes well over the
-    # default wait on a loaded CI runner; the toast itself only stays ~3s.
-    assert_text "1 transfer removed", wait: 15
+    assert_text "1 transfer removed"
     assert_not Transfer.exists?(@transfer.id)
     assert Entry.exists?(@transfer_entry.id)
     assert Entry.exists?(@transfer.inflow_transaction.entry.id)
@@ -54,7 +59,7 @@ class TransactionsBulkTransferUnlinkTest < ApplicationSystemTestCase
     find("form[action='#{transactions_bulk_deletion_path}'] button").click
     within("#confirm-dialog") { click_on I18n.t("shared.custom_confirm.default_btn_text") }
 
-    assert_text "3 transactions deleted", wait: 15
+    assert_text "3 transactions deleted"
     assert_not Entry.exists?(@entry.id)
     assert_not Transfer.exists?(@transfer.id)
     assert_not Entry.exists?(@transfer_entry.id)

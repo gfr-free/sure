@@ -3,6 +3,8 @@ class Current < ActiveSupport::CurrentAttributes
 
   attribute :session
   attribute :latest_sync_by_syncable, :latest_completed_sync_by_syncable, :syncing_by_syncable
+  # The newest syncs per syncable, for pages that list a sync history per item.
+  attribute :recent_syncs_by_syncable
 
   delegate :family, to: :user, allow_nil: true
 

@@ -186,8 +186,16 @@ class TradeRepublicItem < ApplicationRecord
     I18n.t("trade_republic_items.defaults.name")
   end
 
+  # How many recent syncs the data-quality panel lists.
+  PANEL_SYNC_HISTORY_LIMIT = 3
+
+  # Read from Current.recent_syncs_by_syncable when the page loaded the
+  # panel's history of all its connections at once.
   def sync_history(limit: 5)
-    syncs.ordered.limit(limit)
+    preloaded = Current.recent_syncs_by_syncable&.dig([ self.class.base_class.name, id ])
+    return preloaded.first(limit) if preloaded && limit <= PANEL_SYNC_HISTORY_LIMIT
+
+    syncs.ordered.limit(limit).to_a
   end
 
   def data_quality_summary

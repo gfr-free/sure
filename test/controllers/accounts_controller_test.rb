@@ -98,6 +98,7 @@ class AccountsControllerTest < ActionDispatch::IntegrationTest
     Sync.expects(:latest_by_syncable).with { |syncables| syncables.sort == keys.sort }.returns({})
     Sync.stubs(:latest_completed_by_syncable).returns({})
     Sync.stubs(:syncing_by_syncable).returns({})
+    Sync.stubs(:recent_by_syncable).returns({})
 
     controller.send(:preload_latest_sync_metadata_for_index!)
   end

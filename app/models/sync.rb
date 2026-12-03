@@ -98,6 +98,20 @@ class Sync < ApplicationRecord
       keyed_syncables.index_with { |key| latest[key] }
     end
 
+    # The newest `limit` syncs of each syncable, newest first, from one query.
+    def recent_by_syncable(syncables, limit:)
+      keyed_syncables = syncable_keys(syncables)
+      return {} if keyed_syncables.empty?
+
+      ranked = for_syncables(syncables)
+        .select("syncs.*, ROW_NUMBER() OVER (PARTITION BY syncable_type, syncable_id ORDER BY created_at DESC, id DESC) AS recent_rank")
+      recent = Sync.from(ranked, :syncs).where("recent_rank <= ?", limit)
+        .order(:syncable_type, :syncable_id, created_at: :desc, id: :desc)
+        .group_by { |sync| [ sync.syncable_type, sync.syncable_id ] }
+
+      keyed_syncables.index_with { |key| recent.fetch(key, []) }
+    end
+
     def latest_completed_by_syncable(syncables)
       keyed_syncables = syncable_keys(syncables)
       return {} if keyed_syncables.empty?

@@ -591,4 +591,20 @@ class SyncTest < ActiveSupport::TestCase
       sync.mark_stale!
     end
   end
+
+  test "recent_by_syncable returns each syncable's newest syncs, newest first" do
+    item = trade_republic_items(:configured_item)
+    other = accounts(:depository)
+    created = 4.times.map { |i| Sync.create!(syncable: item, status: "completed", created_at: (10 - i).minutes.ago) }
+    other_sync = Sync.create!(syncable: other, status: "completed")
+
+    recent = Sync.recent_by_syncable([ item, other, accounts(:credit_card) ], limit: 3)
+
+    expected_item = (Sync.where(syncable: item).ordered.limit(3).to_a)
+    assert_equal expected_item, recent[[ "TradeRepublicItem", item.id ]]
+    assert_includes expected_item, created.last
+    assert_equal Sync.where(syncable: other).ordered.limit(3).to_a, recent[[ "Account", other.id ]]
+    assert_includes recent[[ "Account", other.id ]], other_sync
+    assert_equal Sync.where(syncable: accounts(:credit_card)).ordered.limit(3).to_a, recent[[ "Account", accounts(:credit_card).id ]]
+  end
 end

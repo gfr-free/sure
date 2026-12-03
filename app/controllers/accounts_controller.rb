@@ -555,6 +555,7 @@ class AccountsController < ApplicationController
       Current.latest_sync_by_syncable = Sync.latest_by_syncable(syncables)
       Current.latest_completed_sync_by_syncable = Sync.latest_completed_by_syncable(syncables)
       Current.syncing_by_syncable = Sync.syncing_by_syncable(syncables)
+      Current.recent_syncs_by_syncable = Sync.recent_by_syncable(@trade_republic_items, limit: TradeRepublicItem::PANEL_SYNC_HISTORY_LIMIT)
     end
 
     def build_statement_tab_data

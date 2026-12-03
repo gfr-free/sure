@@ -1,10 +1,10 @@
 # frozen_string_literal: true
 
-# Encrypts IP addresses already stored in plaintext and replaces the unkeyed
-# session IP digest (reversible by hashing every IPv4 address) with a keyed one.
-# New rows are handled by the models; rows an older release writes during a
+# Encrypts IP addresses already stored in plaintext and clears the unkeyed
+# session IP digest, which is reversible by hashing every IPv4 address. New
+# rows are handled by the models; rows an older release writes during a
 # rolling deploy are covered by `rake security:backfill_encryption`. Instances
-# without explicit encryption keys keep plaintext, like the models.
+# without encryption keys keep plaintext, like the models.
 class EncryptIpAddresses < ActiveRecord::Migration[8.1]
   disable_ddl_transaction!
 
@@ -19,17 +19,17 @@ class EncryptIpAddresses < ActiveRecord::Migration[8.1]
   end
 
   def up
-    return unless ActiveRecordEncryptionConfig.explicitly_configured?
+    return unless ActiveRecordEncryptionConfig.ready?
 
     rewrite_ip_addresses do |raw|
       next if encryptor.encrypted?(raw)
 
-      [ ip_type.serialize(raw), (keyed_digest(raw) if raw.present?) ]
+      [ ip_type.serialize(raw), nil ]
     end
   end
 
   def down
-    return unless ActiveRecordEncryptionConfig.explicitly_configured?
+    return unless ActiveRecordEncryptionConfig.ready?
 
     rewrite_ip_addresses do |raw|
       next unless encryptor.encrypted?(raw)
@@ -41,7 +41,7 @@ class EncryptIpAddresses < ActiveRecord::Migration[8.1]
 
   private
     # Yields each stored value; the block returns [ip_address, session digest]
-    # (a nil digest keeps the current one) or nil to skip the row. Talks to the
+    # (nil clears the digest) or nil to skip the row. Talks to the
     # connection directly so values stay out of the migration output, and
     # commits per batch so session rows are not held locked while the request
     # path keeps touching them.
@@ -72,7 +72,7 @@ class EncryptIpAddresses < ActiveRecord::Migration[8.1]
     end
 
     def update_batch(table, updates)
-      digest_set = table == "sessions" ? ", ip_address_digest = COALESCE(v.digest, t.ip_address_digest)" : ""
+      digest_set = table == "sessions" ? ", ip_address_digest = v.digest" : ""
       values = updates.map { |id, ip, digest| sanitize([ "(CAST(? AS uuid), ?, ?)", id, ip, digest ]) }.join(", ")
 
       connection.transaction do
@@ -86,12 +86,6 @@ class EncryptIpAddresses < ActiveRecord::Migration[8.1]
 
     def sanitize(sql)
       ActiveRecord::Base.sanitize_sql_array(sql)
-    end
-
-    # Must match Session.ip_address_digest; kept inline so later model changes
-    # cannot alter what this migration writes.
-    def keyed_digest(ip_address)
-      OpenSSL::HMAC.hexdigest("SHA256", Rails.application.key_generator.generate_key("session_ip_address", 32), ip_address.to_s)
     end
 
     def ip_type

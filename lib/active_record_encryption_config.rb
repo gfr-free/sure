@@ -96,9 +96,8 @@ module ActiveRecordEncryptionConfig
   # declares `encrypts` to appear here, so a whole provider can't be left out
   # (Fio, Monobank and Coinspot, previously). Bump CURRENT_BACKFILL_VERSION
   # whenever this changes. Session is deliberately excluded: its backfill
-  # (lib/tasks/security_backfill.rake#backfill_sessions) also hashes
-  # ip_address into ip_address_digest, which isn't a 1:1 encrypted copy of an
-  # existing field the way every entry below is. otp_backup_codes is not
+  # (lib/tasks/security_backfill.rake) also clears the legacy
+  # ip_address_digest column, which no entry below can express. otp_backup_codes is not
   # listed: it is a PostgreSQL array column, which Active Record encryption
   # does not support.
   BACKFILL_MANIFEST = {

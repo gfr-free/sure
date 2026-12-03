@@ -9,6 +9,11 @@ class Session < ApplicationRecord
     encrypts :id_token_hint
   end
 
+  # Nothing looks sessions up by IP, and an unkeyed hash of an IPv4 address is
+  # reversible by hashing the whole address space, so the digest is no longer
+  # written. The column is dropped once no release writes it any more.
+  self.ignored_columns += %w[ip_address_digest]
+
   # Sessions have no explicit expiry column; a session is considered expired
   # once it hasn't been touched (see Authentication#find_session_by_cookie)
   # for this long. Without this, the signed session cookie is `.permanent`
@@ -101,19 +106,11 @@ class Session < ApplicationRecord
     updated_at < INACTIVITY_TIMEOUT.ago
   end
 
-  # Keyed so the digest cannot be reversed by hashing the whole IPv4 space,
-  # which would defeat encrypting ip_address.
-  def self.ip_address_digest(ip_address)
-    OpenSSL::HMAC.hexdigest("SHA256", Rails.application.key_generator.generate_key("session_ip_address", 32), ip_address.to_s)
-  end
-
   private
 
     def capture_session_info
       self.user_agent = Current.user_agent
-      raw_ip = Current.ip_address
-      self.ip_address = raw_ip
-      self.ip_address_digest = self.class.ip_address_digest(raw_ip) if raw_ip.present?
+      self.ip_address = Current.ip_address
     end
 
     def update_user_last_login

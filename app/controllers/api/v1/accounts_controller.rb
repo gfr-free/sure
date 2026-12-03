@@ -66,6 +66,6 @@ class Api::V1::AccountsController < Api::V1::BaseController
     end
 
     def accounts_scope
-      @search.accounts_scope.includes(:accountable, account_providers: :provider)
+      @search.accounts_scope.includes(:accountable, :custom_account_subtype, account_providers: :provider)
     end
 end

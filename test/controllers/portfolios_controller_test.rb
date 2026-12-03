@@ -465,7 +465,8 @@ class PortfoliosControllerTest < ActionDispatch::IntegrationTest
     assert_equal baseline.size, grown.size, "adding 20 holdings changed the query count:\n#{(grown - baseline).join("\n")}"
   end
 
-  PORTFOLIO_QUERY_CEILING = 50
+  # Includes the layout's one COUNT for the Review navigation badge.
+  PORTFOLIO_QUERY_CEILING = 51
 
   private
     def enable_preview(user)

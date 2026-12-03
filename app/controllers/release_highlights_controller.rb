@@ -3,8 +3,9 @@ class ReleaseHighlightsController < ApplicationController
   # With the cookie session store every response that loaded the session
   # writes it back, so a fetch that finishes after the form submit would
   # restore the session it started with and drop the submit's flash. Neither
-  # action changes the session, so never write it.
-  before_action { request.session_options[:skip] = true }
+  # action changes the session, so never write it. Prepended so the skip also
+  # holds when another callback ends the request early.
+  prepend_before_action { request.session_options[:skip] = true }
 
   # The "What's new" popup content: release notes for the deployed release
   # the current account has not seen yet. Fetched lazily on the user's first

@@ -123,6 +123,27 @@ class Account::ProviderImportAdapterUnownedAdoptionTest < ActiveSupport::TestCas
     assert_equal @account_provider.id, @existing_unowned.account_provider_id
   end
 
+  private
+
+    def import(quantity:, amount:, price:, external_id:)
+      @adapter.import_holding(
+        security: @security,
+        quantity: quantity,
+        amount: amount,
+        currency: "USD",
+        date: @holding_date,
+        price: price,
+        cost_basis: nil,
+        external_id: external_id,
+        source: "simplefin",
+        account_provider_id: @account_provider.id,
+        delete_future_holdings: false
+      )
+    end
+end
+
+# Collision handling, without the provider and holdings the class above sets up.
+class Account::ProviderImportAdapterUnownedAdoptionCollisionTest < ActiveSupport::TestCase
   test "adopting an unowned holding keeps the user's cost basis lock" do
     investment_account = accounts(:investment)
     ap = simplefin_provider_for(investment_account, "sf_inv_locked_adopt")
@@ -209,23 +230,6 @@ class Account::ProviderImportAdapterUnownedAdoptionTest < ActiveSupport::TestCas
   end
 
   private
-
-    def import(quantity:, amount:, price:, external_id:)
-      @adapter.import_holding(
-        security: @security,
-        quantity: quantity,
-        amount: amount,
-        currency: "USD",
-        date: @holding_date,
-        price: price,
-        cost_basis: nil,
-        external_id: external_id,
-        source: "simplefin",
-        account_provider_id: @account_provider.id,
-        delete_future_holdings: false
-      )
-    end
-
     def simplefin_provider_for(account, upstream_id)
       item = SimplefinItem.create!(family: account.family, name: "SF Conn", access_url: "https://example.com/access")
       sfa = SimplefinAccount.create!(

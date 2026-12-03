@@ -72,7 +72,7 @@ class CustomAccountSubtypeTest < ActiveSupport::TestCase
 
     custom.update!(liquidity: "short_term")
     assert_equal "short_term", account.reload.liquidity
-    assert account.available_on?(Date.new(2026, 10, 5)), "a short-term account is available despite the kept date"
+    assert account.available_now?(Date.new(2026, 10, 5)), "a short-term account is available despite the kept date"
 
     custom.update!(liquidity: "locked")
     account.reload

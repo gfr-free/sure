@@ -160,7 +160,7 @@ class TradesTest < ApplicationSystemTestCase
     assert_equal "2", find_field("model[qty]").value
     assert_equal BigDecimal("1234.5"), BigDecimal(find_field("model[price]").value)
     assert_equal BigDecimal("3"), BigDecimal(find_field("model[fee]").value)
-    assert_equal [ "EUR", "EUR" ], all("select[name='model[currency]']").map(&:value)
+    assert_equal [ "EUR" ], all("select[name='model[currency]']").map(&:value)
   end
 
   private

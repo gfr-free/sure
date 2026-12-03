@@ -9,6 +9,8 @@ module Account::Logoable
 
   included do
     has_one_attached :logo, dependent: :purge_later
+    # Everything #logo_url reads, for lists that show each account's logo.
+    scope :with_logo_sources, -> { includes(:account_providers, logo_attachment: :blob) }
     # "brandfetch" shows the Brandfetch logo over a stored one, which is kept
     # to switch back to.
     enum :logo_selection, { automatic: "automatic", brandfetch: "brandfetch" }, default: :automatic, prefix: :logo

@@ -52,7 +52,10 @@ class TradeRepublicAccount < ApplicationRecord
     position[:category].to_s == "crypto_wallet" || crypto_isin?(position[:isin])
   end
 
+  # A preloaded account answers it alone: linked_account is the same link.
   def current_account
+    return account if association(:account).loaded?
+
     account || linked_account
   end
 

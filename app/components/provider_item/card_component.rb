@@ -24,7 +24,7 @@ class ProviderItem::CardComponent < ApplicationComponent
   end
 
   def stats
-    @sync_stats_map[item.id] || item.syncs.ordered.first&.sync_stats || {}
+    @sync_stats_map[item.id] || item.latest_sync_record&.sync_stats || {}
   end
 
   def unlinked_count

@@ -93,8 +93,11 @@ class Trading212Item < ApplicationRecord
     end
   end
 
+  # The accounts and counts below read a preloaded trading212_accounts list in
+  # memory (with account_provider, and account for #accounts), so a page
+  # listing several connections does not query once per connection.
   def accounts
-    trading212_accounts.includes(account_provider: :account).filter_map(&:current_account).uniq
+    provider_accounts_with_links.filter_map(&:current_account).uniq
   end
 
   def linked_trading212_accounts
@@ -102,15 +105,19 @@ class Trading212Item < ApplicationRecord
   end
 
   def linked_accounts_count
-    trading212_accounts.joins(:account_provider).count
+    return trading212_accounts.joins(:account_provider).count unless trading212_accounts.loaded?
+
+    trading212_accounts.count { |provider_account| provider_account.account_provider.present? }
   end
 
   def unlinked_accounts_count
-    trading212_accounts.left_joins(:account_provider).where(account_providers: { id: nil }).count
+    return trading212_accounts.left_joins(:account_provider).where(account_providers: { id: nil }).count unless trading212_accounts.loaded?
+
+    trading212_accounts.count { |provider_account| provider_account.account_provider.nil? }
   end
 
   def total_accounts_count
-    trading212_accounts.count
+    trading212_accounts.size
   end
 
   def has_completed_initial_setup?
@@ -140,4 +147,13 @@ class Trading212Item < ApplicationRecord
       map[instrument["ticker"]] = instrument
     end
   end
+
+  private
+
+    def provider_accounts_with_links
+      return trading212_accounts.includes(:account_provider, :account) unless trading212_accounts.loaded?
+
+      ActiveRecord::Associations::Preloader.new(records: trading212_accounts.to_a, associations: %i[account_provider account]).call
+      trading212_accounts
+    end
 end

@@ -72,7 +72,7 @@
         <% stats = if defined?(@akahu_sync_stats_map) && @akahu_sync_stats_map
              @akahu_sync_stats_map[akahu_item.id] || {}
            else
-             akahu_item.syncs.ordered.first&.sync_stats || {}
+             akahu_item.latest_sync_record&.sync_stats || {}
            end %>
         <%= render ProviderSyncSummary.new(
           stats: stats,

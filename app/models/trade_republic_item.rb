@@ -137,8 +137,11 @@ class TradeRepublicItem < ApplicationRecord
     end
   end
 
+  # The accounts and counts below read a preloaded trade_republic_accounts list in
+  # memory (with account_provider, and account for #accounts), so a page
+  # listing several connections does not query once per connection.
   def accounts
-    trade_republic_accounts.includes(account_provider: :account).filter_map(&:current_account).uniq
+    provider_accounts_with_links.filter_map(&:current_account).uniq
   end
 
   def linked_trade_republic_accounts
@@ -146,15 +149,19 @@ class TradeRepublicItem < ApplicationRecord
   end
 
   def linked_accounts_count
-    trade_republic_accounts.joins(:account_provider).count
+    return trade_republic_accounts.joins(:account_provider).count unless trade_republic_accounts.loaded?
+
+    trade_republic_accounts.count { |provider_account| provider_account.account_provider.present? }
   end
 
   def unlinked_accounts_count
-    trade_republic_accounts.left_joins(:account_provider).where(account_providers: { id: nil }).count
+    return trade_republic_accounts.left_joins(:account_provider).where(account_providers: { id: nil }).count unless trade_republic_accounts.loaded?
+
+    trade_republic_accounts.count { |provider_account| provider_account.account_provider.nil? }
   end
 
   def total_accounts_count
-    trade_republic_accounts.count
+    trade_republic_accounts.size
   end
 
   def has_completed_initial_setup?
@@ -184,9 +191,10 @@ class TradeRepublicItem < ApplicationRecord
   end
 
   def data_quality_summary
-    positions = trade_republic_accounts.where(kind: "portfolio").flat_map { |account| Array(account.raw_positions_payload) }
-    portfolio_events = trade_republic_accounts.where(kind: "portfolio").flat_map { |account| Array(account.raw_timeline_payload) }
-    cash_events = trade_republic_accounts.where(kind: "cash").flat_map { |account| Array(account.raw_timeline_payload) }
+    portfolio_accounts = trade_republic_accounts.select { |account| account.kind == "portfolio" }
+    positions = portfolio_accounts.flat_map { |account| Array(account.raw_positions_payload) }
+    portfolio_events = portfolio_accounts.flat_map { |account| Array(account.raw_timeline_payload) }
+    cash_events = trade_republic_accounts.select { |account| account.kind == "cash" }.flat_map { |account| Array(account.raw_timeline_payload) }
     unique_events = TradeRepublicAccount::DataHelpers.unique_timeline_events(portfolio_events, cash_events)
     hash_positions = positions.select { |position| position.is_a?(Hash) }
     unknown_events = unique_events.count do |event|
@@ -241,6 +249,13 @@ class TradeRepublicItem < ApplicationRecord
   end
 
   private
+
+    def provider_accounts_with_links
+      return trade_republic_accounts.includes(:account_provider, :account) unless trade_republic_accounts.loaded?
+
+      ActiveRecord::Associations::Preloader.new(records: trade_republic_accounts.to_a, associations: %i[account_provider account]).call
+      trade_republic_accounts
+    end
 
     def set_session_expires_at
       self.session_expires_at = session_configured? ? Provider::TradeRepublicSession.expires_at(session_blob) : nil

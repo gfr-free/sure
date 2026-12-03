@@ -125,30 +125,14 @@ class PageNPlusOneTest < ActionDispatch::IntegrationTest
     "holdings#show" => {
       "app/views/holdings/show.html.erb" => "known: loads each trade of the history on its own"
     },
-    "credit_cards#edit" => {
-      "app/models/account/linkable.rb" => "known: looks up the account's provider once per provider type"
-    },
     "rules#new" => {
       "app/models/family.rb" => "known: builds the merchant list once per merchant picker"
     },
     "rules#edit" => {
       "app/models/family.rb" => "known: builds the merchant list once per merchant picker"
     },
-    "recurring_transactions#edit" => {
-      "app/models/account/logoable.rb" => "known: account picker loads each account's logo on its own",
-      "app/models/account/linkable.rb" => "known: account picker checks each account's link on its own"
-    },
     "accounts#index" => {
-      "app/controllers/accounts_controller.rb" => "known: logos and providers per provider item",
-      "app/models/trade_republic_item.rb" => "known: account counts per provider item",
-      "app/models/trade_republic_account.rb" => "known: linked account per provider account",
-      "app/models/trading212_item.rb" => "known: account counts per provider item",
-      "app/views/trading212_items/_trading212_item.html.erb" => "known: latest sync per provider item",
-      "app/views/trade_republic_items/_trade_republic_item.html.erb" => "known: latest sync per provider item"
-    },
-    "settings/providers#show" => {
-      "app/controllers/settings/providers_controller.rb" => "known: latest sync per provider type",
-      "app/models/trade_republic_item.rb" => "known: account counts per provider item"
+      "app/views/trade_republic_items/_trade_republic_item.html.erb" => "known: data-quality panel reads each connection's recent syncs on its own"
     }
   }.freeze
 
@@ -242,13 +226,18 @@ class PageNPlusOneTest < ActionDispatch::IntegrationTest
 
         shape = query_shape(payload[:sql])
         # A batch load of a list (preload, includes) reads the rows by an id
-        # list and may run once per association; it is the fix, not the N+1.
-        next if shape.match?(/ IN \(\?\)/)
+        # list, or by one id when the list has one row, and runs once per
+        # association; it is the fix, not the N+1.
+        next if shape.match?(/ IN \(\?\)/) || preloading?
 
         seen[[ query_site, shape ]] += 1
       end
       ActiveSupport::Notifications.subscribed(callback, "sql.active_record") { yield }
       seen.select { |_, count| count > REPEAT_LIMIT }
+    end
+
+    def preloading?
+      caller_locations.any? { |frame| frame.path.end_with?("active_record/associations/preloader/association.rb") }
     end
 
     def query_shape(sql)

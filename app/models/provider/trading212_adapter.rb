@@ -7,7 +7,7 @@ class Provider::Trading212Adapter < Provider::Base
                       metadata: { region: "EU", kinds: %w[Investment], maturity: :alpha, logo_text: "T2", logo_color: "#0d9488", domain: "trading212.com" },
                       lists: {
                         settings_page: %i[ordered],
-                        accounts_index: ->(items) { items.ordered.with_attached_logo.includes(:trading212_accounts).sort_by(&:created_at) }
+                        accounts_index: ->(items) { items.ordered.with_attached_logo.includes(trading212_accounts: %i[account_provider account]).sort_by(&:created_at) }
                       }
 
   def self.supported_account_types

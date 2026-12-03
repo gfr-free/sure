@@ -272,34 +272,33 @@ class Settings::ProvidersController < ApplicationController
     end
 
     # Returns a hash mapping provider key → { error:, last_synced_at:, stale: }
-    # by querying the latest sync per item for each family panel provider.
+    # from the latest sync per item of each family panel provider. All
+    # providers are read in two queries, so the page does not query once per
+    # provider type.
     def compute_provider_sync_health(items_map)
-      PANEL_SYNCABLE_TYPES.each_with_object({}) do |(key, syncable_type), health|
+      ids_by_type = PANEL_SYNCABLE_TYPES.each_with_object({}) do |(key, syncable_type), map|
         ids = items_map[key]&.map(&:id)&.compact
-        next if ids.blank?
-
-        health[key] = sync_health_for(syncable_type, ids)
+        map[syncable_type] = ids if ids.present?
       end
-    end
+      return {} if ids_by_type.empty?
 
-    # Determines error/stale status and last successful sync time for a set of items.
-    def sync_health_for(syncable_type, item_ids)
-      # Use window function to get the single latest sync per item (same pattern as ProviderConnectionStatus)
-      ranked_subq = Sync
-        .where(syncable_type: syncable_type, syncable_id: item_ids)
-        .select("syncs.*, ROW_NUMBER() OVER (PARTITION BY syncable_id ORDER BY created_at DESC, id DESC) AS sync_rank")
+      scope = ids_by_type.map { |type, ids| Sync.where(syncable_type: type, syncable_id: ids) }.reduce(:or)
 
-      latest_per_item = Sync.from(ranked_subq, :syncs).where("sync_rank = 1").to_a
+      # Same window-function pattern as ProviderConnectionStatus: the single
+      # latest sync per item.
+      ranked_subq = scope.select("syncs.*, ROW_NUMBER() OVER (PARTITION BY syncable_type, syncable_id ORDER BY created_at DESC, id DESC) AS sync_rank")
+      latest_by_type = Sync.from(ranked_subq, :syncs).where("sync_rank = 1").to_a.group_by(&:syncable_type)
+      last_synced_by_type = scope.where(status: "completed").group(:syncable_type).maximum(:completed_at)
 
-      has_error = latest_per_item.any? { |s| s.failed? || s.stale? }
+      PANEL_SYNCABLE_TYPES.each_with_object({}) do |(key, syncable_type), health|
+        next unless ids_by_type.key?(syncable_type)
 
-      last_synced = Sync
-        .where(syncable_type: syncable_type, syncable_id: item_ids, status: "completed")
-        .maximum(:completed_at)
+        has_error = Array(latest_by_type[syncable_type]).any? { |sync| sync.failed? || sync.stale? }
+        last_synced = last_synced_by_type[syncable_type]
+        stale = !has_error && last_synced.present? && last_synced < 24.hours.ago
 
-      stale = !has_error && last_synced.present? && last_synced < 24.hours.ago
-
-      { error: has_error, last_synced_at: last_synced, stale: stale }
+        health[key] = { error: has_error, last_synced_at: last_synced, stale: stale }
+      end
     end
 
     # Builds a unified list of provider entries (registry-driven configurations

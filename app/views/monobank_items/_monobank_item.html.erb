@@ -72,7 +72,7 @@
         <% stats = if defined?(@monobank_sync_stats_map) && @monobank_sync_stats_map
              @monobank_sync_stats_map[monobank_item.id] || {}
            else
-             monobank_item.syncs.ordered.first&.sync_stats || {}
+             monobank_item.latest_sync_record&.sync_stats || {}
            end %>
         <%= render ProviderSyncSummary.new(
           stats: stats,

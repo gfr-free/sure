@@ -489,7 +489,9 @@ class ReportsController < ApplicationController
         @end_date = family.fiscal_quarter_end_for(@start_date)
       when :ytd
         @start_date = family.fiscal_year_start_for(@start_date)
-        @end_date = [ family.fiscal_year_end_for(@start_date), Date.current ].min
+        @end_date = family.fiscal_year_end_for(@start_date)
+        # Only the current fiscal year runs to date; a past or future one is whole.
+        @end_date = Date.current if (@start_date..@end_date).cover?(Date.current)
       end
     end
 
@@ -615,16 +617,18 @@ class ReportsController < ApplicationController
       current_month = @start_date.beginning_of_month
       end_of_period = @end_date.end_of_month
 
+      # The rows are calendar months, but the first one counts from the start
+      # date (a fiscal year can open mid-month), as the summary totals do.
       monthly_totals = if filter_tags.empty?
         income_statement.monthly_income_expense_totals(
-          period: Period.custom(start_date: current_month, end_date: @end_date)
+          period: Period.custom(start_date: @start_date, end_date: @end_date)
         )
       end
 
       while current_month <= end_of_period
         if filter_tags.any?
           month_end = [ current_month.end_of_month, @end_date ].min
-          period = Period.custom(start_date: current_month, end_date: month_end)
+          period = Period.custom(start_date: [ current_month, @start_date ].max, end_date: month_end)
           totals = income_statement.totals_for(period, tag_ids: filter_tags.map(&:id))
           income = totals.income_money.amount
           expenses = totals.expense_money.amount

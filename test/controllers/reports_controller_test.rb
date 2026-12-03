@@ -1560,10 +1560,37 @@ class ReportsControllerTest < ActionDispatch::IntegrationTest
       assert_match I18n.t("reports.index.period_label.quarterly", quarter: 4, year: "2025/26"), response.body
       assert_select "a[href=?]", reports_path(period_type: :quarterly, start_date: Date.new(2026, 4, 1), end_date: Date.new(2026, 6, 30))
 
+      # January 1, 2026 lies in the fiscal year 2025/26, whatever the end date.
       get reports_path(period_type: :ytd, start_date: Date.new(2026, 1, 1), end_date: Date.new(2026, 11, 19))
       assert_response :ok
-      assert_match I18n.t("reports.index.period_label.ytd", year: "2026/27"), response.body
+      assert_equal [ Date.new(2025, 4, 1), Date.new(2026, 3, 31) ], report_range
+      assert_match I18n.t("reports.index.period_label.past_year", year: "2025/26"), response.body
     end
+  end
+
+  test "a fiscal year link ends at today only in the current fiscal year" do
+    @family.update!(fiscal_year_start_month: 4)
+
+    travel_to Date.new(2026, 11, 19) do
+      get reports_path(period_type: :ytd, start_date: Date.new(2026, 4, 1), end_date: Date.new(2027, 3, 31))
+      assert_equal [ Date.new(2026, 4, 1), Date.new(2026, 11, 19) ], report_range
+
+      get reports_path(period_type: :ytd, start_date: Date.new(2027, 4, 1), end_date: Date.new(2028, 3, 31))
+      assert_response :ok
+      assert_equal [ Date.new(2027, 4, 1), Date.new(2028, 3, 31) ], report_range
+    end
+  end
+
+  test "the first trend month of a fiscal year starting mid-month counts from its start" do
+    @family.update!(fiscal_year_start_month: 4, month_start_day: 25)
+    create_transaction(date: Date.new(2019, 4, 10), amount: 777, name: "Before the fiscal year")
+    create_transaction(date: Date.new(2019, 4, 26), amount: 333, name: "In the fiscal year")
+
+    get reports_path(period_type: :ytd, start_date: Date.new(2019, 4, 25), end_date: Date.new(2020, 4, 24))
+    assert_response :ok
+
+    april = controller.instance_variable_get(:@trends_data).find { |row| row[:calendar_month] == Date.new(2019, 4, 1) }
+    assert_equal 333, april[:expenses]
   end
 
   test "the period picker lists fiscal quarters and fiscal years" do
@@ -2527,6 +2554,10 @@ class ReportsControllerTest < ActionDispatch::IntegrationTest
     end
 
     # The figure on the summary card headed by label.
+    def report_range
+      [ controller.instance_variable_get(:@start_date), controller.instance_variable_get(:@end_date) ]
+    end
+
     def summary_value(label)
       heading = css_select("h3").find { |node| node.text.strip == label }
       heading.ancestors("div.bg-container").first.at_css("p.text-2xl").text.strip

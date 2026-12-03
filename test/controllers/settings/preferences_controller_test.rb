@@ -51,7 +51,7 @@ class Settings::PreferencesControllerTest < ActionDispatch::IntegrationTest
   test "admins see the fiscal year select and its warning once a fiscal year is set" do
     get settings_preferences_url
     assert_select "select[name='user[family_attributes][fiscal_year_start_month]']"
-    assert_no_match I18n.t("settings.preferences.show.fiscal_year_start_month_warning"), response.body
+    assert_no_match ERB::Util.html_escape(I18n.t("settings.preferences.show.fiscal_year_start_month_warning")), response.body
 
     users(:family_admin).family.update!(fiscal_year_start_month: 4)
     get settings_preferences_url

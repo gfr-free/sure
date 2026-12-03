@@ -24,7 +24,11 @@ class Holding < ApplicationRecord
 
   validates :qty, :price, :amount, numericality: { greater_than_or_equal_to: 0 }
   validates :price, :amount, numericality: { less_than: MAX_MONEY }, allow_nil: true
-  validates :cost_basis, numericality: { greater_than_or_equal_to: 0, less_than: MAX_MONEY }, allow_nil: true
+  # Checked when written: holdings are bulk-written without validations, so a
+  # stored row may predate the rule, and remapping or re-importing it must
+  # still save.
+  validates :cost_basis, numericality: { greater_than_or_equal_to: 0, less_than: MAX_MONEY }, allow_nil: true,
+                         if: :will_save_change_to_cost_basis?
   validates :external_id, uniqueness: { scope: :account_id }, allow_blank: true
   validates :cost_basis_source, inclusion: { in: COST_BASIS_SOURCES }, allow_nil: true
 

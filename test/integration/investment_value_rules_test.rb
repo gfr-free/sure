@@ -211,6 +211,19 @@ class InvestmentValueRulesTest < ActionDispatch::IntegrationTest
                        currency: "USD", cost_basis: -1).invalid?
   end
 
+  # The materializer bulk-writes holdings without validations, so a buy saved
+  # at a negative price before the rules left a negative cost basis behind.
+  test "a holding stored with a negative cost basis can still be remapped" do
+    holding = holdings(:one)
+    holding.update_column(:cost_basis, -5)
+    target = Security.create!(ticker: "REMAPNEG", name: "Remap target", country_code: "US")
+
+    holding.remap_security!(target)
+
+    assert_equal target, holding.reload.security
+    assert_equal(-5, holding.cost_basis)
+  end
+
   test "the database refuses a negative security price from writers that skip validations" do
     assert_raises(ActiveRecord::StatementInvalid) do
       Security::Price.transaction(requires_new: true) do

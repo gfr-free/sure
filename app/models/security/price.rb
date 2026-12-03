@@ -7,6 +7,11 @@
 class Security::Price < ApplicationRecord
   belongs_to :security
 
+  # price is numeric(19,4). The sign rule is also a database check constraint,
+  # since prices are bulk-written with upsert_all.
+  MAX_PRICE = BigDecimal("1e15")
+
   validates :date, :price, :currency, presence: true
+  validates :price, numericality: { greater_than_or_equal_to: 0, less_than: MAX_PRICE }, allow_nil: true
   validates :date, uniqueness: { scope: %i[security_id currency] }
 end

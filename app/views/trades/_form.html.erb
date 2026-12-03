@@ -77,7 +77,7 @@
         <%# Coins and bars come in whole pieces; Trade validates the same. %>
         <%= form.number_field :qty, label: bullion_trade ? t(".qty_pieces") : t(".qty"), placeholder: bullion_trade ? "1" : "10",
               min: bullion_trade ? 1 : 0.000000000000000001, step: bullion_trade ? 1 : "any", required: true %>
-        <%= form.money_field :price, label: bullion_trade ? t(".price_per_piece") : t(".price"), step: "any", precision: 10, required: true, default_currency: account&.currency %>
+        <%= form.money_field :price, label: bullion_trade ? t(".price_per_piece") : t(".price"), step: "any", min: 0, precision: 10, required: true, default_currency: account&.currency %>
         <%# A trade has one currency. A second picker here would submit its own
             model[currency] after the price's and override it, so the fee
             follows the price's instead. %>

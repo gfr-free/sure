@@ -1477,8 +1477,10 @@ class ReportsControllerTest < ActionDispatch::IntegrationTest
     brokerage = @family.accounts.create!(owner: @user, name: "Reports Brokerage", balance: 0, currency: "USD",
                                          accountable: Investment.new(subtype: "brokerage"))
     create_transaction(account: accounts(:depository), name: "Coffee", amount: 3)
+    # update_columns: a "Buy" with qty 0 is refused by the trade rules now, but
+    # rows stored before them can still carry it.
     [ "Transfer", "Sweep In", "Contribution", "Withdrawal", "Buy" ].each do |label|
-      create_income_trade(account: brokerage, label: "Dividend", amount: -100).trade.update!(investment_activity_label: label)
+      create_income_trade(account: brokerage, label: "Dividend", amount: -100).trade.update_columns(investment_activity_label: label)
     end
     create_income_trade(account: brokerage, label: "Dividend", amount: -12.34).trade.update!(investment_activity_label: "Other")
     create_income_trade(account: brokerage, label: "Dividend", amount: -10).trade.update!(investment_activity_label: nil)

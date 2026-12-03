@@ -7,6 +7,7 @@ class Import::Row < ApplicationRecord
   validate :date_valid
   validate :required_columns
   validate :currency_is_valid
+  validate :trade_values_valid, if: -> { import.is_a?(TradeImport) }
 
   scope :ordered, -> { order(:source_row_number, :id) }
 
@@ -37,6 +38,29 @@ class Import::Row < ApplicationRecord
   end
 
   private
+    # Checks qty and price against the Trade model's own rules, so a row is
+    # refused here, where the user can fix it, by the same rules that would
+    # refuse the trade on publish.
+    def trade_values_valid
+      return if qty.blank? || price.blank?
+
+      # A CSV trade row is a buy or a sell (by the sign of qty), so a zero qty
+      # is refused as a buy with no units would be.
+      label = qty.to_d.negative? ? "Sell" : "Buy"
+      trade = Trade.new(qty: qty, price: price, currency: currency, investment_activity_label: label)
+      trade.validate
+      %i[qty price].each do |attribute|
+        trade.errors.messages_for(attribute).each { |message| errors.add(attribute, message) }
+      end
+
+      return if errors.any?
+
+      entry = Entry.new(amount: signed_amount)
+      entry.validate
+      # qty * price is the entry amount; the cell to change is the price.
+      entry.errors.messages_for(:amount).each { |message| errors.add(:price, message) }
+    end
+
     # Supports historical comma-delimited exports and pipe-delimited templates.
     # Backslash escapes comma, pipe, and backslash so tag names can contain either delimiter.
     def split_tags(value)

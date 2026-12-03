@@ -573,6 +573,21 @@ class Account::ProviderImportAdapter
         (account_provider_id.present? && holding.account_provider_id.nil? && !holding.security_locked? && !holding.cost_basis_locked?)
       carried = previous_holding_for(security: security, currency: currency, date: date, account_provider_id: account_provider_id) if carry_corrections
 
+      # A cost basis the holding rules refuse is dropped and logged: the
+      # holding itself is still imported, keeping its last valid cost basis.
+      if cost_basis.present? && !(0...Holding::MAX_MONEY).cover?(cost_basis.to_d)
+        DebugLogEntry.capture(
+          category: "provider_sync",
+          level: "warn",
+          message: "Ignored a provider cost basis outside 0 to #{Holding::MAX_MONEY.to_i}",
+          source: "Account::ProviderImportAdapter#import_holding",
+          metadata: { external_id: external_id, security_id: security.id, cost_basis: cost_basis.to_s },
+          account: account,
+          provider_key: source
+        )
+        cost_basis = nil
+      end
+
       # Reconcile cost_basis to respect priority hierarchy
       reconciled = Holding::CostBasisReconciler.reconcile(
         existing_holding: holding.persisted? ? holding : nil,
@@ -744,7 +759,9 @@ class Account::ProviderImportAdapter
   # @param activity_label [String, nil] Investment activity label (e.g., "Buy", "Sell", "Reinvestment")
   # @param exchange_rate [BigDecimal, Numeric, nil] Optional provider-supplied FX rate into the account currency
   # @param fee [BigDecimal, Numeric, nil] Optional provider-reported transaction fee, already included in `amount`
-  # @return [Entry] The created entry with trade
+  # @return [Entry, nil] The created or updated entry with trade, or nil when
+  #   the trade rules refuse the row (skipped and logged; a stored trade keeps
+  #   its last valid values)
   def import_trade(security:, quantity:, price:, amount:, currency:, date:, name: nil, external_id: nil, source:, activity_label: nil, exchange_rate: nil, fee: nil)
     raise ArgumentError, "security is required" if security.nil?
     raise ArgumentError, "source is required" if source.blank?
@@ -785,7 +802,8 @@ class Account::ProviderImportAdapter
         qty: quantity,
         price: price,
         currency: currency,
-        investment_activity_label: activity_label || (quantity > 0 ? "Buy" : "Sell")
+        # An unlabelled row with no units is neither a buy nor a sell.
+        investment_activity_label: activity_label || (quantity.zero? ? nil : (quantity > 0 ? "Buy" : "Sell"))
       }
       trade_attributes[:exchange_rate] = exchange_rate unless exchange_rate.nil?
       trade_attributes[:fee] = fee unless fee.nil?
@@ -798,6 +816,13 @@ class Account::ProviderImportAdapter
         currency: currency,
         name: trade_name
       )
+
+      # A provider row the trade rules refuse (a negative price or fee, no
+      # units on a buy or sell, a value the columns cannot hold) is skipped and
+      # logged, so one bad row does not fail the account's sync. A stored
+      # trade keeps its last valid values.
+      refused = refused_trade_values(entry)
+      return log_refused_trade(entry, refused, source: source, external_id: external_id) if refused.any?
 
       entry.save!
 
@@ -1205,6 +1230,38 @@ class Account::ProviderImportAdapter
   end
 
   private
+    # The trade values the model refuses, by attribute. Other errors (a
+    # duplicate external_id, say) are left to save! to raise as before.
+    def refused_trade_values(entry)
+      trade = entry.entryable
+      trade.valid?
+      entry.valid?
+
+      fields = trade.errors.attribute_names & %i[qty price fee]
+      fields << :amount if entry.errors.include?(:amount)
+      fields
+    end
+
+    def log_refused_trade(entry, fields, source:, external_id:)
+      trade = entry.entryable
+      DebugLogEntry.capture(
+        category: "provider_sync",
+        level: "warn",
+        message: "Skipped a provider trade with invalid #{fields.to_sentence}",
+        source: "Account::ProviderImportAdapter#import_trade",
+        metadata: {
+          external_id: external_id,
+          qty: trade.qty_before_type_cast.to_s,
+          price: trade.price_before_type_cast.to_s,
+          fee: trade.fee_before_type_cast.to_s,
+          amount: entry.amount_before_type_cast.to_s,
+          errors: trade.errors.full_messages + entry.errors.full_messages_for(:amount)
+        },
+        account: account,
+        provider_key: source
+      )
+      nil
+    end
     # Folds `holding` into `existing`, a row of another security on the same
     # date and currency, with the arithmetic of Holding#remap_security!'s
     # collision merge: quantities and amounts add, cost basis is the weighted

@@ -29,6 +29,10 @@ class Provider::Openai::AutoCategorizer
     else
       auto_categorize_openai_native
     end
+  rescue => e
+    record_usage_error(model.presence || Provider::Openai::DEFAULT_MODEL, operation: "auto_categorize", error: e,
+                       metadata: { transaction_count: transactions.size })
+    raise
   end
 
   # A family's override from /settings/ai_prompts replaces both built-in

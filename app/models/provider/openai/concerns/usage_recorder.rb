@@ -54,7 +54,7 @@ module Provider::Openai::Concerns::UsageRecorder
       http_status_code = extract_http_status_code(error)
 
       error_metadata = metadata.merge(
-        error: safe_error_message(error),
+        error: error_message_with_code(error),
         http_status_code: http_status_code
       )
 
@@ -97,6 +97,31 @@ module Provider::Openai::Concerns::UsageRecorder
       error&.message
     rescue => e
       "(message unavailable: #{e.class})"
+    end
+
+    # The provider's error code (e.g. "expired_secret_key", "insufficient_quota")
+    # says why a call failed, which the bare HTTP message ("status 401") does not.
+    # Only the allowlisted code or type is added, never the response body.
+    def error_message_with_code(error)
+      message = safe_error_message(error)
+      detail = error_detail_for(error)
+      code = detail.is_a?(Hash) ? (detail[:code].presence || detail[:type].presence) : nil
+      code ? "#{message} (#{code})" : message
+    end
+
+    # A raw Faraday error carries the body as response_body, a wrapped
+    # Provider::Openai::Error as details. ruby-openai may leave it as a JSON
+    # string rather than a parsed hash.
+    def error_detail_for(error)
+      body = if error.respond_to?(:response_body)
+        error.response_body
+      elsif error.respond_to?(:details)
+        error.details
+      end
+      body = JSON.parse(body) if body.is_a?(String)
+      extract_error_detail(body, nil)
+    rescue JSON::ParserError, TypeError
+      nil
     end
 
     # ruby-openai raises Faraday::Error, which carries the parsed response

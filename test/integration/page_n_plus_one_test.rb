@@ -125,12 +125,6 @@ class PageNPlusOneTest < ActionDispatch::IntegrationTest
     "holdings#show" => {
       "app/views/holdings/show.html.erb" => "known: loads each trade of the history on its own"
     },
-    "rules#new" => {
-      "app/models/family.rb" => "known: builds the merchant list once per merchant picker"
-    },
-    "rules#edit" => {
-      "app/models/family.rb" => "known: builds the merchant list once per merchant picker"
-    },
     "accounts#index" => {
       "app/views/trade_republic_items/_trade_republic_item.html.erb" => "known: data-quality panel reads each connection's recent syncs on its own"
     }

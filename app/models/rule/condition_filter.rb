@@ -88,7 +88,8 @@ class Rule::ConditionFilter
       key: key,
       label: label,
       operators: operators,
-      options: options,
+      # Shared with Rule::Condition#options, so each list loads once per rule.
+      options: rule.option_list([ :condition, key ]) { options },
       number_step: number_step
     }
   end

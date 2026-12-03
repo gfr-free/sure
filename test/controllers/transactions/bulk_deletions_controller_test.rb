@@ -2,7 +2,6 @@ require "test_helper"
 
 class Transactions::BulkDeletionsControllerTest < ActionDispatch::IntegrationTest
   include EntriesTestHelper
-  include EntriesTestHelper
 
   setup do
     sign_in @user = users(:family_admin)
@@ -134,5 +133,20 @@ class Transactions::BulkDeletionsControllerTest < ActionDispatch::IntegrationTes
     assert_not Entry.exists?(@entry.id)
     assert_equal "1 transaction deleted", flash[:notice]
     assert_equal I18n.t("transactions.bulk_deletions.create.part_transferred", count: 1), flash[:alert]
+  end
+
+  test "bulk delete keeps a transfer whose leg is a split part" do
+    parent = create_transaction(account: accounts(:depository), amount: 100, name: "Mortgage")
+    part = parent.split!([ { name: "Principal", amount: 60 }, { name: "Interest", amount: 40 } ]).first
+    transfer = link_split_part_to_loan(part)
+
+    post transactions_bulk_deletion_url, params: { bulk_delete: { entry_ids: [ part.id, @entry.id ] } }
+
+    assert Entry.exists?(part.id)
+    assert Transfer.exists?(transfer.id)
+    assert_equal 2, parent.reload.child_entries.count
+    assert_not Entry.exists?(@entry.id)
+    assert_equal "1 transaction deleted", flash[:notice]
+    assert_equal I18n.t("transactions.bulk_deletions.create.split_part_transfers_kept", count: 1), flash[:alert]
   end
 end

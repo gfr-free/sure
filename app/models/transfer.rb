@@ -204,6 +204,11 @@ class Transfer < ApplicationRecord
       fees_within?(writable_account_ids)
   end
 
+  # True when a leg is a split part, which can only go away with its split.
+  def split_part_leg?
+    [ inflow_transaction, outflow_transaction ].any? { |leg| leg&.entry&.split_child? }
+  end
+
   # Deletes both legs; the outflow entry's cascade destroys this transfer and
   # its fee transactions. Returns the destroyed entries.
   def destroy_with_transactions!

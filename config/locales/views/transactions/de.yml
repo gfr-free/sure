@@ -354,6 +354,9 @@ de:
         transfers_kept:
           one: 1 Überweisung bleibt bestehen, weil zum Löschen Schreibrechte für beide Konten und ihre Gebühren nötig sind
           other: "%{count} Überweisungen bleiben bestehen, weil zum Löschen Schreibrechte für beide Konten und ihre Gebühren nötig sind"
+        split_part_transfers_kept:
+          one: "1 Überweisung bleibt bestehen, weil eine ihrer Transaktionen Teil einer Aufteilung ist. Entferne stattdessen die Überweisung."
+          other: "%{count} Überweisungen bleiben bestehen, weil eine ihrer Transaktionen Teil einer Aufteilung ist. Entferne stattdessen diese Überweisungen."
         part_transferred:
           one: "1 aufgeteilte Transaktion wurde nicht gelöscht: Ein Teil davon ist als Überweisung verknüpft. Entferne zuerst diese Überweisung."
           other: "%{count} aufgeteilte Transaktionen wurden nicht gelöscht: Jeweils ein Teil ist als Überweisung verknüpft. Entferne zuerst diese Überweisungen."

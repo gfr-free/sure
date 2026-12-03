@@ -8,7 +8,10 @@ class Transactions::BulkDeletionsController < ApplicationController
     # A selected transfer leg deletes the whole transfer (both legs and fees),
     # which needs write access to every account involved; otherwise it is kept.
     transfers = Transfer.with_legs_in(Current.accessible_entries.where(id: entry_ids)).to_a
-    deletable, kept = transfers.partition { |transfer| transfer.deletable_with?(writable_account_ids.to_set) }
+    # A leg that is a split part can't be deleted on its own (it would leave
+    # the split short), so its transfer stays until the user removes it.
+    kept_on_split_part, others = transfers.partition(&:split_part_leg?)
+    deletable, kept = others.partition { |transfer| transfer.deletable_with?(writable_account_ids.to_set) }
     # Legs (and the fees of deleted transfers) never go through the per-entry
     # delete, so nothing is destroyed or counted twice.
     transfer_entry_ids = transfers.flat_map { |transfer| [ transfer.inflow_transaction.entry&.id, transfer.outflow_transaction.entry&.id ] } +
@@ -35,6 +38,7 @@ class Transactions::BulkDeletionsController < ApplicationController
 
     alerts = []
     alerts << t(".transfers_kept", count: kept.size) if kept.any?
+    alerts << t(".split_part_transfers_kept", count: kept_on_split_part.size) if kept_on_split_part.any?
     alerts << t(".part_transferred", count: kept_split_parents.size) if kept_split_parents.any?
     flash_options = { notice: "#{destroyed.count} transaction#{destroyed.count == 1 ? "" : "s"} deleted" }
     flash_options[:alert] = alerts.join(" ") if alerts.any?

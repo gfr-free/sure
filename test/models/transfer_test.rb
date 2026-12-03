@@ -663,11 +663,69 @@ class TransferTest < ActiveSupport::TestCase
     assert_equal 5, transfer.total_fee
   end
 
+  test "destroying a transfer syncs each account a deleted fee sat in, from the earliest fee" do
+    transfer = create_pending_transfer(from: accounts(:depository), to: accounts(:credit_card))
+    attach_fee(transfer, account: accounts(:depository), date: 2.days.ago.to_date)
+    attach_fee(transfer, account: accounts(:depository), date: 5.days.ago.to_date)
+    attach_fee(transfer, account: accounts(:investment), date: 1.day.ago.to_date)
+
+    transfer.destroy!
+
+    assert_equal 5.days.ago.to_date, accounts(:depository).syncs.order(:created_at).last.window_start_date
+    assert_equal 1.day.ago.to_date, accounts(:investment).syncs.order(:created_at).last.window_start_date
+  end
+
+  test "deleting one leg syncs the account of a fee that went with the transfer" do
+    transfer = create_pending_transfer(from: accounts(:depository), to: accounts(:credit_card))
+    attach_fee(transfer, account: accounts(:investment))
+
+    assert_difference -> { accounts(:investment).syncs.count }, 1 do
+      transfer.outflow_transaction.entry.destroy!
+    end
+  end
+
+  test "destroying a transfer without fees syncs no account" do
+    transfer = create_pending_transfer(from: accounts(:depository), to: accounts(:credit_card))
+
+    assert_no_difference -> { Sync.count } do
+      transfer.destroy!
+    end
+  end
+
+  test "rolling back a transfer destroy syncs no account" do
+    transfer = create_pending_transfer(from: accounts(:depository), to: accounts(:credit_card))
+    attach_fee(transfer, account: accounts(:depository))
+
+    assert_no_difference -> { Sync.count } do
+      Transfer.transaction do
+        transfer.destroy!
+        raise ActiveRecord::Rollback
+      end
+    end
+    assert Transfer.exists?(transfer.id)
+  end
+
+  test "a failed sync enqueue for one fee account neither raises nor skips the others" do
+    transfer = create_pending_transfer(from: accounts(:depository), to: accounts(:credit_card))
+    attach_fee(transfer, account: accounts(:depository))
+    attach_fee(transfer, account: accounts(:investment))
+    Account.any_instance.expects(:sync_later).twice.raises(Redis::CannotConnectError).then.returns(nil)
+
+    assert_nothing_raised { transfer.destroy! }
+    assert_not Transfer.exists?(transfer.id)
+  end
+
   private
     def create_pending_transfer(from:, to:)
       outflow_entry = create_transaction(date: Date.current, account: from, amount: 500)
       inflow_entry = create_transaction(date: Date.current, account: to, amount: -500)
 
       Transfer.create!(inflow_transaction: inflow_entry.transaction, outflow_transaction: outflow_entry.transaction)
+    end
+
+    def attach_fee(transfer, account:, date: Date.current)
+      create_transaction(account: account, amount: 5, name: "Transfer fee", date: date).transaction.tap do |fee|
+        fee.update!(transfer: transfer)
+      end
     end
 end

@@ -22,11 +22,10 @@ class TransactionsBulkTransferUnlinkTest < ApplicationSystemTestCase
       assert_selector "form[action='#{transactions_bulk_deletion_path}'] button"
       find("form[action='#{transactions_bulk_transfer_unlink_path}'] button").click
     end
-    within("#confirm-dialog") { click_on I18n.t("transactions.selection_bar.unlink_transfers") }
-
-    # The redirect re-renders the whole list, which takes well over the
-    # default wait on a loaded CI runner; the toast itself only stays ~3s.
-    assert_text "1 transfer removed", wait: 15
+    with_diag do
+      within("#confirm-dialog") { click_on I18n.t("transactions.selection_bar.unlink_transfers") }
+      assert_text "1 transfer removed", wait: 15
+    end
     assert_not Transfer.exists?(@transfer.id)
     assert Entry.exists?(@transfer_entry.id)
     assert Entry.exists?(@transfer.inflow_transaction.entry.id)
@@ -52,9 +51,10 @@ class TransactionsBulkTransferUnlinkTest < ApplicationSystemTestCase
     select_row(@entry)
 
     find("form[action='#{transactions_bulk_deletion_path}'] button").click
-    within("#confirm-dialog") { click_on I18n.t("shared.custom_confirm.default_btn_text") }
-
-    assert_text "3 transactions deleted", wait: 15
+    with_diag do
+      within("#confirm-dialog") { click_on I18n.t("shared.custom_confirm.default_btn_text") }
+      assert_text "3 transactions deleted", wait: 15
+    end
     assert_not Entry.exists?(@entry.id)
     assert_not Transfer.exists?(@transfer.id)
     assert_not Entry.exists?(@transfer_entry.id)
@@ -71,6 +71,39 @@ class TransactionsBulkTransferUnlinkTest < ApplicationSystemTestCase
       assert_selector "form[action='#{transfers_path}']"
       assert_selector "input[name='transfer[amount]'][value='100.0']"
     end
+  end
+
+  DIAG_JS = <<~JS
+    window.__diag = [];
+    const t0 = performance.now();
+    const log = (m) => window.__diag.push(Math.round(performance.now() - t0) + "ms " + m);
+    log("vis=" + document.visibilityState + " focus=" + document.hasFocus());
+    new MutationObserver((ms) => ms.forEach((m) => {
+      m.addedNodes.forEach((n) => n.nodeType === 1 && log("add " + n.outerHTML.slice(0, 160).replace(/\s+/g, " ")));
+      m.removedNodes.forEach((n) => n.nodeType === 1 && log("remove " + n.outerHTML.slice(0, 160).replace(/\s+/g, " ")));
+    })).observe(document.getElementById("notification-tray"), { childList: true });
+    ["turbo:submit-start","turbo:submit-end","turbo:before-fetch-request","turbo:before-fetch-response","turbo:visit","turbo:before-render","turbo:render","turbo:load","turbo:morph","turbo:before-stream-render","turbo:fetch-request-error","animationstart","animationend"].forEach((e) =>
+      document.addEventListener(e, (ev) => {
+        const d = ev.detail || {};
+        const url = d.url || (d.fetchOptions && "fetch") || (d.fetchResponse && d.fetchResponse.response && d.fetchResponse.response.url) || "";
+        log(e + " " + url + " " + (ev.target && ev.target.id ? "#" + ev.target.id : (ev.target && ev.target.tagName) || "") + (ev.animationName ? " " + ev.animationName : ""));
+      }, true));
+    new PerformanceObserver((l) => l.getEntries().forEach((en) => log("res " + en.initiatorType + " " + en.name + " start=" + Math.round(en.startTime - t0) + " dur=" + Math.round(en.duration)))).observe({ type: "resource" });
+  JS
+
+  def with_diag
+    execute_script(DIAG_JS)
+    yield
+  rescue Minitest::Assertion
+    begin
+      puts "DIAG #{name}"
+      puts Array(evaluate_script("window.__diag")).join("\n")
+      puts "DIAG tray: " + evaluate_script("document.getElementById('notification-tray') && document.getElementById('notification-tray').outerHTML").to_s[0, 2000]
+      puts "DIAG ua: " + evaluate_script("navigator.userAgent").to_s
+    rescue => e
+      puts "DIAG failed #{e.class}: #{e.message}"
+    end
+    raise
   end
 
   private

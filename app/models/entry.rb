@@ -817,14 +817,10 @@ class Entry < ApplicationRecord
         [ child.id.to_s, { merchant_id: child.entryable.try(:merchant_id), merchant_locked: child.entryable.try(:locked?, :merchant_id) } ]
       end
 
-      # Each part being replaced, by id, with its merchant and that merchant's lock state. A split
-      # naming one of them as its part_id (the edit dialog sends it per row) keeps that part's state.
-      replaced_parts = child_entries.includes(:entryable).to_h do |child|
-        [ child.id.to_s, { merchant_id: child.entryable.try(:merchant_id), merchant_locked: child.entryable.try(:locked?, :merchant_id) } ]
-      end
-
       unsplit!
       parts = split!(splits, replaced_parts: replaced_parts, inherit_merchant: inherit_merchant)
+      # Before the review marks below: the block locks what the split saved.
+      yield parts if block_given?
 
       # Editing amounts keeps each part's own review mark; with a different
       # number of parts there is no telling which is which, so they all take
@@ -835,7 +831,6 @@ class Entry < ApplicationRecord
         end
       end
 
-      yield parts if block_given?
       parts
     end
   end

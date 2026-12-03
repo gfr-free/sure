@@ -126,7 +126,8 @@ class SplitsControllerTest < ActionDispatch::IntegrationTest
     doc = Nokogiri::HTML::Document.parse(response.body)
     name_input = doc.at_css("input[name='split[splits][0][name]']")
     assert_equal "Grocery Store", name_input["value"]
-    assert_not_nil name_input["required"]
+    # The name is a combobox: its visible input carries the required flag.
+    assert_not_nil doc.at_css("input#split_splits_0_name")["required"]
     assert_equal "false", doc.at_css("form[data-controller='split-transaction']")["data-split-transaction-generate-names-value"]
   end
 

@@ -64,7 +64,8 @@ class Rule::ActionExecutor
       type: type,
       key: key,
       label: label,
-      options: options
+      # Shared with Rule::Action#options, so each list loads once per rule.
+      options: rule.option_list([ :action, key ]) { options }
     }
   end
 

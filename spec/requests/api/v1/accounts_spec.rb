@@ -52,6 +52,7 @@ RSpec.describe 'API V1 Accounts', type: :request do
       family: family,
       owner: user,
       name: 'Checking Account',
+      owner: user,
       balance: 1500.50,
       currency: 'USD',
       accountable: Depository.create!
@@ -74,6 +75,7 @@ RSpec.describe 'API V1 Accounts', type: :request do
       family: family,
       owner: user,
       name: 'Credit Card',
+      owner: user,
       balance: -500.00,
       currency: 'USD',
       accountable: CreditCard.create!
@@ -87,10 +89,9 @@ RSpec.describe 'API V1 Accounts', type: :request do
       produces 'application/json'
       parameter name: :page, in: :query, type: :integer, required: false,
                 description: 'Page number (default: 1)'
-      parameter name: :per_page, in: :query, type: :integer, required: false,
-                description: 'Items per page (default: 25, max: 100)'
+      parameter name: :per_page, in: :query, type: :integer, required: false, description: API_PER_PAGE_DESCRIPTION
       parameter name: :include_disabled, in: :query, type: :boolean, required: false,
-                description: 'Include disabled accounts in the response. Defaults to false.'
+                description: 'Include disabled accounts in the response: true or false (also 1 or 0, any case). Defaults to false; any other value returns 422.'
 
       response '200', 'accounts listed' do
         schema '$ref' => '#/components/schemas/AccountCollection'
@@ -106,6 +107,14 @@ RSpec.describe 'API V1 Accounts', type: :request do
 
         run_test!
       end
+
+      response '422', 'invalid include_disabled' do
+        schema '$ref' => '#/components/schemas/ErrorResponse'
+
+        let(:include_disabled) { 'yes' }
+
+        run_test!
+      end
     end
   end
 
@@ -118,7 +127,7 @@ RSpec.describe 'API V1 Accounts', type: :request do
       security [ { apiKeyAuth: [] } ]
       produces 'application/json'
       parameter name: :include_disabled, in: :query, type: :boolean, required: false,
-                description: 'Allow retrieving a disabled account. Defaults to false.'
+                description: 'Allow retrieving a disabled account: true or false (also 1 or 0, any case). Defaults to false; any other value returns 422.'
 
       let(:id) { checking_account.id }
 
@@ -150,6 +159,74 @@ RSpec.describe 'API V1 Accounts', type: :request do
         schema '$ref' => '#/components/schemas/ErrorResponse'
 
         let(:id) { SecureRandom.uuid }
+
+        run_test!
+      end
+
+      response '422', 'invalid include_disabled' do
+        schema '$ref' => '#/components/schemas/ErrorResponse'
+
+        let(:include_disabled) { 'yes' }
+
+        run_test!
+      end
+    end
+  end
+
+  path '/api/v1/accounts/{id}/forecast' do
+    parameter name: :id, in: :path, required: true, description: 'Account ID',
+              schema: { type: :string, format: :uuid }
+
+    get 'Forecast an account after its expected payments' do
+      tags 'Accounts'
+      description 'What is left in the account after the open bill occurrences, income and recurring transfers on it. ' \
+                  'The window runs up to the day before the next declared payday on the account, else 30 days. ' \
+                  'Preview feature: the API key user must have preview features enabled. Transfers from or to accounts ' \
+                  'that user cannot access count in the balance but are marked restricted, with a generic name and no ids.'
+      security [ { apiKeyAuth: [] } ]
+      produces 'application/json'
+      parameter name: :until, in: :query, required: false,
+                schema: { type: :string, format: :date },
+                description: 'Last day of the forecast (YYYY-MM-DD), at most 366 days ahead'
+
+      let(:id) { checking_account.id }
+
+      before { user.update!(preferences: { 'preview_features_enabled' => true }) }
+
+      response '200', 'forecast computed' do
+        schema '$ref' => '#/components/schemas/AccountForecast'
+
+        run_test!
+      end
+
+      response '401', 'unauthorized' do
+        schema '$ref' => '#/components/schemas/ErrorResponse'
+
+        let(:'X-Api-Key') { nil }
+
+        run_test!
+      end
+
+      response '403', 'insufficient scope or preview features disabled' do
+        schema '$ref' => '#/components/schemas/ErrorResponse'
+
+        let(:'X-Api-Key') { api_key_without_read_scope.plain_key }
+
+        run_test!
+      end
+
+      response '404', 'account not found' do
+        schema '$ref' => '#/components/schemas/ErrorResponse'
+
+        let(:id) { SecureRandom.uuid }
+
+        run_test!
+      end
+
+      response '422', 'account cannot be forecast or until is invalid' do
+        schema '$ref' => '#/components/schemas/ErrorResponse'
+
+        let(:id) { credit_card.id }
 
         run_test!
       end

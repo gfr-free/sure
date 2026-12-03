@@ -17,6 +17,27 @@ class BillsControllerTest < ActionDispatch::IntegrationTest
     ensure_tailwind_build
   end
 
+  test "overview shows whether each account covers its expected payments" do
+    account = accounts(:depository)
+    account.update!(balance: 100)
+    today = Account.liquidity_today_for(@family)
+    series = @family.recurring_transactions.create!(
+      name: "Coverage Rent", account: account, amount: 650, currency: "USD", bill_type: "bill",
+      expected_day_of_month: 15, last_occurrence_date: today, next_expected_date: today + 30,
+      status: "active", manual: true
+    )
+    series.recurring_occurrences.delete_all
+    series.recurring_occurrences.create!(family: @family, original_due_on: today + 5, due_on: today + 5, currency: "USD")
+
+    get bills_url
+
+    assert_response :success
+    assert_select "[data-testid='bills-account-coverage']" do
+      assert_select "a.focus-ring[href=?]", account_path(account, tab: "forecast"), text: account.name
+      assert_select "p", text: /#{Regexp.escape(Money.new(550, "USD").format)} short/
+    end
+  end
+
   test "redirects users without preview access" do
     @user.update!(preferences: (@user.preferences || {}).merge("preview_features_enabled" => false))
 
@@ -331,6 +352,29 @@ class BillsControllerTest < ActionDispatch::IntegrationTest
     # The payment drawer's ring takes the same tone.
     get recurring_occurrence_url(occurrence)
     assert_no_match "var(--color-destructive)", response.body
+  end
+
+  test "the drawer says which payment note identifies the bill, only when one is set" do
+    bill = create_bill(name: "Strom", amount: 80)
+    get_bill_history(bill)
+    assert_select "p.text-xs.text-secondary", text: /#{Regexp.escape(I18n.t("bills.detail.rule_reference", reference: "VN 4711"))}/, count: 0
+
+    bill.update!(bank_reference: "VN 4711")
+    get_bill_history(bill)
+
+    assert_select "p.text-xs.text-secondary", text: I18n.t("bills.detail.rule_reference", reference: "VN 4711"), count: 1
+  end
+
+  test "a reference-only bill's drawer shows the reference line and no name pill or name rules" do
+    bill = create_bill(name: "Strom", amount: 80)
+    bill.update!(matcher_hints: { "name_aliases" => [ "EXAMPLE" ] })
+    bill.update!(bank_reference: "VN 4711", reference_only: true)
+
+    get_bill_history(bill)
+
+    assert_select "p.text-xs.text-secondary", text: I18n.t("bills.detail.rule_reference_only", reference: "VN 4711"), count: 1
+    assert_select "p.text-xs.text-secondary", text: I18n.t("bills.detail.rule_aliases", names: "EXAMPLE"), count: 0
+    assert_select "span", text: "Strom", count: 0
   end
 
   test "the drawer names the detected bill only when it differs from the bill's name" do
@@ -2787,9 +2831,8 @@ class BillsControllerTest < ActionDispatch::IntegrationTest
       response.body
   end
 
-  # Ending a bill leaves its scheduled occurrences behind, and the matcher
-  # scores every scheduled occurrence, so it can still suggest a payment for a
-  # bill the user deleted. The queue asks only about bills the page lists.
+  # Ending a bill leaves its scheduled occurrences behind with any suggestion
+  # made before, so it can still suggest a payment for a bill the user deleted. The queue asks only about bills the page lists.
   test "a suggestion against an ended bill stays out of the payment review queue" do
     due = Date.current - 3
     bill = declare_bill(name: "OLD GYM", amount: 40, due: due)

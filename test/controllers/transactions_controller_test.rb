@@ -32,7 +32,7 @@ class TransactionsControllerTest < ActionDispatch::IntegrationTest
 
     delete clear_filter_transactions_url(param_key: "budget_id", param_value: budget.id, q: { budget_id: budget.id })
 
-    assert_redirected_to transactions_url(filter_cleared: "1")
+    assert_redirected_to transactions_url(filter_cleared: "1", remember_filters: "1")
   end
 
   test "a budget filter for a budget the user cannot see is dropped" do

@@ -22,7 +22,6 @@ de:
     changelog: Was ist neu
     classifier: Automatische Zuordnung
     chats: Chats
-    counterparties: Personen
     coinbase_items: Coinbase
     coinstats_items: CoinStats
     credit_cards: Kreditkarten
@@ -94,3 +93,4 @@ de:
     users: Benutzer
     valuations: Saldostände
     vehicles: Fahrzeuge
+    monobank_items: "Monobank"

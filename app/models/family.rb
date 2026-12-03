@@ -38,12 +38,8 @@ class Family < ApplicationRecord
   MONIKERS = [ "Family", "Group" ].freeze
   SHARING_DEFAULTS = %w[shared private].freeze
 
-  # Declared before users on purpose: dependents are destroyed in declaration
-  # order, and a contract must go (purging its documents) before its owner.
-  has_many :contracts, dependent: :destroy
   has_many :users, dependent: :destroy
   has_many :accounts, dependent: :destroy
-  has_many :counterparties, dependent: :destroy
   has_many :invitations, dependent: :destroy
 
   has_many :imports, dependent: :destroy
@@ -309,36 +305,12 @@ class Family < ApplicationRecord
     return unless user&.persisted? && user.family_id == id
 
     permission = user.guest? ? "read_only" : "read_write"
-    records = accounts.where.not(owner_id: user.id).where.not(accountable_type: "Clearing").pluck(:id).map do |account_id|
+    records = accounts.where.not(owner_id: user.id).pluck(:id).map do |account_id|
       { account_id: account_id, user_id: user.id, permission: permission,
         include_in_finances: true, created_at: Time.current, updated_at: Time.current }
     end
 
     AccountShare.insert_all(records, unique_by: %i[account_id user_id]) if records.any?
-
-    auto_share_existing_contracts_with(user)
-  end
-
-  # Contracts follow the same default as accounts, so a member who joins a
-  # sharing family sees the household's contracts too. Same guards as above:
-  # insert_all skips ContractShare's validations.
-  def auto_share_existing_contracts_with(user)
-    return unless share_all_by_default?
-    return unless user&.persisted? && user.family_id == id
-
-    permission = user.guest? ? "read_only" : "read_write"
-    records = contracts.where.not(owner_id: user.id).pluck(:id).map do |contract_id|
-      { contract_id: contract_id, user_id: user.id, permission: permission,
-        created_at: Time.current, updated_at: Time.current }
-    end
-
-    ContractShare.insert_all(records, unique_by: %i[contract_id user_id]) if records.any?
-  end
-
-  # Today in the family's timezone, for date arithmetic done on the server's
-  # clock (notice deadlines, reminder stages) rather than in a request.
-  def current_date
-    timezone.present? ? Time.current.in_time_zone(timezone).to_date : Date.current
   end
 
   # The calendar date `time` falls on where the family lives. A background job
@@ -891,29 +863,46 @@ class Family < ApplicationRecord
 
   private
     # Currencies of the given visible accounts' balances, and of each
-    # account's holdings on its latest holding date.
+    # account's holdings on its latest holding date. Cached; see
+    # #exchange_rate_currencies_cache_key.
     def currencies_held_now(scope)
-      account_ids = self.accounts.visible.where(id: scope.select(:id)).select(:id)
-      latest = Holding.where(account_id: account_ids).group(:account_id).select("account_id, MAX(date) AS date")
-      (
-        Account.where(id: account_ids).distinct.pluck(:currency) +
-          Holding.joins("JOIN (#{latest.to_sql}) latest ON latest.account_id = holdings.account_id AND latest.date = holdings.date")
-            .distinct.pluck(:currency)
-      ).compact.uniq
+      account_ids = self.accounts.visible.where(id: scope.select(:id)).pluck(:id).sort
+      Rails.cache.fetch(exchange_rate_currencies_cache_key("currencies_held_now", account_ids), expires_in: 24.hours) do
+        latest = Holding.where(account_id: account_ids).group(:account_id).select("account_id, MAX(date) AS date")
+        (
+          Account.where(id: account_ids).distinct.pluck(:currency) +
+            Holding.joins("JOIN (#{latest.to_sql}) latest ON latest.account_id = holdings.account_id AND latest.date = holdings.date")
+              .distinct.pluck(:currency)
+        ).compact.uniq
+      end
     end
 
     # Currencies used by the given accounts that are visible, by their entries,
     # their trades and their holdings. Memoised per scope, so repeated reads in
-    # one render share one set of queries.
+    # one render share one set of queries, and cached across requests; see
+    # #exchange_rate_currencies_cache_key.
     def currencies_in_use(scope)
       account_ids = self.accounts.visible.where(id: scope.select(:id)).pluck(:id).sort
       @currencies_in_use ||= {}
-      @currencies_in_use[account_ids] ||= (
-        Account.where(id: account_ids).distinct.pluck(:currency) +
-          Entry.where(account_id: account_ids).distinct.pluck(:currency) +
-          Trade.joins(:entry).where(entries: { account_id: account_ids }).distinct.pluck("trades.currency") +
-          Holding.where(account_id: account_ids).distinct.pluck(:currency)
-      ).compact.uniq
+      @currencies_in_use[account_ids] ||= Rails.cache.fetch(exchange_rate_currencies_cache_key("currencies_in_use", account_ids), expires_in: 24.hours) do
+        (
+          Account.where(id: account_ids).distinct.pluck(:currency) +
+            Entry.where(account_id: account_ids).distinct.pluck(:currency) +
+            Trade.joins(:entry).where(entries: { account_id: account_ids }).distinct.pluck("trades.currency") +
+            Holding.where(account_id: account_ids).distinct.pluck(:currency)
+        ).compact.uniq
+      end
+    end
+
+    # The lists change when entries, holdings or accounts do. Entries and
+    # holdings change through syncs, so the key moves on any sync activity,
+    # not only completion: a sync that fails still lets a newly used currency
+    # through. build_cache_key adds account changes, and the account ids keep
+    # members who see different accounts apart. Each move leaves the old key
+    # behind; the 24-hour expiry bounds how long such a key lives, not how
+    # many there are.
+    def exchange_rate_currencies_cache_key(name, account_ids)
+      build_cache_key("#{name}_#{latest_sync_activity_at&.to_f}_#{Digest::SHA256.hexdigest(account_ids.join(","))}")
     end
 
     def log_invalid_timezone_once
@@ -953,7 +942,7 @@ class Family < ApplicationRecord
         Transaction.where(id: batch).update_all([ "locked_attributes = locked_attributes - ?, updated_at = ?", attribute, Time.current ])
         # Without the flag, a lock the user sets later counts as confirming it.
         DataEnrichment.where(enrichable_type: "Transaction", enrichable_id: batch, attribute_name: attribute, source: source)
-                      .update_all([ "metadata = metadata - ?", flag ])
+                      .drop_metadata_flag!(flag)
         Entry.where(entryable_type: "Transaction", entryable_id: batch).touch_all
       end
       ids.size

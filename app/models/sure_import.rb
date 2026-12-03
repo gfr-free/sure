@@ -12,7 +12,6 @@ class SureImport < Import
     "Category" => :categories,
     "Tag" => :tags,
     "Merchant" => :merchants,
-    "Contract" => :contracts,
     "RecurringTransaction" => :recurring_transactions,
     "Transaction" => :transactions,
     "Transfer" => :transfers,
@@ -166,14 +165,24 @@ class SureImport < Import
     raise
   end
 
-  def publish_later(user: self.user)
+  def link_property_cost_tags!(import_session:)
+    # Every exported property carries the key, so a chunk without it has no
+    # link. JSON can only spell the key differently through a \u escape, so a
+    # chunk with one is parsed and the linker checks the decoded key.
+    blob = ndjson_blob_string
+    return unless blob.include?("cost_tag_id") || blob.include?("\\u")
+
+    Family::DataImporter.new(family, blob, import_session: import_session, import: self).link_property_cost_tags!
+  end
+
+  def publish_later
     raise MaxRowCountExceededError if row_count_exceeded?
 
     validate_sure_preflight!
     raise NotPublishableError, "Import was uploaded but has no publishable records." unless publishable?
 
     previous_status = status
-    update! status: :importing, user: user
+    update! status: :importing
 
     begin
       ImportJob.perform_later(self)
@@ -183,7 +192,8 @@ class SureImport < Import
     end
   end
 
-  def publish
+  def publish(publish_token: nil)
+    _ = publish_token # SureImport has no reread claim; ImportJob still passes the base keyword.
     raise MaxRowCountExceededError if row_count_exceeded?
 
     validate_sure_preflight!
@@ -281,12 +291,11 @@ class SureImport < Import
       )
     end
 
-    # Category/Tag/Merchant rows matched to an existing family record by name, Budget/
-    # BudgetCategory rows merged into the family's untouched default budget, and Contract
-    # rows mapped to one already imported, are "updated", not created, so they add nothing
-    # to the readback delta.
+    # Category/Tag/Merchant rows matched to an existing family record by name, and Budget/
+    # BudgetCategory rows merged into the family's untouched default budget, are "updated",
+    # not created, so they add nothing to the readback delta.
     def reused_counts_from(summary)
-      %w[categories tags merchants budgets budget_categories contracts].index_with { |key| (summary || {}).dig(key, "updated").to_i }
+      %w[categories tags merchants budgets budget_categories].index_with { |key| (summary || {}).dig(key, "updated").to_i }
     end
 
     # A ProviderMerchant row with no shared match yet becomes a FamilyMerchant
@@ -357,7 +366,6 @@ class SureImport < Import
         categories: family.categories.count,
         tags: family.tags.count,
         merchants: family.merchants.count,
-        contracts: family.contracts.count,
         recurring_transactions: family.recurring_transactions.count,
         transactions: family.entries.where(entryable_type: "Transaction").count,
         transfers: Transfer.joins(inflow_transaction: { entry: :account }).where(accounts: { family_id: family.id }).count,

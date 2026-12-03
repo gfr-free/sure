@@ -60,6 +60,29 @@ RSpec.describe 'API V1 Transaction Split', type: :request do
 
   let(:transaction_id) { transaction.id }
 
+  let(:loan_account) do
+    Account.create!(
+      family: family,
+      name: 'Mortgage',
+      balance: 100_000,
+      currency: 'USD',
+      accountable: Loan.create!
+    )
+  end
+
+  # Splits the transaction and links its first part to a loan as a payment.
+  def split_with_transferred_part
+    part = transaction.entry.split!([ { name: 'Principal', amount: 60 }, { name: 'Interest', amount: 40 } ]).first
+    loan_entry = loan_account.entries.create!(
+      name: 'Payment',
+      date: Date.current,
+      amount: -60,
+      currency: 'USD',
+      entryable: Transaction.new
+    )
+    Transfer.create!(inflow_transaction: loan_entry.transaction, outflow_transaction: part.transaction, status: 'confirmed', amount: 60)
+  end
+
   let(:split_payload) do
     {
       split: {
@@ -69,14 +92,6 @@ RSpec.describe 'API V1 Transaction Split', type: :request do
         ]
       }
     }
-  end
-
-  let(:split_with_person_part) do
-    lambda do
-      children = transaction.entry.split!([ { name: 'A', amount: 60 }, { name: 'B', amount: 40 } ])
-      person = family.counterparties.create!(name: 'Alex', default_currency: 'USD', created_by: user)
-      Counterparty::Assignment.new(children.last).update!(person, user: user)
-    end
   end
 
   path '/api/v1/transactions/{transaction_id}/split' do
@@ -142,8 +157,8 @@ RSpec.describe 'API V1 Transaction Split', type: :request do
         run_test!
       end
 
-      response '422', 'a part is booked to a person; such splits are edited in the web app' do
-        before { split_with_person_part.call }
+      response '422', 'a part of the split is linked as a transfer; remove that transfer first' do
+        before { split_with_transferred_part }
         run_test!
       end
     end
@@ -158,8 +173,8 @@ RSpec.describe 'API V1 Transaction Split', type: :request do
         run_test!
       end
 
-      response '422', 'a part is booked to a person; such splits are edited in the web app' do
-        before { split_with_person_part.call }
+      response '422', 'a part of the split is linked as a transfer; remove that transfer first' do
+        before { split_with_transferred_part }
         run_test!
       end
 

@@ -18,6 +18,13 @@ process_financekit_inbox:
   queue: "high_priority"
   description: "Applies durable FinanceKit publisher batches and retries downstream work"
 
+requeue_vector_store_index_polls:
+  cron: "*/5 * * * *"
+  class: "VectorStore::RequeueIndexPollsJob"
+  active_job: true
+  queue: "ai_low_priority"
+  description: "Restarts vector store indexing polls lost to rejected enqueues"
+
 run_security_health_checks:
   cron: "0 2 * * 1-5" # 2:00 AM EST / 3:00 AM EDT (NY time) Monday through Friday
   class: "SecurityHealthCheckJob"
@@ -95,12 +102,6 @@ generate_recurring_occurrences:
   queue: "scheduled"
   description: "Materializes the rolling window of recurring-transaction occurrences for every family"
 
-contract_notice_reminders:
-  cron: "45 6 * * *" # daily at 6:45 AM UTC
-  class: "ContractNoticeRemindersJob"
-  queue: "scheduled"
-  active_job: true
-  description: "Emails contract owners ahead of their notice deadlines"
 
 weekly_cleanup:
   cron: "0 7 * * 1" # Mondays at 7:00 AM UTC, after the nightly jobs

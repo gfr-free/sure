@@ -16,8 +16,7 @@ class Insight::GeneratorRegistry
     Insight::Generators::BillNotCoveredGenerator,
     Insight::Generators::LoanRepaymentChangeGenerator,
     Insight::Generators::BankFeesGenerator,
-    Insight::Generators::FixedCommitmentsRatioGenerator,
-    Insight::Generators::ContractGenerator
+    Insight::Generators::FixedCommitmentsRatioGenerator
   ].freeze
 
   Result = Data.define(:insights, :succeeded_types)

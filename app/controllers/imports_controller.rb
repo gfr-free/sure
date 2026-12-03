@@ -1,5 +1,6 @@
 class ImportsController < ApplicationController
   include AiFeatureGuard
+  include ViewableImports
   include SettingsHelper
 
   before_action :set_import, only: %i[show update publish destroy revert apply_template cancel summary reread]
@@ -45,7 +46,7 @@ class ImportsController < ApplicationController
     # step that needs a new choice.
     return redirect_to import_path(@import) if @import.failed? && !@import.publishable?
 
-    @import.publish_later(user: Current.user)
+    @import.publish_later
 
     redirect_to import_path(@import), notice: t(".started")
   rescue Import::EnqueueFailedError
@@ -56,6 +57,8 @@ class ImportsController < ApplicationController
     redirect_to import_path(@import), alert: t(".already_claimed")
   rescue Import::MaxRowCountExceededError
     redirect_back_or_to import_path(@import), alert: t(".max_rows_exceeded", max: @import.max_row_count)
+  rescue Import::InvalidRowDataError => error
+    redirect_to import_clean_path(@import, view: "errors"), alert: error.message
   end
 
   # Statement imports only: what became of each extracted transaction. Without it
@@ -92,7 +95,7 @@ class ImportsController < ApplicationController
   end
 
   def index
-    @pagy, @imports = pagy(Current.family.imports.where(type: Import::TYPES).ordered, limit: safe_per_page)
+    @pagy, @imports = pagy(viewable_imports.where(type: Import::TYPES).ordered, limit: safe_per_page)
     @breadcrumbs = [
       [ t("breadcrumbs.home"), root_path ],
       [ t("breadcrumbs.imports"), imports_path ]
@@ -103,7 +106,7 @@ class ImportsController < ApplicationController
   end
 
   def new
-    @pending_import = Current.family.imports.ordered.pending.first
+    @pending_import = viewable_imports.ordered.pending.first
     @document_upload_extensions = document_upload_supported_extensions
   end
 
@@ -143,7 +146,6 @@ class ImportsController < ApplicationController
     import = Current.family.imports.create!(
       type: type,
       account: account,
-      user: Current.user,
       date_format: Current.family.date_format,
     )
 
@@ -214,8 +216,7 @@ class ImportsController < ApplicationController
 
   private
     def set_import
-      @import = Current.family.imports.includes(:account, :account_statement).find(params[:id])
-      raise ActiveRecord::RecordNotFound if @import.account_statement.present? && !@import.account_statement.viewable_by?(Current.user)
+      @import = viewable_imports.includes(:account, :account_statement).find(params[:id])
     end
 
     def import_params
@@ -376,7 +377,7 @@ class ImportsController < ApplicationController
         return
       end
 
-      import = Current.family.imports.create!(type: "SureImport", user: Current.user)
+      import = Current.family.imports.create!(type: "SureImport")
       import.ndjson_file.attach(
         io: StringIO.new(content),
         filename: file.original_filename,

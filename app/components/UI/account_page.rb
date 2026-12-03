@@ -71,21 +71,7 @@ class UI::AccountPage < ApplicationComponent
       [ :activity ]
     end
 
-    base_tabs + [ :statements ] + (contracts.any? ? [ :contracts ] : [])
-  end
-
-  # Contracts tied to this account (the car's insurance, the flat's rent) that
-  # the viewer may see. Behind the Bills gates like the contract register, and
-  # empty for broadcast renders, which have no viewer.
-  def contracts
-    @contracts ||= begin
-      user = Current.user
-      if user&.preview_features_enabled? && !account.family.recurring_transactions_disabled?
-        account.family.contracts.accessible_by(user).where(account: account).includes(:merchant).alphabetically.to_a
-      else
-        []
-      end
-    end
+    base_tabs + [ :statements ]
   end
 
   def fx_coverage_start_date
@@ -117,6 +103,12 @@ class UI::AccountPage < ApplicationComponent
     @extra_repayment ||= Loan::ExtraRepayment.new(amount: nil, currency: account.currency)
   end
 
+  # The activity feed's filters. The feed follows a range dragged on the
+  # chart, so the chart needs them to carry through a period pick.
+  def activity_filters
+    activity_feed? ? activity_feed.q : {}
+  end
+
   def tab_content_for(tab)
     case tab
     when :activity
@@ -139,8 +131,6 @@ class UI::AccountPage < ApplicationComponent
              extra_repayment: extra_repayment
     when :statements
       render_statement_tab
-    when :contracts
-      render "contracts/account_tab", account: account, contracts: contracts
     end
   end
 

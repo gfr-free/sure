@@ -15,6 +15,12 @@ module ApplicationHelper
     Rails.configuration.x.brand_name
   end
 
+  # The instance's own privacy policy or terms URL, or nil when unset. The
+  # /privacy and /terms routes redirect to the same variables.
+  def legal_page_url(page)
+    ENV[{ privacy: "LEGAL_PRIVACY_URL", terms: "LEGAL_TERMS_URL" }.fetch(page)].presence
+  end
+
   def styled_form_with(**options, &block)
     options[:builder] = StyledFormBuilder
     form_with(**options, &block)
@@ -165,21 +171,6 @@ module ApplicationHelper
         icon: "briefcase",
         icon_custom: false,
         active: page_active?(portfolio_path),
-        desktop_only: true
-      }
-    )
-  end
-
-  # People the user pays for or gets money from, with their open balances.
-  # Preview-gated and desktop-only, like the portfolio hub.
-  def counterparties_nav_item
-    preview_gated_nav_item(
-      {
-        name: t("layouts.application.nav.people"),
-        path: counterparties_path,
-        icon: "users",
-        icon_custom: false,
-        active: page_active?(counterparties_path),
         desktop_only: true
       }
     )

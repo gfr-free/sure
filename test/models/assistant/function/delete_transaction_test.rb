@@ -1,6 +1,8 @@
 require "test_helper"
 
 class Assistant::Function::DeleteTransactionTest < ActiveSupport::TestCase
+  include EntriesTestHelper
+
   setup do
     @user = users(:family_admin)
     @transaction = transactions(:one)
@@ -52,27 +54,6 @@ class Assistant::Function::DeleteTransactionTest < ActiveSupport::TestCase
     assert Transaction.exists?(transaction.id)
   end
 
-  test "does not delete a transaction booked to a person the user can't write to" do
-    owner = users(:family_admin)
-    member = users(:family_member)
-    account = accounts(:depository)
-    person = account.family.counterparties.create!(name: "Alice", default_currency: account.currency, created_by: owner)
-    entry = account.entries.create!(
-      name: "Concert", date: Date.current, amount: 60, currency: account.currency, entryable: Transaction.new
-    )
-    leg = Counterparty::Assignment.new(entry).update!(person, user: owner)
-
-    result = Assistant::Function::DeleteTransaction.new(member).call("id" => entry.transaction.id)
-
-    assert_equal false, result[:success]
-    assert_equal "forbidden", result[:error]
-    assert Entry.exists?(entry.id)
-    assert Entry.exists?(leg.id)
-
-    assert Assistant::Function::DeleteTransaction.new(owner).call("id" => entry.transaction.id)[:success]
-    assert_not Entry.exists?(leg.id)
-  end
-
   test "does not let a user from a different family delete a transaction" do
     # josh belongs to the `empty` family; the transaction belongs to
     # `dylan_family`. Cross-family ids are structurally unresolvable and must
@@ -94,6 +75,19 @@ class Assistant::Function::DeleteTransactionTest < ActiveSupport::TestCase
     assert_equal false, result[:success]
     assert_equal "split_child", result[:error]
     assert Transaction.exists?(@transaction.id)
+  end
+
+  test "refuses deleting a split whose part is linked as a transfer" do
+    parent = create_transaction(account: accounts(:depository), amount: 100, name: "Mortgage")
+    part = parent.split!([ { name: "Principal", amount: 60 }, { name: "Interest", amount: 40 } ]).first
+    transfer = link_split_part_to_loan(part)
+
+    result = @function.call("id" => parent.transaction.id)
+
+    assert_equal false, result[:success]
+    assert_equal "split_part_transferred", result[:error]
+    assert Entry.exists?(parent.id)
+    assert Transfer.exists?(transfer.id)
   end
 
   test "returns delete_aborted when a before_destroy guard aborts the destroy" do

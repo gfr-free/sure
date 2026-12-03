@@ -12,7 +12,6 @@ class Family::FinancialDataReset
     import_rows
     import_mappings
     accounts
-    counterparties
     account_shares
     account_providers
     entries
@@ -120,9 +119,10 @@ class Family::FinancialDataReset
       scope(:budget_categories).destroy_all
       scope(:taggings).destroy_all
       scope(:family_merchant_associations).delete_all
-      scope(:account_statements).destroy_all
       scope(:family_exports).destroy_all
+      # Imports first: a statement cannot be destroyed while an import carries it.
       scope(:imports).destroy_all
+      scope(:account_statements).destroy_all
       scope(:import_sessions).destroy_all
       scope(:entries).destroy_all
       scope(:holdings).destroy_all
@@ -139,7 +139,6 @@ class Family::FinancialDataReset
       delete_provider_items!
       family.financekit_account_lineages.destroy_all
       scope(:accounts).destroy_all
-      scope(:counterparties).destroy_all
     end
 
     def active_storage_blob_ids
@@ -269,7 +268,6 @@ class Family::FinancialDataReset
           budget_categories: BudgetCategory.where(budget_id: budget_ids),
           categories: Category.where(family_id: family.id),
           tags: tag_scope,
-          counterparties: Counterparty.where(family_id: family.id),
           taggings: Tagging.where(tag_id: tag_scope.select(:id)),
           merchants: FamilyMerchant.where(family_id: family.id),
           family_merchant_associations: FamilyMerchantAssociation.where(family_id: family.id),

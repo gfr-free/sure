@@ -92,18 +92,16 @@ class GenerateInsightsJobTest < ActiveJob::TestCase
     assert_equal 5000.0, insight.metadata["balance"]
   end
 
-  # The badge rides a per-user stream every layout subscribes to, so new unread
-  # insights bump the lightbulb count on whatever page is open without showing
-  # one member the count of insights addressed to another.
+  # The badge rides the family stream every layout subscribes to, so new unread
+  # insights bump the lightbulb count on whatever page is open.
   test "broadcasts the unread badge alongside the refreshed list" do
-    user = @family.users.first
     stub_generated([ generated_insight ])
     Turbo::StreamsChannel.stubs(:broadcast_replace_to)
     Turbo::StreamsChannel.expects(:broadcast_replace_to).with(
-      [ user, :insights_badge ],
+      @family,
       targets: "[data-insights-badge]",
       partial: "layouts/shared/insights_badge",
-      locals: { count: @family.insights.for_user(user).active.count + 1 }
+      locals: { count: @family.insights.active.count + 1 }
     )
 
     GenerateInsightsJob.perform_now(family_id: @family.id)

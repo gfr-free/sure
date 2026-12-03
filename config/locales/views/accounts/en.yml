@@ -4,6 +4,7 @@ en:
     entries:
       destroy:
         success: "Entry deleted successfully."
+        part_transferred: "A part of this split is linked as a transfer. Remove that transfer before you delete the transaction."
   accounts:
     reconciliation_indicator:
       matched: All transactions reconciled
@@ -155,7 +156,6 @@ en:
         overview: Overview
         schedule: Schedule
         statements: Statements
-        contracts: Contracts
       activity:
         amount: Amount
         balance: Balance
@@ -234,7 +234,6 @@ en:
       property: Property
       vehicle: Vehicle
       other_asset: Other Asset
-      clearing: Person
       credit_card: Credit Card
       loan: Loan
       other_liability: Other Liability
@@ -245,7 +244,6 @@ en:
       property: Properties
       vehicle: Vehicles
       other_asset: Other Assets
-      clearing: People
       credit_card: Credit Cards
       loan: Loans
       other_liability: Other Liabilities

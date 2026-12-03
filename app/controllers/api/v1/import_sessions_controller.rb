@@ -40,8 +40,7 @@ class Api::V1::ImportSessionsController < Api::V1::BaseController
       client_chunk_id: params[:client_chunk_id].presence,
       content: content,
       filename: filename,
-      content_type: content_type,
-      user: current_resource_owner
+      content_type: content_type
     )
 
     @import_session.reload
@@ -72,10 +71,6 @@ class Api::V1::ImportSessionsController < Api::V1::BaseController
   private
     def set_import_session
       @import_session = current_resource_owner.family.import_sessions.find(params[:id])
-    end
-
-    def ensure_read_scope
-      authorize_scope!(:read)
     end
 
     def ensure_write_scope

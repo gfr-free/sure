@@ -114,13 +114,14 @@ gem "ruby-openai"
 gem "anthropic", "~> 1.0"
 # AI transports (app/models/ai/transport). RubyLLM's API changes between minor releases, so
 # Gemfile.lock holds the version the AI tests run against; a contract test checks the API Sure uses.
-gem "ruby_llm", "~> 2.2"
+gem "ruby_llm", "~> 2.2", ">= 2.2.3"
 gem "opentelemetry-sdk", "~> 1.13"
 gem "opentelemetry-exporter-otlp", "~> 0.36"
 
 group :development, :test do
   gem "debug", platforms: %i[mri mswin mswin64 mingw x64_mingw]
   gem "brakeman", require: false
+  gem "bundler-audit", "~> 0.9", require: false
   gem "rubocop-rails-omakase", require: false
   gem "i18n-tasks"
   gem "erb_lint"

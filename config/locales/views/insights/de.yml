@@ -5,7 +5,6 @@ de:
       title: Neue Finanzanalyse
       body: Öffne Sure, um deine neueste Analyse anzusehen.
     actions:
-      contract: Vertrag ansehen
       budget: Budget ansehen
       cash_flow_warning: Wiederkehrende Buchungen prüfen
       idle_cash: Zum Konto
@@ -14,6 +13,10 @@ de:
       savings_rate_change: Transaktionen dieser Monate ansehen
       spending_anomaly: Transaktionen zu %{category} ansehen
       subscription_audit: Wiederkehrende Buchungen prüfen
+      bill_not_covered: "Zum Konto"
+      loan_payment_change: "Kredit ansehen"
+      bank_fees: "Gebühren ansehen"
+      fixed_commitments_ratio: "Wiederkehrende Buchungen prüfen"
     card:
       acknowledge: Verstanden
       acknowledge_title: Ausblenden, bis sich die Zahlen ändern
@@ -38,13 +41,6 @@ de:
       header_new: Neu
       view_all: Alle Insights ansehen
     figures:
-      days_left:
-        one: "noch %{count} Tag"
-        other: "noch %{count} Tage"
-      was: "vorher %{amount}"
-      payments:
-        one: "%{count} Zahlung"
-        other: "%{count} Zahlungen"
       days_overdue:
         one: "%{count} Tag überfällig"
         other: "%{count} Tage überfällig"
@@ -56,6 +52,11 @@ de:
       on_pace: hochgerechnet
       today: heute
       vs_previous_three_months: vs. die drei Monate davor
+      of_income: "des Einkommens"
+      short_on: "fehlen am %{date}"
+      fee_charges:
+        one: "%{count} Belastung"
+        other: "%{count} Belastungen"
     index:
       empty:
         description: Insights erscheinen hier, sobald in deinen Konten genug passiert ist. Sie werden jede Nacht aktualisiert.
@@ -75,12 +76,6 @@ de:
       checking: Wird geprüft …
       queued: Wir erzeugen gerade neue Insights. Schau in einer Minute noch einmal vorbei.
     templates:
-      contract_notice_deadline: "Damit %{name} zum %{term_ends_on} endet, muss deine Kündigung bis zum %{deadline} eingehen. Sonst läuft der Vertrag weiter."
-      contract_price_increase:
-        special: "%{name} kostet seit dem %{effective_on} %{new_amount} statt %{previous_amount}. Eine Preiserhöhung gibt dir oft ein Sonderkündigungsrecht; prüfe das Schreiben, mit dem sie angekündigt wurde."
-        plain: "%{name} kostet seit dem %{effective_on} %{new_amount} statt %{previous_amount}."
-      contract_charges_after_end: "%{name} ist am %{ends_on} geendet, trotzdem wurden %{count} Zahlungen über insgesamt %{amount} abgebucht, zuletzt am %{latest_on}. Möglicherweise steht dir eine Erstattung zu."
-      contract_price_guarantee_ending: "Die Preisgarantie für %{name} endet am %{guarantee_until}. Danach darf der Anbieter den Preis erhöhen, ein guter Zeitpunkt also, Angebote zu vergleichen."
       budget_at_risk:
         near: "%{categories} nähern sich diesen Monat ihrer Grenze. Bisher hast du %{budget_spent_pct} % deines Gesamtbudgets genutzt."
         over: "%{categories} liegen diesen Monat über dem Budget. Bisher hast du %{budget_spent_pct} % deines Gesamtbudgets genutzt."
@@ -99,11 +94,15 @@ de:
         above: Hochgerechnet gibst du diesen Monat %{projected_spend} für %{category} aus, rund %{deviation_pct} % mehr als dein jüngster Monatsschnitt von %{baseline_spend}.
         below: Hochgerechnet gibst du diesen Monat %{projected_spend} für %{category} aus, rund %{deviation_pct} % weniger als dein jüngster Monatsschnitt von %{baseline_spend}.
       subscription_audit: "%{name} (%{amount}) ist seit dem erwarteten Termin am %{expected_on} nicht mehr aufgetaucht. Vielleicht ist das Abo gekündigt oder die Abbuchung hat sich verschoben."
+      bill_not_covered: "%{name} über %{amount} ist am %{due_on} von %{account} fällig. Mit den übrigen Rechnungen und Einkommen, die bis dahin auf diesem Konto geplant sind, fehlen etwa %{shortfall}."
+      loan_payment_change:
+        up: "Deine Rate für %{account} ändert sich am %{effective_on} von %{previous_payment} auf %{new_payment}, %{change_pct} % mehr, laut Tilgungsplan und erfassten Zinssätzen des Kredits."
+        down: "Deine Rate für %{account} ändert sich am %{effective_on} von %{previous_payment} auf %{new_payment}, %{change_pct} % weniger, laut Tilgungsplan und erfassten Zinssätzen des Kredits."
+      bank_fees:
+        recurring: "Auf %{account} sind in den letzten %{days} Tagen Gebühren von %{amount} angefallen."
+        new: "Auf %{account} sind in den letzten %{days} Tagen Gebühren von %{amount} angefallen; in den %{days} Tagen davor waren es keine."
+      fixed_commitments_ratio: "Wiederkehrende Verpflichtungen von %{commitments} im Monat nehmen %{current_ratio} % deines üblichen Monatseinkommens von %{income} ein, nach %{previous_ratio} % vor sechs Monaten. %{explanation}"
     titles:
-      contract_notice_deadline: "Kündigungsfrist für %{name}"
-      contract_price_increase: "%{name} ist teurer geworden"
-      contract_charges_after_end: "%{name} bucht weiter ab"
-      contract_price_guarantee_ending: "Preisgarantie für %{name} läuft aus"
       budget_at_risk:
         one: Eine Kategorie in deinem Budget braucht Aufmerksamkeit
         other: "%{count} Kategorien in deinem Budget brauchen Aufmerksamkeit"
@@ -121,11 +120,15 @@ de:
         above: Deine Ausgaben für %{category} steigen
         below: Deine Ausgaben für %{category} sinken
       subscription_audit: Läuft %{name} noch?
+      bill_not_covered: "%{account} deckt %{name} möglicherweise nicht"
+      loan_payment_change:
+        up: "Die Rate für %{account} steigt"
+        down: "Die Rate für %{account} sinkt"
+      bank_fees: "Gebühren auf %{account}"
+      fixed_commitments_ratio:
+        up: "Fixkosten nehmen einen größeren Teil deines Einkommens ein"
+        over_half: "Fixkosten nehmen jetzt mindestens die Hälfte deines Einkommens ein"
     types:
-      contract_notice_deadline: Vertrag
-      contract_price_increase: Vertrag
-      contract_charges_after_end: Vertrag
-      contract_price_guarantee_ending: Vertrag
       budget_at_risk: Budget
       budget_on_track: Budget
       cash_flow_warning: Liquidität
@@ -135,3 +138,13 @@ de:
       savings_rate_change: Sparquote
       spending_anomaly: Ausgaben
       subscription_audit: Abos
+      bill_not_covered: "Rechnungen"
+      loan_payment_change: "Kreditrate"
+      bank_fees: "Gebühren"
+      fixed_commitments_ratio: "Fixkosten"
+    fixed_commitments_ratio:
+      contributors: "Wichtigste Änderungen: %{list}."
+      contributor:
+        new: "%{name} (neu, %{amount} im Monat)"
+        raised: "%{name} (%{amount} mehr im Monat)"
+      income_fell: "Dein übliches Monatseinkommen ist von %{previous_income} auf %{current_income} gesunken."

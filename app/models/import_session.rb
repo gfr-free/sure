@@ -150,7 +150,7 @@ class ImportSession < ApplicationRecord
   end
   private_class_method :normalize_positive_integer
 
-  def attach_chunk!(sequence:, content:, filename:, content_type:, client_chunk_id: nil, user: nil)
+  def attach_chunk!(sequence:, content:, filename:, content_type:, client_chunk_id: nil)
     sequence = self.class.send(:normalize_positive_integer, sequence)
     raise ConflictError, "sequence must be a positive integer" unless sequence.positive?
     raise ConflictError, "sequence exceeds expected_chunks" if expected_chunks.present? && sequence > expected_chunks
@@ -185,8 +185,7 @@ class ImportSession < ApplicationRecord
           checksum: checksum,
           content: content,
           filename: filename,
-          content_type: content_type,
-          user: user
+          content_type: content_type
         )
       end
     end
@@ -211,10 +210,9 @@ class ImportSession < ApplicationRecord
     raise ConflictError, "chunk already exists with different content"
   end
 
-  def create_chunk!(sequence:, client_chunk_id:, checksum:, content:, filename:, content_type:, user:)
+  def create_chunk!(sequence:, client_chunk_id:, checksum:, content:, filename:, content_type:)
     imports.create!(
       family: family,
-      user: user,
       type: "SureImport",
       sequence: sequence,
       client_chunk_id: client_chunk_id,
@@ -266,9 +264,14 @@ class ImportSession < ApplicationRecord
 
     Rails.logger.info("ImportSession publish started import_session_id=#{id}")
 
-    imports.ordered_by_sequence.each do |import|
+    # Loaded once, so the link pass below reuses each chunk's downloaded file.
+    chunks = imports.ordered_by_sequence.to_a
+    chunks.each do |import|
       process_chunk!(import)
     end
+    # A property and its cost tag can arrive in different chunks, so the links
+    # are restored again once every tag is in.
+    chunks.each { |import| import.link_property_cost_tags!(import_session: self) }
 
     update!(status: :complete, summary: aggregate_chunk_summaries, error_details: {})
     enqueue_family_sync

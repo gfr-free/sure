@@ -78,7 +78,9 @@ class Family::DataExporter
     private_constant :SanitizedCsv
 
     def generate_sanitized_csv
-      CSV.generate do |csv|
+      # Every cell is quoted so a locale separator inside a value can never split
+      # it into a second, unescaped cell.
+      CSV.generate(force_quotes: true) do |csv|
         yield SanitizedCsv.new(csv)
       end
     end
@@ -211,7 +213,7 @@ class Family::DataExporter
     end
 
     def attachment_manifest_items
-      (transaction_attachment_manifest_items + family_document_attachment_manifest_items + contract_document_attachment_manifest_items)
+      (transaction_attachment_manifest_items + family_document_attachment_manifest_items)
         .sort_by { |item| [ item[:record_type], item[:record_id].to_s, item[:filename].to_s, item[:id].to_s ] }
     end
 
@@ -247,26 +249,6 @@ class Family::DataExporter
           }
         )
       end
-    end
-
-    def contract_document_attachment_manifest_items
-      ContractDocument.joins(:contract)
-        .where(contracts: { family_id: @family.id })
-        .with_attached_file
-        .filter_map do |document|
-          next unless document.file.attached?
-
-          attachment_manifest_item(
-            document.file.attachment,
-            record_type: "ContractDocument",
-            record_id: document.id,
-            extra: {
-              contract_id: document.contract_id,
-              ai_searchable: document.ai_searchable,
-              role: document.role
-            }
-          )
-        end
     end
 
     def attachment_manifest_item(attachment, record_type:, record_id:, extra: {})
@@ -385,28 +367,6 @@ class Family::DataExporter
         }.to_json
       end
 
-      # Contracts before recurring transactions: a bill's contract_id is remapped
-      # on import. Their shares follow; they only restore into a family that
-      # still has the same members (a re-import on the same instance).
-      @family.contracts.find_each do |contract|
-        lines << {
-          type: "Contract",
-          data: serialize_contract_for_export(contract)
-        }.to_json
-      end
-
-      ContractShare.joins(:contract).where(contracts: { family_id: @family.id }).find_each do |share|
-        lines << {
-          type: "ContractShare",
-          data: {
-            id: share.id,
-            contract_id: share.contract_id,
-            user_id: share.user_id,
-            permission: share.permission
-          }
-        }.to_json
-      end
-
       # Export recurring transactions after accounts and merchants so import can remap dependencies.
       @family.recurring_transactions.includes(:account, :merchant).find_each do |recurring_transaction|
         lines << {
@@ -467,7 +427,7 @@ class Family::DataExporter
         :tags,
         entry: [
           :account,
-          { child_entries: { entryable: :tags } }
+          { child_entries: [ :account, { entryable: :tags } ] }
         ]
       ).find_each do |transaction|
         transaction_data = {
@@ -484,6 +444,13 @@ class Family::DataExporter
           merchant_id: transaction.merchant_id,
           tag_ids: transaction.tag_ids,
           kind: transaction.kind,
+          # Safe reads of what importers keep in extra; the payload itself is
+          # not exported.
+          investment_activity_label: transaction.investment_activity_label,
+          provider_type: transaction.provider_type,
+          security_id: transaction.serializable_security_id,
+          exchange_rate: transaction.numeric_exchange_rate,
+          amount_currency: transaction.entry.currency,
           created_at: transaction.created_at,
           updated_at: transaction.updated_at
         }
@@ -553,6 +520,13 @@ class Family::DataExporter
             price: trade.price,
             amount: trade.entry.amount,
             currency: trade.currency,
+            fee: trade.fee,
+            investment_activity_label: trade.investment_activity_label,
+            exchange_rate: trade.numeric_exchange_rate,
+            # The cost basis applies exchange_rate from currency (the
+            # trade's), the cash balance from amount_currency (the entry's),
+            # which can differ from it.
+            amount_currency: trade.entry.currency,
             lot_total_cost: lot_total_costs[trade.entry.id],
             lot_source_trade_id: trade.lot_source_entry&.entryable_id,
             created_at: trade.created_at,
@@ -663,6 +637,11 @@ class Family::DataExporter
           merchant_id: transaction.merchant_id,
           tag_ids: transaction.tag_ids,
           kind: transaction.kind,
+          investment_activity_label: transaction.investment_activity_label,
+          provider_type: transaction.provider_type,
+          security_id: transaction.serializable_security_id,
+          exchange_rate: transaction.numeric_exchange_rate,
+          amount_currency: child_entry.currency,
           created_at: transaction.created_at,
           updated_at: transaction.updated_at
         }
@@ -749,47 +728,8 @@ class Family::DataExporter
         matcher_hints: recurring_transaction.matcher_hints,
         dedup_scope: recurring_transaction.dedup_scope,
         replaced_by_id: recurring_transaction.replaced_by_id,
-        contract_id: recurring_transaction.contract_id,
         created_at: recurring_transaction.created_at,
         updated_at: recurring_transaction.updated_at
-      }
-    end
-
-    # The user asked for their data, so contract and customer numbers are
-    # exported in plaintext: without them the export would not round-trip.
-    def serialize_contract_for_export(contract)
-      {
-        id: contract.id,
-        owner_id: contract.owner_id,
-        account_id: contract.account_id,
-        merchant_id: contract.merchant_id,
-        merchant_name: contract.merchant&.name,
-        replaced_by_id: contract.replaced_by_id,
-        name: contract.name,
-        kind: contract.kind,
-        status: contract.status,
-        contract_number: contract.contract_number,
-        customer_number: contract.customer_number,
-        started_on: contract.started_on,
-        minimum_term_months: contract.minimum_term_months,
-        notice_period_value: contract.notice_period_value,
-        notice_period_unit: contract.notice_period_unit,
-        notice_anchor: contract.notice_anchor,
-        renewal_period_months: contract.renewal_period_months,
-        renewal_anchor_on: contract.renewal_anchor_on,
-        ends_on: contract.ends_on,
-        portal_url: contract.portal_url,
-        service_phone: contract.service_phone,
-        service_email: contract.service_email,
-        claims_phone: contract.claims_phone,
-        document_links: contract.document_links,
-        email_reminders: contract.email_reminders,
-        notice_not_required: contract.notice_not_required,
-        notice_reminders_sent: contract.notice_reminders_sent,
-        details: contract.details,
-        notes: contract.notes,
-        created_at: contract.created_at,
-        updated_at: contract.updated_at
       }
     end
 
@@ -980,9 +920,9 @@ class Family::DataExporter
         merchant = split_operand_record(:merchants, split["merchant_id"])
         tags = Array(split["tag_ids"]).filter_map { |id| split_operand_record(:tags, id) }
 
-        row["category"] = category.name if category
-        row["merchant"] = merchant.name if merchant
-        row["tags"] = tags.map(&:name) if tags.any?
+        row["category"] = operand_name(category.name) if category
+        row["merchant"] = operand_name(merchant.name) if merchant
+        row["tags"] = tags.map { |tag| operand_name(tag.name) } if tags.any?
         row
       end
 
@@ -1000,7 +940,7 @@ class Family::DataExporter
     def resolve_multi_tag_operand(value)
       ids = value.to_s.split(",")
       records = ids.map { |id| resolve_rule_operand_record(:tags, id, fallback_to_name: true) }
-      names = records.each_with_index.map { |record, i| record&.name || ids[i] }
+      names = records.each_with_index.map { |record, i| record ? operand_name(record.name) : ids[i] }
       refs = records.compact.map { |record| rule_value_ref("Tag", record) }
 
       {
@@ -1019,7 +959,7 @@ class Family::DataExporter
       record = relation && resolve_rule_operand_record(relation, value, fallback_to_name: fallback_to_name)
 
       {
-        value: record&.name || value,
+        value: record ? operand_name(record.name) : value,
         value_ref: record ? rule_value_ref(type, record) : nil
       }
     end
@@ -1061,10 +1001,25 @@ class Family::DataExporter
     end
 
     def serialize_conditions_for_csv(conditions)
-      conditions.where(parent_id: nil).map { |c| serialize_condition(c) }.to_json
+      with_csv_operand_names { conditions.where(parent_id: nil).map { |c| serialize_condition(c) }.to_json }
     end
 
     def serialize_actions_for_csv(actions)
-      actions.map { |a| serialize_action(a) }.to_json
+      with_csv_operand_names { actions.map { |a| serialize_action(a) }.to_json }
+    end
+
+    # Category, merchant and tag names inside rule operands must read exactly like
+    # the same names in categories.csv, merchants.csv and transactions.csv (which
+    # are escaped), or an import creates a second record for the same name. Only
+    # the CSV path does this; all.ndjson and value_ref keep the raw names.
+    def with_csv_operand_names
+      @csv_operand_names = true
+      yield
+    ensure
+      @csv_operand_names = false
+    end
+
+    def operand_name(name)
+      @csv_operand_names ? CsvSanitizer.sanitize(name) : name
     end
 end

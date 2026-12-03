@@ -177,6 +177,21 @@ class Family::AutoMerchantDetectorTest < ActiveSupport::TestCase
     assert_equal known.id, txn.reload.merchant.id
   end
 
+  test "reuses the merge target when the website matches a merchant merged away for this family" do
+    duplicate = ProviderMerchant.create!(name: "Known Co Intl", source: "plaid", website_url: "known.example")
+    target = ProviderMerchant.create!(name: "Known Co", source: "lunchflow", website_url: "known.example")
+    FamilyMerchantAssociation.record_merge!(@family, duplicates: [ duplicate ], target: target)
+    ProviderMerchant.where(id: target.id).update_all(website_url: "other.example")
+    txn = create_transaction(account: @account, name: "Known Co purchase").transaction
+
+    @llm_provider.expects(:auto_detect_merchants).returns(provider_success_response([
+      AutoDetectedMerchant.new(transaction_id: txn.id, business_name: "Known Co", business_url: "known.example")
+    ])).once
+    Family::AutoMerchantDetector.new(@family, transaction_ids: [ txn.id ]).auto_detect
+
+    assert_equal target.id, txn.reload.merchant_id
+  end
+
   test "enhancing a provider merchant keeps its provider-supplied logo" do
     provider_logo = "https://plaid-merchant-logos.plaid.com/coffee_shop.png"
     merchant = ProviderMerchant.create!(source: "plaid", name: "Coffee Shop", logo_url: provider_logo)

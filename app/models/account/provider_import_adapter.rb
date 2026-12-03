@@ -40,6 +40,9 @@ class Account::ProviderImportAdapter
     raise ArgumentError, "external_id is required" if external_id.blank?
     raise ArgumentError, "source is required" if source.blank?
 
+    # Keeps a merge from merchant enhancement in place across syncs.
+    merchant = FamilyMerchantAssociation.resolve_merge(account.family, merchant)
+
     Account.transaction do
       # Find or initialize by both external_id AND source
       # This allows multiple providers to sync same account with separate entries

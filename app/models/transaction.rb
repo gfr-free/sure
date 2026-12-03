@@ -902,7 +902,7 @@ class Transaction < ApplicationRecord
       family = entry&.account&.family
       return unless family
 
-      FamilyMerchantAssociation.where(family: family, merchant: merchant).delete_all
+      FamilyMerchantAssociation.unlinks.where(family: family, merchant: merchant).delete_all
     end
 
     # The AI's or Bayes' category counts as theirs while it is still the value

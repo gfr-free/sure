@@ -76,7 +76,7 @@
           <%= hidden_field_tag "rendered[currency]", @receipt.currency.to_s %>
           <%= form.text_field :merchant_name, label: t(".merchant_name"), maxlength: 200 %>
           <% if (hint = receipt_field_hint(@receipt, :merchant_name)) %><p class="text-xs text-secondary -mt-2"><%= hint %></p><% end %>
-          <%= form.date_field :date, label: t(".date") %>
+          <%= form.entry_date_field :date, label: t(".date"), past_only: true %>
           <% if (hint = receipt_field_hint(@receipt, :date)) %><p class="text-xs text-secondary -mt-2"><%= hint %></p><% end %>
           <%= render "receipts/amount_fields", form: form, receipt: @receipt, currency: @receipt.currency %>
           <% if (hint = receipt_field_hint(@receipt, :amount)) %><p class="text-xs text-secondary -mt-2"><%= hint %></p><% end %>
@@ -135,7 +135,7 @@
             <%= styled_form_with url: create_transaction_receipt_path(@receipt), scope: :transaction, class: "space-y-3" do |form| %>
               <%= form.select :account_id, @accounts.map { |account| [ account.name, account.id ] }, { label: t(".account") }, name: "account_id" %>
               <%= form.text_field :name, label: t(".name"), value: @receipt.merchant_name %>
-              <%= form.date_field :date, label: t(".date"), value: @receipt.date || Date.current, required: true %>
+              <%= form.entry_date_field :date, label: t(".date"), value: @receipt.date || Date.current, required: true %>
               <%= render "receipts/amount_fields", form: form, receipt: @receipt, currency: @receipt.currency, required: true %>
               <% if @bank_wait %>
                 <p class="text-xs text-secondary"><%= t(".bank_wait_hint", date: l(@receipt.bank_wait_until, format: :long)) %></p>

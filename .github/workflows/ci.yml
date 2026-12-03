@@ -81,7 +81,7 @@ jobs:
           # Unlike test:system, running test files directly skips test:prepare,
           # which builds the Tailwind CSS the pages need.
           bin/rails test:prepare
-          DISABLE_PARALLELIZATION=true bin/rails test "${files[@]}" $([ "$SHARD" = "0" ] && echo --seed 2321)
+          DISABLE_PARALLELIZATION=true bin/rails test "${files[@]}" --seed 2321
 
       - name: Keep screenshots from failed system tests
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0

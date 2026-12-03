@@ -76,8 +76,14 @@ class TransactionsBulkTransferUnlinkTest < ApplicationSystemTestCase
   DIAG_JS = <<~JS
     window.__diag = [];
     const t0 = performance.now();
-    const log = (m) => window.__diag.push(Math.round(performance.now() - t0) + "ms " + m);
-    log("vis=" + document.visibilityState + " focus=" + document.hasFocus());
+    sessionStorage.setItem("__diag", "");
+    const log = (m) => { const l = Math.round(performance.now() - t0) + "ms " + m; window.__diag.push(l); try { sessionStorage.setItem("__diag", sessionStorage.getItem("__diag") + l + "\\n"); } catch (e) {} };
+    window.addEventListener("pagehide", () => log("pagehide"));
+    window.addEventListener("beforeunload", () => log("beforeunload"));
+    window.addEventListener("error", (e) => log("error " + e.message));
+    document.addEventListener("turbo:reload", (e) => log("turbo:reload " + JSON.stringify(e.detail)), true);
+    document.addEventListener("submit", (e) => log("submit defaultPrevented=" + e.defaultPrevented + " " + (e.target.action || "")), false);
+    log("vis=" + document.visibilityState + " focus=" + document.hasFocus() + " head=" + Array.from(document.querySelectorAll("[data-turbo-track]")).map((e) => e.getAttribute("href") || e.getAttribute("src")).join(","));
     new MutationObserver((ms) => ms.forEach((m) => {
       m.addedNodes.forEach((n) => n.nodeType === 1 && log("add " + n.outerHTML.slice(0, 160).replace(/\s+/g, " ")));
       m.removedNodes.forEach((n) => n.nodeType === 1 && log("remove " + n.outerHTML.slice(0, 160).replace(/\s+/g, " ")));
@@ -98,6 +104,10 @@ class TransactionsBulkTransferUnlinkTest < ApplicationSystemTestCase
     begin
       puts "DIAG #{name}"
       puts Array(evaluate_script("window.__diag")).join("\n")
+      puts "DIAG session:\n" + evaluate_script("sessionStorage.getItem('__diag')").to_s
+      puts "DIAG nav: " + evaluate_script("JSON.stringify(performance.getEntriesByType('navigation').map(e => ({type: e.type, name: e.name, redirectCount: e.redirectCount, start: e.startTime})))").to_s
+      puts "DIAG res: " + evaluate_script("performance.getEntriesByType('resource').filter(e => !/\\.(js|css|svg|woff2?)/.test(e.name)).map(e => e.initiatorType + ' ' + e.name + ' @' + Math.round(e.startTime)).join(' | ')").to_s
+      puts "DIAG head: " + evaluate_script("Array.from(document.querySelectorAll('[data-turbo-track]')).map(e => e.outerHTML).join(' ')").to_s
       puts "DIAG tray: " + evaluate_script("document.getElementById('notification-tray') && document.getElementById('notification-tray').outerHTML").to_s[0, 2000]
       puts "DIAG ua: " + evaluate_script("navigator.userAgent").to_s
     rescue => e

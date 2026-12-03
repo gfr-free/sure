@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_01_120000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_03_150000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -906,10 +906,12 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_01_120000) do
     t.datetime "created_at", null: false
     t.uuid "family_id", null: false
     t.uuid "merchant_id", null: false
+    t.uuid "merged_into_id"
     t.datetime "unlinked_at"
     t.datetime "updated_at", null: false
     t.index ["family_id", "merchant_id"], name: "idx_on_family_id_merchant_id_23e883e08f", unique: true
     t.index ["merchant_id"], name: "index_family_merchant_associations_on_merchant_id"
+    t.index ["merged_into_id"], name: "index_family_merchant_associations_on_merged_into_id"
   end
 
   create_table "financekit_account_lineages", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -3228,6 +3230,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_01_120000) do
   add_foreign_key "family_exports", "families"
   add_foreign_key "family_merchant_associations", "families"
   add_foreign_key "family_merchant_associations", "merchants"
+  add_foreign_key "family_merchant_associations", "merchants", column: "merged_into_id", on_delete: :nullify
   add_foreign_key "financekit_account_lineages", "accounts", on_delete: :nullify
   add_foreign_key "financekit_account_lineages", "families"
   add_foreign_key "financekit_accounts", "financekit_account_lineages"

@@ -66,17 +66,24 @@ class ProviderMerchant::Enhancer
                           .where(type: "ProviderMerchant")
                           .where(website_url: website_url)
                           .where.not(id: target_merchant.id)
+                          .to_a
+      return 0 if duplicates.empty?
 
-      return 0 if duplicates.none?
+      ActiveRecord::Base.transaction do
+        FamilyMerchantAssociation.lock_merges!(@family)
 
-      count = 0
-      duplicates.each do |duplicate|
-        # Reassign family's transactions from duplicate to target
-        @family.transactions.where(merchant_id: duplicate.id)
+        # A merchant the user locked on a transaction stays.
+        @family.transactions.where(merchant_id: duplicates.map(&:id))
+               .enrichable(:merchant_id)
                .update_all(merchant_id: target_merchant.id)
-        count += 1
+
+        # Without this the next provider sync would move the transactions
+        # back, and new ones would keep landing on the duplicates.
+        FamilyMerchantAssociation.record_merge!(@family, duplicates: duplicates, target: target_merchant)
+        Rule.replace_merchant_references!(@family, from: duplicates.map(&:id), to: target_merchant.id)
       end
-      count
+
+      duplicates.size
     end
 
     # Honors Setting.llm_provider (issue #2113) — Provider::Anthropic implements

@@ -112,6 +112,78 @@ class ProviderMerchant::EnhancerTest < ActiveSupport::TestCase
     assert_equal lunchflow_merchant.id, txn1.reload.merchant_id
   end
 
+  test "a merge by website survives the next provider sync" do
+    target, duplicate = merge_two_spellings
+    adapter = Account::ProviderImportAdapter.new(@account)
+
+    resynced = import_with(adapter, "lf_tx_duplicate", duplicate)
+    fresh = import_with(adapter, "lf_tx_new", duplicate)
+
+    assert_equal target.id, resynced.transaction.reload.merchant_id, "re-sync moved the transaction back"
+    assert_equal target.id, fresh.transaction.merchant_id, "new transaction landed on the duplicate"
+  end
+
+  test "a merge by website leaves other families' syncs alone" do
+    _target, duplicate = merge_two_spellings
+    other_account = families(:empty).accounts.create!(name: "Other family", balance: 0, currency: "USD", accountable: Depository.new)
+
+    entry = import_with(Account::ProviderImportAdapter.new(other_account), "lf_tx_other_family", duplicate)
+
+    assert_equal duplicate.id, entry.transaction.merchant_id
+  end
+
+  test "a merge by website keeps transactions the user locked to the duplicate" do
+    first = ProviderMerchant.create!(source: "lunchflow", name: "Shop Intl", provider_merchant_id: "lf_shop_intl")
+    second = ProviderMerchant.create!(source: "lunchflow", name: "Shop International", provider_merchant_id: "lf_shop_international", website_url: "shop.example")
+    create_transaction(account: @account, name: "Shop Intl", merchant: first)
+    locked = create_transaction(account: @account, name: "Shop International", merchant: second).transaction
+    locked.lock_attr!(:merchant_id)
+
+    @llm_provider.expects(:enhance_provider_merchants).returns(provider_success_response([
+      EnhancedMerchant.new(merchant_id: first.id, business_url: "shop.example")
+    ])).once
+    ProviderMerchant::Enhancer.new(@family).enhance
+
+    assert_equal second.id, locked.reload.merchant_id
+  end
+
+  test "putting a transaction on a merged-away merchant by hand keeps the merge" do
+    target, duplicate = merge_two_spellings
+    create_transaction(account: @account, name: "By hand", merchant: duplicate)
+
+    entry = import_with(Account::ProviderImportAdapter.new(@account), "lf_tx_after_manual", duplicate)
+
+    assert_equal target.id, entry.transaction.merchant_id
+  end
+
+  test "a merge by website points the family's rules at the surviving merchant" do
+    first = ProviderMerchant.create!(source: "lunchflow", name: "Shop Intl", provider_merchant_id: "lf_shop_intl")
+    second = ProviderMerchant.create!(source: "lunchflow", name: "Shop International", provider_merchant_id: "lf_shop_international")
+    create_transaction(account: @account, name: "Shop Intl", merchant: first)
+    create_transaction(account: @account, name: "Shop International", merchant: second)
+    rules = [ first, second ].map do |merchant|
+      @family.rules.build(resource_type: "transaction").tap do |rule|
+        rule.conditions.build(condition_type: "transaction_merchant", operator: "=", value: merchant.id)
+        rule.actions.build(action_type: "set_transaction_merchant", value: merchant.id)
+        rule.save!
+      end
+    end
+
+    @llm_provider.expects(:enhance_provider_merchants).returns(provider_success_response([
+      EnhancedMerchant.new(merchant_id: first.id, business_url: "shop.example"),
+      EnhancedMerchant.new(merchant_id: second.id, business_url: "shop.example")
+    ])).once
+    ProviderMerchant::Enhancer.new(@family).enhance
+
+    survivor = @family.transactions.where(merchant_id: [ first.id, second.id ]).distinct.pluck(:merchant_id)
+    assert_equal 1, survivor.size
+    rules.each do |rule|
+      rule.reload
+      assert_equal survivor.first, rule.conditions.first.value
+      assert_equal survivor.first, rule.actions.first.value
+    end
+  end
+
   test "returns zero counts when no LLM provider" do
     # No provider configured: preferred_llm_provider checks both before nil.
     Provider::Registry.stubs(:get_provider).with(:openai).returns(nil)
@@ -207,4 +279,28 @@ class ProviderMerchant::EnhancerTest < ActiveSupport::TestCase
 
   private
     EnhancedMerchant = Provider::LlmConcept::EnhancedMerchant
+
+    # Two spellings of one company get the same website in one enhance run.
+    # Returns [target, duplicate].
+    def merge_two_spellings
+      first = ProviderMerchant.create!(source: "lunchflow", name: "SHOP INTL GMBH", provider_merchant_id: "lf_shop_intl_gmbh")
+      second = ProviderMerchant.create!(source: "lunchflow", name: "Shop Intl. GmbH", provider_merchant_id: "lf_shop_intl_gmbh_2")
+      adapter = Account::ProviderImportAdapter.new(@account)
+      import_with(adapter, "lf_tx_first", first)
+      import_with(adapter, "lf_tx_duplicate", second)
+
+      @llm_provider.expects(:enhance_provider_merchants).returns(provider_success_response([
+        EnhancedMerchant.new(merchant_id: first.id, business_url: "shop.example"),
+        EnhancedMerchant.new(merchant_id: second.id, business_url: "shop.example")
+      ])).once
+      ProviderMerchant::Enhancer.new(@family).enhance
+
+      target_id = @family.transactions.where(merchant_id: [ first.id, second.id ]).distinct.pluck(:merchant_id).sole
+      target_id == first.id ? [ first, second ] : [ second, first ]
+    end
+
+    def import_with(adapter, external_id, merchant)
+      adapter.import_transaction(external_id: external_id, amount: 10, currency: "USD", date: Date.current,
+                                 name: merchant.name, source: "lunchflow", merchant: merchant)
+    end
 end

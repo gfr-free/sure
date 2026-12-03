@@ -109,7 +109,7 @@ class Family::AutoMerchantDetector
       # another family's crafted name/logo would surface here.
       if auto_detection.business_url.present?
         existing = reusable_provider_merchants.find_by(website_url: auto_detection.business_url)
-        return existing if existing
+        return FamilyMerchantAssociation.resolve_merge(family, existing) if existing
       end
 
       # Strategy 2: Find an AI-sourced merchant by exact name match, limited

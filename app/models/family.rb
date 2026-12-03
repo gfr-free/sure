@@ -728,20 +728,20 @@ class Family < ApplicationRecord
 
   # Used for invalidating entry related aggregation queries
   def entries_cache_version
-    "#{entries.count}-#{entries.maximum(:updated_at)&.to_f || 0}-#{categories_version}"
+    "#{entries.data_version}-#{categories_version}"
   end
 
   # Used for caches keyed on entries (e.g. the transactions index's
   # uncategorized count). Counts capture deletions, and full-precision
   # timestamps distinguish updates within the same second.
   def entries_version
-    "#{entries.count}-#{entries.maximum(:updated_at)&.to_f}-#{categories_version}"
+    "#{entries.data_version}-#{categories_version}"
   end
 
   # Category deletion can nullify a late assignment without touching its
   # entry; category metadata also affects cached entry results.
   def categories_version
-    "#{categories.count}-#{categories.maximum(:updated_at)&.to_f || 0}"
+    categories.data_version
   end
 
   # Tag changes write taggings without touching their entries, so caches
@@ -749,10 +749,7 @@ class Family < ApplicationRecord
   # catches a merge or a deletion, which moves or drops taggings without
   # adding one.
   def tags_version
-    tag_count, tag_max_at = tags.pick(Arel.sql("count(*)"), Arel.sql('max("tags"."updated_at")'))
-    tagging_count, tagging_max_at = Tagging.joins(:tag).where(tags: { family_id: id })
-      .pick(Arel.sql("count(*)"), Arel.sql('max("taggings"."updated_at")'))
-    "#{tag_count}-#{tag_max_at&.to_f}-#{tagging_count}-#{tagging_max_at&.to_f}"
+    "#{tags.data_version}-#{Tagging.joins(:tag).where(tags: { family_id: id }).data_version}"
   end
 
   # Editing a holding (its manual cost basis, or unlocking it) changes
@@ -760,15 +757,14 @@ class Family < ApplicationRecord
   # holdings, such as the Reports body's gains, key on this too. The count
   # catches a removed holding.
   def holdings_version
-    count, max_at = holdings.pick(Arel.sql("count(*)"), Arel.sql('max("holdings"."updated_at")'))
-    "#{count}-#{max_at&.to_f}"
+    holdings.data_version
   end
 
   # Used for invalidating caches keyed on recurring transactions (e.g. the
   # transactions index's projected recurring list). See #entries_version for
   # why .count is included alongside the timestamp.
   def recurring_transactions_version
-    "#{recurring_transactions.count}-#{recurring_transactions.maximum(:updated_at)&.to_f}"
+    recurring_transactions.data_version
   end
 
   # Used for invalidating caches whose results depend on which accounts are
@@ -776,8 +772,7 @@ class Family < ApplicationRecord
   # nothing on entries, but changes which entries `uncategorized_transactions`
   # considers accessible).
   def accounts_status_version
-    count, max_at = accounts.pick(Arel.sql("count(*)"), Arel.sql('max("accounts"."updated_at")'))
-    "#{count}-#{max_at&.to_f}"
+    accounts.data_version
   end
 
   # Used for invalidating caches that render merchant name/logo for recurring
@@ -794,8 +789,7 @@ class Family < ApplicationRecord
     merchant_ids = recurring_transactions.where.not(merchant_id: nil).distinct.pluck(:merchant_id)
     return "0-" if merchant_ids.empty?
 
-    scope = Merchant.where(id: merchant_ids)
-    "#{scope.count}-#{scope.maximum(:updated_at)&.to_f}"
+    Merchant.where(id: merchant_ids).data_version
   end
 
   def self_hoster?

@@ -40,8 +40,10 @@ same SQL statement runs more than twice from the same line of code.
   the page loads goes in a lazy `turbo_frame_tag` with its own route (see the
   transactions filter menu), so the page does not build it on every view.
 - **Version caches in one query.** For a cache key that changes when a set of
-  records changes, use `relation.cache_version` (one `COUNT(*)`/`MAX(updated_at)`
-  query) rather than separate `count` and `maximum(:updated_at)` calls.
+  records changes, use `relation.data_version` (one `COUNT(*)`/`MAX(updated_at)`
+  query) rather than separate `count` and `maximum(:updated_at)` calls. Avoid
+  `relation.cache_version` on associations: it is memoized on the relation, so
+  a reused association keeps its old version after a change.
 - **One cache entry for shared content.** Keep request details such as the
   current path out of the key of a fragment every page renders; mark the active
   item in the browser instead, as the account sidebar does.

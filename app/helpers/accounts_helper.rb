@@ -86,15 +86,11 @@ module AccountsHelper
   def account_sidebar_tabs_cache_key(family:, active_tab:, mobile:)
     shares_version =
       if Current.user
-        count, max_at = AccountShare
-          .where(user_id: Current.user.id)
-          .pick(Arel.sql("count(*)"), Arel.sql("max(updated_at)"))
-        "#{count}-#{max_at}"
+        AccountShare.where(user_id: Current.user.id).data_version
       end
 
     # Linking or unlinking a provider doesn't touch the account, but changes its sparkline versions.
-    providers_version = AccountProvider.where(account_id: family.accounts.select(:id))
-      .pick(Arel.sql("count(*)"), Arel.sql("max(account_providers.updated_at)"))
+    providers_version = AccountProvider.where(account_id: family.accounts.select(:id)).data_version
 
     [
       family.build_cache_key("account_sidebar_tabs_v12", invalidate_on_data_updates: true),

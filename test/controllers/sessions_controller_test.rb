@@ -379,7 +379,7 @@ class SessionsControllerTest < ActionDispatch::IntegrationTest
     stub_request(:get, "https://idp.example.com/.well-known/openid-configuration")
       .to_return(status: 200, body: { end_session_endpoint: "https://idp.example.com/logout" }.to_json)
 
-    delete session_url(@user.sessions.last)
+    delete session_url(@user.sessions.order(:created_at).last)
 
     assert_redirected_to %r{\Ahttps://idp\.example\.com/logout\?}
     assert_includes response.location, "id_token_hint=test-id-token"

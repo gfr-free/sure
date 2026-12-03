@@ -13,7 +13,8 @@ class TradesControllerTest < ActionDispatch::IntegrationTest
   # whose to_s is the formatted "$1,234.56", so the field showed that text,
   # marked itself invalid and blocked every save of the form.
   test "a zero-quantity trade's amount field holds a plain number" do
-    @entry.trade.update!(qty: 0)
+    # Only rows that move no units (income, fees) keep qty 0.
+    @entry.trade.update!(qty: 0, investment_activity_label: "Dividend")
     @entry.update!(amount: -1234.56)
 
     get trade_url(@entry)

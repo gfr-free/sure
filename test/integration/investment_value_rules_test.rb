@@ -261,6 +261,7 @@ class InvestmentValueRulesTest < ActionDispatch::IntegrationTest
     "app/controllers/trades_controller.rb" => "model validations; cases above",
     "app/controllers/transactions_controller.rb" => "convert to trade: own positive check, then model validations",
     "app/models/account/provider_import_adapter.rb" => "refused rows skipped and logged; case above",
+    "app/models/bullion_spec/price_deriver.rb" => "reference prices the rules accepted times positive fine content; upsert_all; database constraint",
     "app/models/binance_account/processor.rb" => "model validations; the row's rescue skips it",
     "app/models/coinbase_account/processor.rb" => "model validations; the row's rescue skips it",
     "app/models/demo/generator.rb" => "demo data, model validations",

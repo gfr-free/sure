@@ -163,10 +163,11 @@ module Enrichable
   end
 
   # Locks every attribute the last save changed, in one write. except: names
-  # attributes the save set that the person didn't choose. The lock list
+  # attributes the save set that the person didn't choose (a filled-in
+  # suggestion), which stay open to rules. The lock list
   # itself is never one: a record can be created with locks already set.
   def lock_saved_attributes!(except: [])
-    attrs = saved_changes.keys - ignored_enrichable_attributes - %w[locked_attributes] - except.map(&:to_s)
+    attrs = saved_changes.keys - ignored_enrichable_attributes - %w[locked_attributes] - Array(except).map(&:to_s)
     return if attrs.empty?
 
     locked_at = Time.current

@@ -68,11 +68,6 @@ de:
     missing_price_tooltip:
       description: Bei dieser Position fehlen Werte, deshalb ließen sich Rendite und Wert nicht berechnen
       missing_data: Fehlende Daten
-    lots:
-      per_unit: "%{amount} pro Einheit"
-      per_unit_pieces: "%{amount} pro Stück"
-      unknown: Unbekannt pro Einheit
-      unknown_pieces: Unbekannt pro Stück
     show:
       bullion_price_source: "Abgeleitet aus %{metal} (%{source}) × %{ounces} oz Feingewicht"
       bullion_face_value: "Nennwert %{value}: Die Münze wird nicht darunter bewertet, sofern ein für die Umrechnung nötiger Wechselkurs vorliegt."
@@ -133,6 +128,8 @@ de:
       opening: "Vor dem ersten Trade gehalten"
       unknown: "Preis pro Anteil unbekannt"
       per_unit: "%{amount} pro Anteil"
+      per_unit_pieces: "%{amount} pro Stück"
+      unknown_pieces: "Preis pro Stück unbekannt"
       total_cost_label: "Gesamtkosten dieser Tranche"
       total_cost_hint: "Was die gesamte Tranche beim Erwerb gekostet hat. Wenn du ihren Trade löschst, werden die Tranche und die von dir gesetzten Kosten entfernt."
       save: "Speichern"

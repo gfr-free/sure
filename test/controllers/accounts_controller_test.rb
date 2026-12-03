@@ -777,7 +777,7 @@ class AccountsControllerTest < ActionDispatch::IntegrationTest
   test "show filter menu leaves out the review status, which the activity search does not apply" do
     @user.update!(preferences: (@user.preferences || {}).merge("preview_features_enabled" => true))
 
-    get account_url(@account)
+    get activity_filters_account_url(@account), headers: { "Turbo-Frame" => "account-activity-filter-menu" }
 
     assert_response :success
     assert_select "#transaction-filters-menu button[data-id=?]", "category_filter", count: 1

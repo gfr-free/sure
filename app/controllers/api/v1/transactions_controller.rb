@@ -295,8 +295,7 @@ class Api::V1::TransactionsController < Api::V1::BaseController
         },
         accessible_account_ids:,
         budget: requested_budget,
-        include_split_parents: boolean_filter_param(:exclude_split_parents) != true,
-        search_merchant_names: true
+        include_split_parents: boolean_filter_param(:exclude_split_parents) != true
       )
     end
 

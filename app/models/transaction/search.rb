@@ -216,7 +216,7 @@ class Transaction::Search
   # inflow (amount < 0) or outflow (amount > 0), transfers included, unlike `types`.
   attribute :nature, :string
 
-  attr_reader :family, :accessible_account_ids, :budget, :include_split_parents, :search_merchant_names
+  attr_reader :family, :accessible_account_ids, :budget, :include_split_parents
 
   # The keywords are the caller's options, kept out of `filters` because
   # callers pass user input there.
@@ -224,14 +224,12 @@ class Transaction::Search
   # (Budget#reportable_transactions): the caller has checked it is viewable and
   # set its current_user.
   # `include_split_parents` lists split parents next to their children; the
-  # web list never does. `search_merchant_names` makes `search` match the
-  # merchant name too.
-  def initialize(family, filters: {}, accessible_account_ids: nil, budget: nil, include_split_parents: false, search_merchant_names: false)
+  # web list never does.
+  def initialize(family, filters: {}, accessible_account_ids: nil, budget: nil, include_split_parents: false)
     @family = family
     @accessible_account_ids = accessible_account_ids
     @budget = budget
     @include_split_parents = include_split_parents
-    @search_merchant_names = search_merchant_names
     super(filters)
   end
 
@@ -278,7 +276,8 @@ class Transaction::Search
       # deploy, disagreeing with the (uncached) transactions_scope list
       # until entries_cache_version next changes for that family.
       # v4: Totals gained excluded_scheduled_count.
-      Rails.cache.fetch("transaction_search_totals/v5/#{ExchangeRate::CONVERSION_CACHE_VERSION}/#{cache_key_base}") do
+      # v6: The search text matches merchant names, word by word.
+      Rails.cache.fetch("transaction_search_totals/v6/#{ExchangeRate::CONVERSION_CACHE_VERSION}/#{cache_key_base}") do
         scope = transactions_scope
         excluded_scheduled_count = 0
 
@@ -360,12 +359,13 @@ class Transaction::Search
       Digest::SHA256.hexdigest(attributes.sort.to_h.to_json), # cached by filters
       family.entries_cache_version,
       family.accounts_status_version, # disabling or deleting an account changes which entries count
+      (family.transaction_merchants_version if search.present? || merchants.present?),
+      (family.tags_version if tags.present?),
       ExchangeRate.updated_at_version, # a rate stored later can complete the totals
       Digest::SHA256.hexdigest(family.tax_advantaged_account_ids.sort.to_json), # stable across processes
       accessible_account_ids ? Digest::SHA256.hexdigest(accessible_account_ids.sort.to_json) : "all",
       budget_cache_key,
       include_split_parents,
-      search_merchant_names,
       Date.current # totals exclude scheduled entries as of "today" -- must roll over daily
     ].join("/")
   end
@@ -391,10 +391,7 @@ class Transaction::Search
     end
 
     def apply_search_filter(query)
-      return EntrySearch.apply_search_filter(query, search) unless search_merchant_names && search.present?
-
-      EntrySearch.apply_search_filter(query.joins(MERCHANTS_JOIN), search,
-        columns: [ *EntrySearch::SEARCH_COLUMNS, "merchants.name" ])
+      EntrySearch.apply_search_filter(query, search)
     end
 
     def apply_id_filters(query)

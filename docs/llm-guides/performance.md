@@ -27,7 +27,9 @@ same SQL statement runs more than twice from the same line of code.
 - **Load once per request.** Read the accounts the user may see from
   `Current.accessible_accounts` instead of calling
   `Current.user.accessible_accounts` again in each helper or partial. A loaded
-  relation filtered in Ruby costs no further query.
+  relation filtered in Ruby costs no further query; `pluck` on it reads the
+  loaded rows. `test/architecture/accessible_accounts_usage_test.rb` flags
+  ids, lists and membership checks read from `Current.user.accessible_accounts`.
 - **Preload rows' associations.** A partial rendered per row must not query; the
   controller or query object preloads what the row shows. Methods a row calls
   (counts, lists of linked accounts) read a loaded association in memory

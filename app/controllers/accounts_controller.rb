@@ -15,7 +15,7 @@ class AccountsController < ApplicationController
     .freeze
 
   def index
-    @accessible_account_ids = Current.user.accessible_accounts.pluck(:id)
+    @accessible_account_ids = accessible_accounts.pluck(:id)
     @manual_accounts = family.accounts
           .listable_manual
           .where(id: @accessible_account_ids)
@@ -76,7 +76,7 @@ class AccountsController < ApplicationController
     # separately, a render crossing midnight shows a chart projecting from one
     # date beside a table shaded against another.
     @as_of = Date.current
-    @accessible_account_ids = Current.user.accessible_accounts.pluck(:id).to_set
+    @accessible_account_ids = accessible_accounts.pluck(:id).to_set
     @reconciliation_indicator = if Current.family.manual_reconciliation?
       Account::ReconciliationIndicator.for_accounts([ @account ])[@account.id]
     end

@@ -303,7 +303,7 @@ class RecurringTransactionsController < ApplicationController
     # actually reach.
     def declare_candidates(income:)
       identifier = RecurringTransaction::Identifier.new(Current.family)
-      accessible_ids = Current.user.accessible_accounts.pluck(:id)
+      accessible_ids = accessible_accounts.pluck(:id)
 
       patterns = if income
         # Already sorted heaviest-source-first, so the paycheck leads.

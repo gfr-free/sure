@@ -196,7 +196,7 @@ class PagesController < ApplicationController
               # TransactionsController's default (account_ids absent) scopes
               # to this broader set, not `accounts`, so the view needs it to
               # know when the drill-down links can safely omit account_ids.
-              accessible_account_ids: Current.user.accessible_accounts.pluck(:id).map(&:to_s),
+              accessible_account_ids: accessible_accounts.pluck(:id).map(&:to_s),
               view_params: @dashboard_view_params,
               col_span: section_layout("money_flow")[:col_span]
             },
@@ -240,7 +240,7 @@ class PagesController < ApplicationController
             locals: {
               cashflow_data: build_cashflow_donut_data(dashboard_month_param(:cashflow_month), dashboard_account_ids_param(:cashflow_account_ids, accounts), accounts),
               accounts: accounts,
-              accessible_account_ids: Current.user.accessible_accounts.pluck(:id).map(&:to_s),
+              accessible_account_ids: accessible_accounts.pluck(:id).map(&:to_s),
               view_params: @dashboard_view_params
             },
             # Stays visible with no data so the month picker can lead back out.

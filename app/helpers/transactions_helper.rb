@@ -249,7 +249,7 @@ module TransactionsHelper
   # The dashboard drill-down filters by account id, so its filter chips name
   # the account rather than print the id. Memoized per request like the above.
   def transaction_filter_account_name(account_id)
-    @transaction_filter_account_names ||= Current.user.accessible_accounts.pluck(:id, :name).to_h
+    @transaction_filter_account_names ||= Current.accessible_accounts.pluck(:id, :name).to_h
     @transaction_filter_account_names.fetch(account_id, account_id)
   end
 

@@ -30,7 +30,7 @@ module CategoriesHelper
     visible = if accessible_account_ids
       accessible_account_ids.include?(from_account_id)
     else
-      Current.user.present? && Current.user.accessible_accounts.exists?(id: from_account_id)
+      Current.user.present? && Current.accessible_accounts.any? { |account| account.id == from_account_id }
     end
     return unless visible
 

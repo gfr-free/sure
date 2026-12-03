@@ -11,7 +11,7 @@ class MerchantsController < ApplicationController
       [ @merchant.name, nil ]
     ]
 
-    @accessible_account_ids = Current.user.accessible_accounts.pluck(:id)
+    @accessible_account_ids = accessible_accounts.pluck(:id)
     @search = merchant_search
     if @q[:types].blank? || @q[:types].include?("expense")
       @expense_totals = merchant_search(types: [ "expense" ]).totals

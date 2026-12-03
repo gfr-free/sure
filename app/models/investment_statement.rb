@@ -1007,11 +1007,10 @@ class InvestmentStatement
     # count catches a removal; the timestamp catches a confirmation.
     def transfers_version(account_ids)
       leg_ids = Entry.where(account_id: account_ids, entryable_type: "Transaction").select(:entryable_id)
-      count, max_at = Transfer
+      Transfer
         .where(inflow_transaction_id: leg_ids)
         .or(Transfer.where(outflow_transaction_id: leg_ids))
-        .pick(Arel.sql("count(*)"), Arel.sql("max(transfers.updated_at)"))
-      "#{count}-#{max_at&.to_f}"
+        .data_version
     end
 
     def monetizable_currency

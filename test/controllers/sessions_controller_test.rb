@@ -732,9 +732,10 @@ class SessionsControllerTest < ActionDispatch::IntegrationTest
     get "/auth/openid_connect/callback"
     session_record = @user.sessions.order(:created_at).last
 
-    ProviderLoader.stubs(:load_providers).returns([
-      { name: oidc_identity.provider, strategy: "openid_connect", issuer: "https://idp.example.com" }
-    ])
+    # Logout may resolve the provider through either list.
+    providers = [ { name: oidc_identity.provider, strategy: "openid_connect", issuer: "https://idp.example.com" } ]
+    ProviderLoader.stubs(:load_providers).returns(providers)
+    AuthConfig.stubs(:sso_providers).returns(providers)
     stub_request(:get, "https://idp.example.com/.well-known/openid-configuration")
       .to_return(status: 200, body: { end_session_endpoint: "https://idp.example.com/logout" }.to_json)
 

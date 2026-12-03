@@ -205,6 +205,77 @@ class ProviderMerchant::EnhancerTest < ActiveSupport::TestCase
     assert_equal "https://coinstats.app/binance.png", merchant.logo_url
   end
 
+  # Most merchants without a website are people from bank transfers. Their names
+  # must not go to the LLM again on every run when it never finds a website.
+  test "does not ask again about a merchant the LLM found no website for" do
+    merchant = ProviderMerchant.create!(source: "lunchflow", name: "Jane Doe", provider_merchant_id: "lf_jane")
+    create_transaction(account: @account, name: "Transfer from Jane Doe", merchant: merchant)
+
+    @llm_provider.expects(:enhance_provider_merchants)
+      .returns(provider_success_response([ EnhancedMerchant.new(merchant_id: merchant.id, business_url: nil) ])).once
+
+    freeze_time do
+      ProviderMerchant::Enhancer.new(@family).enhance
+      assert merchant.reload.website_lookup_not_found?
+      assert_equal Time.current, merchant.website_lookup_attempted_at
+    end
+
+    assert_empty ProviderMerchant::Enhancer.new(@family).batches
+    ProviderMerchant::Enhancer.new(@family).enhance # the expectation above allows only one call
+  end
+
+  # Weaker models (e.g. local ones behind an OpenAI-compatible endpoint) may
+  # answer only part of the batch; a merchant they skipped was never judged.
+  test "records found, and keeps a merchant left out of the answer due" do
+    answered, omitted = %w[Shop Other].map do |name|
+      ProviderMerchant.create!(source: "lunchflow", name: name, provider_merchant_id: "lf_#{name}").tap do |merchant|
+        create_transaction(account: @account, name: name, merchant: merchant)
+      end
+    end
+
+    @llm_provider.expects(:enhance_provider_merchants)
+      .returns(provider_success_response([ EnhancedMerchant.new(merchant_id: answered.id, business_url: "shop.com") ])).once
+
+    ProviderMerchant::Enhancer.new(@family).enhance
+
+    assert_equal "shop.com", answered.reload.website_url
+    assert answered.website_lookup_found?
+    assert_not_nil answered.website_lookup_attempted_at
+    assert omitted.reload.website_lookup_failed?
+    assert_equal [ omitted.id ], ProviderMerchant::Enhancer.new(@family).batches.flatten & [ answered.id, omitted.id ]
+  end
+
+  test "asks again once the retry period has passed" do
+    merchant = ProviderMerchant.create!(source: "lunchflow", name: "New Cafe", provider_merchant_id: "lf_cafe")
+    create_transaction(account: @account, name: "New Cafe", merchant: merchant)
+
+    merchant.update_columns(website_lookup_status: "not_found", website_lookup_attempted_at: (ProviderMerchant::WEBSITE_LOOKUP_RETRY_AFTER - 1.day).ago)
+    assert_empty ProviderMerchant::Enhancer.new(@family).batches
+
+    merchant.update_column(:website_lookup_attempted_at, (ProviderMerchant::WEBSITE_LOOKUP_RETRY_AFTER + 1.day).ago)
+    @llm_provider.expects(:enhance_provider_merchants)
+      .returns(provider_success_response([ EnhancedMerchant.new(merchant_id: merchant.id, business_url: "newcafe.com") ])).once
+
+    assert_equal 1, ProviderMerchant::Enhancer.new(@family).enhance[:enhanced]
+    assert_equal "newcafe.com", merchant.reload.website_url
+    assert merchant.website_lookup_found?
+  end
+
+  # A failed call (e.g. an expired API key) says nothing about the merchants,
+  # so they are recorded as failed but stay due.
+  test "a failed LLM call records failed and keeps merchants due" do
+    merchant = ProviderMerchant.create!(source: "lunchflow", name: "Walmart", provider_merchant_id: "lf_walmart")
+    create_transaction(account: @account, name: "Walmart purchase", merchant: merchant)
+
+    @llm_provider.expects(:enhance_provider_merchants).returns(provider_error_response(StandardError.new("expired key"))).once
+
+    ProviderMerchant::Enhancer.new(@family).enhance
+
+    assert merchant.reload.website_lookup_failed?
+    assert_not_nil merchant.website_lookup_attempted_at
+    assert_includes ProviderMerchant::Enhancer.new(@family).batches.flatten, merchant.id
+  end
+
   private
     EnhancedMerchant = Provider::LlmConcept::EnhancedMerchant
 end

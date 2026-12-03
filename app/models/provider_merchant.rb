@@ -50,6 +50,28 @@ class ProviderMerchant < Merchant
   # from a provider or the LLM before Brandfetch was configured.
   scope :missing_logo, -> { where.not(website_url: [ nil, "" ]).where(logo_url: [ nil, "" ]) }
 
+  # Outcome of the last LLM website lookup, whichever LLM provider ran it:
+  #   found     - the LLM returned a website
+  #   not_found - the LLM answered that it knows no website for this name
+  #   failed    - the call failed, or the answer left this merchant out
+  # nil means the LLM was never asked, e.g. because the provider supplied the website.
+  enum :website_lookup_status, { found: "found", not_found: "not_found", failed: "failed" }, prefix: :website_lookup
+
+  # How long a not_found merchant is left out of enhancement. Most of these are
+  # people (bank transfers), whose names would otherwise go to the LLM again on
+  # every run without ever producing a website. A failed lookup says nothing
+  # about the merchant, so it does not hold the merchant back.
+  WEBSITE_LOOKUP_RETRY_AFTER = 90.days
+
+  # Merchants without a website that are not held back by a recent not_found.
+  scope :website_lookup_due, -> {
+    where(website_url: [ nil, "" ])
+      .where(
+        "merchants.website_lookup_status IS DISTINCT FROM 'not_found' OR merchants.website_lookup_attempted_at IS NULL OR merchants.website_lookup_attempted_at < ?",
+        WEBSITE_LOOKUP_RETRY_AFTER.ago
+      )
+  }
+
   # Generates Brandfetch logos for merchants in the current scope that have a
   # website but no logo. Needs no LLM. Returns the number of logos generated.
   def self.backfill_logos

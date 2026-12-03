@@ -31,7 +31,7 @@ class FamilyMerchantsController < ApplicationController
     assigned_ids = @all_provider_merchants.pluck(:id)
     @unlinked_merchants = ProviderMerchant.where(id: recently_unlinked_ids - assigned_ids).alphabetically
 
-    @enhanceable_count = @all_provider_merchants.where(website_url: [ nil, "" ]).count
+    @enhanceable_count = @all_provider_merchants.merge(ProviderMerchant.website_lookup_due).count
     @llm_available = Ai.available?(:enhance_merchants, family: Current.family, user: Current.user)
 
     @pagy_family_merchants, @family_merchants = pagy(family_scope.with_attached_logo, page_param: :family_page, limit: safe_per_page)

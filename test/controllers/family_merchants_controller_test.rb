@@ -233,4 +233,20 @@ class FamilyMerchantsControllerTest < ActionDispatch::IntegrationTest
     get family_merchants_path
     assert_not_includes response.body, enhance_family_merchants_path
   end
+
+  # The button would otherwise offer a run that sends nothing, because the
+  # enhancer skips merchants the LLM was asked about recently.
+  test "the Enhance button ignores merchants the LLM was asked about recently" do
+    use_ai_routes
+    merchant = ProviderMerchant.create!(name: "Jane Doe", source: "plaid")
+    transactions(:one).update_columns(merchant_id: merchant.id)
+    ProviderMerchant.where(website_url: [ nil, "" ]).update_all(website_lookup_status: "not_found", website_lookup_attempted_at: 1.day.ago)
+
+    get family_merchants_path
+    assert_not_includes response.body, enhance_family_merchants_path
+
+    merchant.update_column(:website_lookup_attempted_at, (ProviderMerchant::WEBSITE_LOOKUP_RETRY_AFTER + 1.day).ago)
+    get family_merchants_path
+    assert_includes response.body, enhance_family_merchants_path
+  end
 end

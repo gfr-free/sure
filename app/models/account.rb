@@ -1,5 +1,5 @@
 class Account < ApplicationRecord
-  include AASM, Syncable, Monetizable, Chartable, Linkable, Enrichable, Anchorable, Reconcileable, TaxTreatable, Liquidity, Logoable
+  include AASM, Syncable, Monetizable, Chartable, Linkable, Enrichable, Anchorable, BalanceFromTransactions, Reconcileable, TaxTreatable, Liquidity, Logoable
 
   before_validation :assign_default_owner, if: -> { owner_id.blank? }
 

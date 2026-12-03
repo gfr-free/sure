@@ -86,10 +86,8 @@ class AccountsController < ApplicationController
     entries = @account.entries.excluding_split_parents.search(@q.except(:balance_updates), family).reverse_chronological
       .includes(:entryable, account: [ :account_providers, :plaid_account, :simplefin_account ])
     entries = entries.excluding_balance_updates unless show_balance_updates?
-    if statement_tab_active?
-      build_statement_tab_data
-      return render_statement_tab_frame if statement_tab_frame_request?
-    end
+    build_statement_tab_data if statement_tab_active?
+    return render_deferred_tab_frame if deferred_tab_frame_request?
 
     # Only for a response that will actually show the chart card. The payload
     # runs the schedule and the projection; a Turbo frame request for the
@@ -568,22 +566,19 @@ class AccountsController < ApplicationController
         permission.in?([ :owner, :full_control ])
     end
 
-    def statement_tab_frame_request?
-      turbo_frame_request? && request.headers["Turbo-Frame"] == helpers.dom_id(@account, :statements_tab)
+    # A tab of the account page that loads when first shown (see
+    # UI::AccountPage::DEFERRED_TABS) asks for its frame alone; the rest of
+    # the page is not built for it.
+    def deferred_tab_frame_request?
+      turbo_frame_request? && @tab.present? &&
+        request.headers["Turbo-Frame"] == UI::AccountPage.tab_frame_id(@account, @tab)
     end
 
-    def render_statement_tab_frame
-      render partial: "accounts/show/statements_frame", locals: statement_tab_locals, layout: false
-    end
-
-    def statement_tab_locals
-      {
-        account: @account,
-        coverage: @statement_coverage,
-        statements: @account_statements,
-        reconciliation_statuses: @statement_reconciliation_statuses,
-        can_manage_statements: @can_manage_statements
-      }
+    def render_deferred_tab_frame
+      render UI::AccountPage.new(account: @account, as_of: @as_of, active_tab: @tab, frame_tab: @tab,
+                                 statement_coverage: @statement_coverage, statements: @account_statements || [],
+                                 reconciliation_statuses: @statement_reconciliation_statuses || {},
+                                 can_manage_statements: @can_manage_statements), layout: false
     end
 
     def statement_tab_active?

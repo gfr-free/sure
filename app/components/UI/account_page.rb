@@ -1,4 +1,10 @@
 class UI::AccountPage < ApplicationComponent
+  # Tabs built only when first shown, unless the page opens on them: each sits
+  # in a lazy frame that the controller answers with that tab alone. Add a tab
+  # here when it is costly to build and has no form or link that must reach
+  # outside it (the Extra repayments form updates the chart, so it stays).
+  DEFERRED_TABS = %i[schedule statements].freeze
+
   attr_reader :account, :chart_view, :chart_period, :loan_chart, :as_of, :statement_coverage, :statements,
               :reconciliation_statuses, :reconciliation_indicator, :can_manage_statements
 
@@ -12,10 +18,14 @@ class UI::AccountPage < ApplicationComponent
   # `extra_repayment` is the Extra repayments tab's Loan::ExtraRepayment, and
   # `loan_extra_projection` the projection with it applied, on the same
   # `as_of`; nil when no extra applies.
+  # `frame_tab` renders only that tab's frame: the answer to the frame a
+  # deferred tab requests when it is first shown.
   def initialize(account:, chart_view: nil, chart_period: nil, loan_chart: nil, as_of: Date.current, active_tab: nil,
                  statement_coverage: nil, statements: [], reconciliation_statuses: {}, reconciliation_indicator: nil,
-                 can_manage_statements: false, loan_projection: nil, loan_extra_projection: nil, extra_repayment: nil)
+                 can_manage_statements: false, loan_projection: nil, loan_extra_projection: nil, extra_repayment: nil,
+                 frame_tab: nil)
     @account = account
+    @frame_tab = frame_tab&.to_sym
     @chart_view = chart_view
     @chart_period = chart_period
     @loan_chart = loan_chart
@@ -109,7 +119,31 @@ class UI::AccountPage < ApplicationComponent
     activity_feed? ? activity_feed.q : {}
   end
 
+  def self.tab_frame_id(account, tab)
+    ActionView::RecordIdentifier.dom_id(account, :"#{tab}_tab")
+  end
+
+  # The tab the controller asked this page to render alone, when the page has it.
+  def frame_tab
+    @frame_tab if @frame_tab.in?(tabs) && @frame_tab.in?(DEFERRED_TABS)
+  end
+
+  def frame_request?
+    @frame_tab.present?
+  end
+
   def tab_content_for(tab)
+    return tab_body_for(tab) unless tab.in?(DEFERRED_TABS)
+
+    frame_id = self.class.tab_frame_id(account, tab)
+    if tab == active_tab || tab == frame_tab
+      turbo_frame_tag(frame_id) { tab_body_for(tab) }
+    else
+      turbo_frame_tag frame_id, src: helpers.account_path(account, tab: tab), loading: :lazy
+    end
+  end
+
+  def tab_body_for(tab)
     case tab
     when :activity
       activity_feed
@@ -130,32 +164,9 @@ class UI::AccountPage < ApplicationComponent
              account: account, projection: loan_projection, extra_projection: @loan_extra_projection,
              extra_repayment: extra_repayment
     when :statements
-      render_statement_tab
+      render "accounts/show/statements", account: account, coverage: statement_coverage, statements: statements,
+             reconciliation_statuses: reconciliation_statuses, can_manage_statements: can_manage_statements
     end
-  end
-
-  def render_statement_tab
-    return render "accounts/show/statements_frame", **statement_tab_locals if statement_tab_loaded?
-
-    turbo_frame_tag statement_tab_frame_id, src: helpers.account_path(account, tab: "statements"), loading: :lazy
-  end
-
-  def statement_tab_loaded?
-    statement_coverage.present?
-  end
-
-  def statement_tab_frame_id
-    dom_id(account, :statements_tab)
-  end
-
-  def statement_tab_locals
-    {
-      account: account,
-      coverage: statement_coverage,
-      statements: statements,
-      reconciliation_statuses: reconciliation_statuses,
-      can_manage_statements: can_manage_statements
-    }
   end
 
   private

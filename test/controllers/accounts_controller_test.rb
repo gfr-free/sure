@@ -1770,10 +1770,43 @@ class AccountsControllerTest < ActionDispatch::IntegrationTest
     projection = loan_account.loan.payoff_projection(as_of: Date.current)
     Loan.any_instance.expects(:payoff_projection).once.returns(projection)
 
-    get account_url(loan_account)
+    get account_url(loan_account, tab: "schedule")
 
     assert_response :success
     assert_includes response.body, I18n.t("loans.tabs.schedule.forecasted_payoff_date")
+  end
+
+  test "a loan account page loads the Schedule tab when it is first shown" do
+    loan_account = accounts(:loan)
+    frame_id = dom_id(loan_account, :schedule_tab)
+
+    get account_url(loan_account)
+
+    assert_response :success
+    assert_select "turbo-frame##{frame_id}[loading=lazy][src=?]", account_path(loan_account, tab: "schedule")
+    assert_not_includes response.body, I18n.t("loans.tabs.schedule.forecasted_payoff_date")
+  end
+
+  test "the Schedule tab's frame request renders that tab alone" do
+    loan_account = accounts(:loan)
+    frame_id = dom_id(loan_account, :schedule_tab)
+
+    get account_url(loan_account, tab: "schedule"), headers: { "Turbo-Frame" => frame_id }
+
+    assert_response :success
+    assert_select "turbo-frame##{frame_id}", count: 1
+    assert_includes response.body, I18n.t("loans.tabs.schedule.forecasted_payoff_date")
+    assert_select "turbo-frame##{dom_id(loan_account, :container)}", count: 0
+    assert_select "[data-testid='account-details']", count: 0
+  end
+
+  test "a deferred tab's frame request for an account without that tab renders no tab" do
+    frame_id = dom_id(@account, :schedule_tab)
+
+    get account_url(@account, tab: "schedule"), headers: { "Turbo-Frame" => frame_id }
+
+    assert_response :success
+    assert_not_includes response.body, I18n.t("loans.tabs.schedule.forecasted_payoff_date")
   end
 
   test "remembers selected per_page across account navigation" do

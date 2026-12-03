@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_24_120000) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_27_120000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -705,7 +705,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_24_120000) do
     t.date "date"
     t.uuid "entryable_id"
     t.string "entryable_type"
-    t.boolean "excluded", default: false
+    t.boolean "excluded", default: false, null: false
     t.string "external_id"
     t.string "idempotency_key"
     t.uuid "import_id"
@@ -818,6 +818,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_24_120000) do
     t.date "first_provider_rate_on"
     t.string "from_currency", null: false
     t.string "provider_name"
+    t.boolean "quoted_directly", default: false, null: false
     t.string "to_currency", null: false
     t.datetime "updated_at", null: false
     t.index ["from_currency", "to_currency"], name: "index_exchange_rate_pairs_on_pair_unique", unique: true
@@ -1835,6 +1836,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_24_120000) do
     t.datetime "revoked_at"
     t.string "scopes", default: "", null: false
     t.string "token", null: false
+    t.string "code_challenge"
+    t.string "code_challenge_method"
     t.index ["application_id"], name: "index_oauth_access_grants_on_application_id"
     t.index ["resource_owner_id"], name: "index_oauth_access_grants_on_resource_owner_id"
     t.index ["token"], name: "index_oauth_access_grants_on_token", unique: true
@@ -2107,6 +2110,34 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_24_120000) do
     t.datetime "updated_at", null: false
     t.index ["family_id"], name: "index_questrade_items_on_family_id"
     t.index ["status"], name: "index_questrade_items_on_status"
+  end
+
+  create_table "receipts", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "family_id", null: false
+    t.uuid "uploaded_by_id"
+    t.uuid "transaction_id"
+    t.string "source", default: "web", null: false
+    t.string "extraction_status", default: "pending", null: false
+    t.string "extraction_error", limit: 100
+    t.string "filename", limit: 255, null: false
+    t.string "content_type", limit: 100, null: false
+    t.bigint "byte_size", null: false
+    t.string "content_sha256", limit: 64, null: false
+    t.string "merchant_name", limit: 200
+    t.date "date"
+    t.decimal "amount", precision: 19, scale: 4
+    t.string "currency", limit: 3
+    t.jsonb "field_sources", default: {}, null: false
+    t.text "raw_text"
+    t.boolean "created_transaction", default: false, null: false
+    t.datetime "linked_at"
+    t.datetime "dismissed_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["family_id"], name: "index_receipts_on_family_id"
+    t.index ["transaction_id"], name: "index_receipts_on_transaction_id"
+    t.index ["uploaded_by_id", "content_sha256"], name: "index_receipts_on_uploaded_by_id_and_content_sha256", unique: true
+    t.index ["uploaded_by_id", "created_at"], name: "index_receipts_on_uploaded_by_id_and_created_at"
   end
 
   create_table "recurrence_rules", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -2438,6 +2469,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_24_120000) do
   end
 
   create_table "security_prices", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.boolean "carried_forward", default: false, null: false
     t.datetime "created_at", null: false
     t.string "currency", default: "USD", null: false
     t.date "date", null: false
@@ -2586,6 +2618,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_24_120000) do
     t.string "account_number"
     t.string "account_status"
     t.string "account_type"
+    t.boolean "activities_fetch_failed", default: false, null: false
     t.boolean "activities_fetch_pending", default: false
     t.string "brokerage_name"
     t.decimal "cash_balance", precision: 19, scale: 4
@@ -2595,6 +2628,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_24_120000) do
     t.jsonb "institution_metadata"
     t.datetime "last_activities_sync"
     t.datetime "last_holdings_sync"
+    t.datetime "liability_signs_fixed_at"
     t.string "name"
     t.string "provider"
     t.jsonb "raw_activities_payload", default: []
@@ -3293,7 +3327,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_24_120000) do
   add_foreign_key "import_sessions", "families"
   add_foreign_key "import_source_mappings", "families"
   add_foreign_key "import_source_mappings", "import_sessions", column: ["import_session_id", "family_id"], primary_key: ["id", "family_id"], name: "fk_import_source_mappings_session_family", on_delete: :cascade
-  add_foreign_key "imports", "account_statements", on_delete: :nullify
+  add_foreign_key "imports", "account_statements"
   add_foreign_key "imports", "families"
   add_foreign_key "imports", "import_sessions", column: ["import_session_id", "family_id"], primary_key: ["id", "family_id"], name: "fk_imports_session_family", on_delete: :cascade
   add_foreign_key "indexa_capital_accounts", "indexa_capital_items"
@@ -3329,6 +3363,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_24_120000) do
   add_foreign_key "push_subscriptions", "users"
   add_foreign_key "questrade_accounts", "questrade_items"
   add_foreign_key "questrade_items", "families"
+  add_foreign_key "receipts", "families"
+  add_foreign_key "receipts", "transactions", on_delete: :nullify
+  add_foreign_key "receipts", "users", column: "uploaded_by_id", on_delete: :nullify
   add_foreign_key "recurrence_rules", "recurring_transactions", on_delete: :cascade
   add_foreign_key "recurring_allocations", "entries", on_delete: :nullify
   add_foreign_key "recurring_allocations", "recurring_occurrences", column: ["recurring_occurrence_id", "currency"], primary_key: ["id", "currency"], name: "fk_recurring_allocations_currency_matches_occurrence", on_delete: :cascade

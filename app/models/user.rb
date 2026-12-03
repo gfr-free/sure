@@ -31,6 +31,9 @@ class User < ApplicationRecord
   has_many :web_push_subscriptions, dependent: :destroy
   has_many :webauthn_credentials, dependent: :destroy
   has_many :mobile_devices, dependent: :destroy
+  # Receipts are private to their uploader, so nobody else could manage or
+  # delete them once the uploader is gone; copies on transactions stay.
+  has_many :uploaded_receipts, class_name: "Receipt", foreign_key: :uploaded_by_id, inverse_of: :uploaded_by, dependent: :destroy
   has_many :invitations, foreign_key: :inviter_id, dependent: :destroy
   has_many :impersonator_support_sessions, class_name: "ImpersonationSession", foreign_key: :impersonator_id, dependent: :destroy
   has_many :impersonated_support_sessions, class_name: "ImpersonationSession", foreign_key: :impersonated_id, dependent: :destroy
@@ -460,6 +463,7 @@ class User < ApplicationRecord
       accounts_to_move.each(&:lock!)
 
       account_shares.delete_all
+      old_family_id = family_id
 
       update!(family: new_family, role: role, default_account: moving_default_account ? default_account : nil)
 
@@ -468,6 +472,8 @@ class User < ApplicationRecord
       end
 
       AccountStatement.where(account: accounts_to_move).update_all(family_id: new_family.id, updated_at: Time.current) if accounts_to_move.any?
+
+      move_uploaded_receipts!(from_family_id: old_family_id, to: new_family, moved_account_ids: accounts_to_move.map(&:id))
 
       provider_items_to_move.each do |provider_item|
         if provider_item.is_a?(FinancekitItem)
@@ -489,6 +495,23 @@ class User < ApplicationRecord
 
       new_family.auto_share_existing_accounts_with(self)
     end
+  end
+
+  # Receipts are private to their uploader, so they follow the user. A link to
+  # a transaction left behind in the old family is dropped; that transaction
+  # keeps its own copy of the file.
+  def move_uploaded_receipts!(from_family_id:, to:, moved_account_ids:)
+    receipts = Receipt.where(uploaded_by_id: id, family_id: from_family_id)
+    moved_transactions = Transaction.joins(:entry).where(entries: { account_id: moved_account_ids }).select(:id)
+    now = Time.current
+
+    receipts.where.not(transaction_id: nil).where.not(transaction_id: moved_transactions)
+            .update_all(transaction_id: nil, linked_at: nil, created_transaction: false, updated_at: now)
+    receipts.update_all(family_id: to.id, updated_at: now)
+
+    # Other members' receipts stay behind, so their links to moved accounts go.
+    Receipt.where(family_id: from_family_id).where.not(uploaded_by_id: id).where(transaction_id: moved_transactions)
+           .update_all(transaction_id: nil, linked_at: nil, created_transaction: false, updated_at: now)
   end
 
   def provider_items_for_transfer(accounts_to_move)
@@ -703,6 +726,60 @@ class User < ApplicationRecord
 
   def account_order
     AccountOrder.find(default_account_order) || AccountOrder.default
+  end
+
+  # Answers to onboarding's Tools/AI step: where the user is coming from and
+  # how they want AI. They don't import anything or configure a provider.
+  ONBOARDING_TOOLS = %w[
+    actual_budget banktivity copilot_money firefly_iii gnucash lunch_money maybe
+    monarch_money money_manager_ex moneywiz pocketsmith quicken_classic quicken_simplifi ynab other
+  ].freeze
+  ONBOARDING_NO_TOOLS = "nothing_yet".freeze
+  ONBOARDING_AI_MODES = %w[none builtin external].freeze
+  ONBOARDING_OTHER_TOOL_MAX_LENGTH = 80
+
+  def onboarding_tools
+    tools = preferences&.dig("onboarding_tools")
+    tools.is_a?(Array) ? tools : []
+  end
+
+  def onboarding_other_tool
+    preferences&.dig("onboarding_other_tool").presence
+  end
+
+  # The saved answer, unless the AI switch has changed since: then the switch wins, so
+  # resubmitting the step without touching it never turns AI (or household consent) on or off.
+  def onboarding_ai_mode
+    mode = preferences&.dig("onboarding_ai_mode")
+    current = ai_enabled ? "builtin" : "none"
+    return current unless ONBOARDING_AI_MODES.include?(mode)
+
+    (mode != "none") == ai_enabled ? mode : current
+  end
+
+  # "Nothing yet" excludes every other tool and unknown values are dropped.
+  # Built-in and external AI enable this user's AI features; only no AI turns them off.
+  # The household's assistant settings still select the conversation backend.
+  # For an admin that switch is also the household's AI consent (Family#ai_consented?).
+  # Guests always have AI on, so they aren't asked.
+  # rendered_ai_mode is the choice the page showed: when the user left it as it was,
+  # the AI switch stays as it is now, even if it changed after the page rendered.
+  def save_onboarding_tools_and_ai(tools:, other_tool:, ai_mode:, rendered_ai_mode: nil)
+    chosen = Array(tools).map(&:to_s)
+    chosen = chosen.include?(ONBOARDING_NO_TOOLS) ? [ ONBOARDING_NO_TOOLS ] : chosen & ONBOARDING_TOOLS
+    other = other_tool.to_s.strip.first(ONBOARDING_OTHER_TOOL_MAX_LENGTH).presence if chosen.include?("other")
+    mode = ONBOARDING_AI_MODES.include?(ai_mode.to_s) ? ai_mode.to_s : "none"
+
+    transaction do
+      with_locked_preferences do |prefs|
+        prefs["onboarding_tools"] = chosen
+        prefs["onboarding_ai_mode"] = mode unless guest?
+        other ? prefs["onboarding_other_tool"] = other : prefs.delete("onboarding_other_tool")
+      end
+      attributes = { set_onboarding_goals_at: Time.current, onboarded_at: Time.current }
+      attributes[:ai_enabled] = mode != "none" unless guest? || mode == rendered_ai_mode.to_s
+      update!(attributes)
+    end
   end
 
   # Whether the activity feed of a linked account always lists the balance

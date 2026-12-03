@@ -81,7 +81,7 @@ class Api::V1::SplitsController < Api::V1::BaseController
     render_split
   rescue NotSplit
     render_not_split
-  rescue ActiveRecord::RecordInvalid => e
+  rescue Entry::SplitPartTransferredError, ActiveRecord::RecordInvalid => e
     render_unprocessable(e.message)
   end
 
@@ -108,7 +108,7 @@ class Api::V1::SplitsController < Api::V1::BaseController
     head :no_content
   rescue NotSplit
     render_not_split
-  rescue ActiveRecord::RecordInvalid => e
+  rescue Entry::SplitPartTransferredError, ActiveRecord::RecordInvalid => e
     render_unprocessable(e.message)
   end
 
@@ -127,10 +127,6 @@ class Api::V1::SplitsController < Api::V1::BaseController
       render json: body, status:
     end
 
-
-    def ensure_read_scope
-      authorize_scope!(:read)
-    end
 
     def ensure_write_scope
       authorize_scope!(:write)

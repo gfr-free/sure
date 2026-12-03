@@ -26,8 +26,11 @@ jobs:
           ruby-version: .ruby-version
           bundler-cache: true
 
-      - name: Scan for security vulnerabilities in Ruby dependencies
+      - name: Scan Ruby application code for security vulnerabilities
         run: bin/brakeman --no-pager
+
+      - name: Audit Ruby dependencies against current advisories
+        run: bundle exec bundler-audit check --update
 
   scan_js:
     runs-on: ubuntu-24.04
@@ -142,7 +145,7 @@ jobs:
 
     steps:
       - name: Install packages
-        run: sudo apt-get update && sudo apt-get install --no-install-recommends -y curl libvips postgresql-client libpq-dev
+        run: sudo apt-get update && sudo apt-get install --no-install-recommends -y curl libvips postgresql-client libpq-dev poppler-utils tesseract-ocr tesseract-ocr-deu tesseract-ocr-eng zbar-tools
 
       - name: Checkout code
         uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
@@ -255,7 +258,7 @@ jobs:
 
     steps:
       - name: Install packages
-        run: sudo apt-get update && sudo apt-get install --no-install-recommends -y curl libvips postgresql-client libpq-dev
+        run: sudo apt-get update && sudo apt-get install --no-install-recommends -y curl libvips postgresql-client libpq-dev poppler-utils tesseract-ocr tesseract-ocr-deu tesseract-ocr-eng zbar-tools
 
       - name: Checkout code
         uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1

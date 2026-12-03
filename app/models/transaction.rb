@@ -7,6 +7,13 @@ class Transaction < ApplicationRecord
 
   has_many :taggings, as: :taggable, dependent: :destroy
   has_many :tags, through: :taggings
+  has_many :receipts, inverse_of: :linked_transaction
+
+  # Enrichment rows recording automatic category assignments (AI, Bayes),
+  # newest first; read by Transaction::CategoryProvenance.
+  has_many :auto_category_enrichments,
+    -> { where(attribute_name: "category_id", source: AUTO_CATEGORY_SOURCES).order(updated_at: :desc) },
+    class_name: "DataEnrichment", as: :enrichable
 
   # File attachments (receipts, invoices, etc.) using Active Storage
   # Supports images (JPEG, PNG, GIF, WebP) and PDFs up to 10MB each
@@ -35,6 +42,12 @@ class Transaction < ApplicationRecord
   def tag_ids=(ids)
     id_type = Tag.type_for_attribute(:id)
     super(Array(ids).uniq { |id| id_type.cast(id) || id })
+  end
+
+  # Stored on the transaction, so it outlives the receipt in the inbox; the
+  # receipt check covers transactions created before the flag existed.
+  def created_from_receipt?
+    extra["created_from_receipt"] == true || receipts.exists?(created_transaction: true)
   end
 
   def tags=(tags)
@@ -525,6 +538,16 @@ class Transaction < ApplicationRecord
     transfer ? transfer.payment? : kind == "cc_payment"
   end
 
+  # Automatic-categorization provenance for the UI, or nil when no
+  # ai/bayes enrichment was ever recorded for this transaction.
+  def category_provenance
+    # ||= alone would re-run the lookup every call for transactions with no
+    # automatic categorization history (nil is not memoized by ||=).
+    return @category_provenance if defined?(@category_provenance)
+
+    @category_provenance = Transaction::CategoryProvenance.for(self)
+  end
+
   def set_category!(category)
     if category.is_a?(String)
       category = entry.account.family.categories.find_or_create_by!(
@@ -824,7 +847,8 @@ class Transaction < ApplicationRecord
 
   private
     # Moves the pending transaction's attachments (the attachment rows themselves, so the
-    # blobs are not purged with the pending entry) and adds its tags to the posted one.
+    # blobs are not purged with the pending entry), its tags and its linked receipts
+    # to the posted one, which also keeps the note that a receipt created it.
     def carry_over_user_additions(from:, to:)
       if from.attachments.attached?
         # A blob already attached to the posted transaction would collide with the
@@ -835,6 +859,14 @@ class Transaction < ApplicationRecord
 
       new_tags = from.tags.where.not(id: to.tags.select(:id))
       to.tags << new_tags if new_tags.any?
+
+      # Receipts linked to the pending transaction follow it, so the inbox keeps
+      # pointing at the transaction that holds their copy.
+      created_from_receipt = from.created_from_receipt?
+      from.receipts.update_all(transaction_id: to.id)
+      if created_from_receipt && to.extra&.dig("created_from_receipt") != true
+        to.update_columns(extra: (to.extra || {}).merge("created_from_receipt" => true))
+      end
     end
 
     def attachment_count_after_merge(from:, to:)

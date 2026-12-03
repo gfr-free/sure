@@ -147,9 +147,10 @@ export default class extends Controller {
     this.#allowPrefetch();
     this.stopAutoscroll();
     this.cancelHold();
-    // An item still grabbed with the keyboard (e.g. the list is removed from
-    // the page) keeps the place it was moved to.
-    this.releaseKeyboardGrab();
+    // An item still grabbed with the keyboard keeps the place it was moved to
+    // when the list leaves the page. A list an outer list only moved is back
+    // in the page by now and keeps the row held (see connect).
+    if (!this.element.isConnected) this.releaseKeyboardGrab();
   }
 
   // ===== Mouse Drag Events =====

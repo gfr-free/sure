@@ -2371,6 +2371,41 @@ class AccountsControllerTest < ActionDispatch::IntegrationTest
     Rails.logger = original_rails_logger
   end
 
+  test "the sidebar rebuilds only the account group whose account changed" do
+    original_perform_caching = ActionController::Base.perform_caching
+    original_store = ActionController::Base.cache_store
+    ActionController::Base.perform_caching = true
+    ActionController::Base.cache_store = ActiveSupport::Cache::MemoryStore.new
+
+    get account_path(accounts(:depository))
+    assert_response :success
+
+    accounts(:credit_card).update!(balance: accounts(:credit_card).balance + 1)
+    @user.family.update_column(:latest_sync_completed_at, Time.current)
+
+    written = []
+    callback = ->(*, payload) { written << payload[:key].to_s if payload[:key].to_s.include?("accountable_group_v1") }
+    ActiveSupport::Notifications.subscribed(callback, "cache_write.active_support") do
+      get account_path(accounts(:depository))
+    end
+
+    assert_response :success
+    assert written.any?, "the changed group was not rebuilt"
+    assert written.all? { |key| key.include?("_credit_card/") }, "unchanged groups were rebuilt: #{written}"
+  ensure
+    ActionController::Base.perform_caching = original_perform_caching
+    ActionController::Base.cache_store = original_store
+  end
+
+  # Fragments are keyed by hand (skip_digest), so a template change must bump
+  # the key's version. Update the digest below together with that version.
+  test "the sidebar group template changes together with its cache key version" do
+    digest = Digest::SHA256.file(Rails.root.join("app/views/accounts/_accountable_group.html.erb")).hexdigest
+
+    assert_equal "f077f7e8d8bcaa00cc8a7b6a234c892917d1f3071b662550d55158218480c29b", digest,
+      "Bump accountable_group_v1 in AccountsHelper#accountable_group_cache_key and update this digest"
+  end
+
   # --- member-owned connections (issue #3579) ------------------------------
 
   test "an owner is not shown a connection carrying an account they cannot see" do

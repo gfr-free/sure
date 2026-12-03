@@ -1,5 +1,9 @@
 <%# locals: (account_group:, mobile: false, all_tab: false, open: nil, sortable: false, **args) %>
 
+<%# skip_digest: like the sidebar fragment around it, this renders DS::*
+    components the digest tracker can't follow, so the key carries its own
+    version (accountable_group_cache_key). %>
+<% cache accountable_group_cache_key(account_group, mobile: mobile, all_tab: all_tab, sortable: sortable, open: open), expires_in: 12.hours, skip_digest: true do %>
 <% copy = account_group.dom_id(tab: all_tab ? :all : nil, mobile: mobile) %>
 <div id="<%= copy %>" data-group-key="<%= account_group.key %>">
   <% is_open = open.nil? ? (account_group.accounts.any? { |account| page_active?(account_path(account)) } || Current.user.always_expanded_account_group?(account_group.key)) : open %>
@@ -132,3 +136,4 @@
     </div>
   <% end %>
 </div>
+<% end %>

@@ -128,8 +128,76 @@ class AccountsHelperTest < ActionView::TestCase
     assert_not_equal before, sidebar_key
   end
 
+  test "a sidebar group's cache key stays the same when another group's account changes" do
+    before = group_key
+
+    accounts(:credit_card).update!(balance: 4321)
+
+    assert_equal before, group_key
+  end
+
+  test "a sidebar group's cache key changes with what its rows show" do
+    account = accounts(:depository)
+    changes = {
+      balance: -> { account.update!(balance: account.balance + 1) },
+      name: -> { account.update!(name: "Renamed checking") },
+      subtype: -> { account.update!(subtype: "savings") },
+      syncing: -> { account.syncs.create!(status: "syncing") },
+      shared: -> { account.account_shares.any? ? account.account_shares.destroy_all : AccountShare.create!(account: account, user: users(:family_member), permission: "read_only") },
+      logo: -> { account.logo.attach(io: file_fixture("square-placeholder.png").open, filename: "logo.png", content_type: "image/png") },
+      sparkline: -> { account.balances.first.touch }
+    }
+
+    changes.each do |input, change|
+      before = group_key
+      change.call
+      assert_not_equal before, group_key, "#{input} did not change the key"
+    end
+  end
+
+  test "a sidebar group's cache key changes with how the group is shown" do
+    group = depository_group
+    base = { mobile: false, all_tab: false, sortable: false, open: nil }
+    key = accountable_group_cache_key(group, **base)
+
+    %i[mobile all_tab sortable].each do |option|
+      assert_not_equal key, accountable_group_cache_key(group, **base, option => true), "#{option} did not change the key"
+    end
+    assert_not_equal key, accountable_group_cache_key(group, **base, open: true)
+  end
+
+  test "a sidebar group's cache key changes when one of its accounts is open" do
+    before = group_key
+
+    request.path = "/accounts/#{accounts(:depository).id}"
+
+    assert_not_equal before, group_key
+    request.path = "/accounts/#{accounts(:credit_card).id}"
+    assert_equal before, group_key
+  end
+
+  test "a sidebar group's cache key changes with the user's settings" do
+    before = group_key
+    @user.update!(preferences: (@user.preferences || {}).merge("always_expanded_account_groups" => [ "depository" ]))
+    expanded = group_key
+    assert_not_equal before, expanded
+
+    I18n.with_locale(:de) { assert_not_equal expanded, group_key }
+    travel(1.day) { assert_not_equal expanded, group_key }
+  end
+
   private
     def sidebar_key
       account_sidebar_tabs_cache_key(family: @user.family, active_tab: "all", mobile: false)
+    end
+
+    def depository_group
+      @sidebar_sparkline_versions = nil
+      @accountable_group_rows_digests = nil
+      Family.find(@family.id).balance_sheet.account_groups.find { |group| group.accountable_type.name == "Depository" }
+    end
+
+    def group_key
+      accountable_group_cache_key(depository_group, mobile: false, all_tab: false, sortable: false, open: nil)
     end
 end

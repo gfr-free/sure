@@ -78,9 +78,64 @@ module AccountsHelper
   def sidebar_sparkline_versions(family)
     @sidebar_sparkline_versions ||= begin
       groups = family.balance_sheet.account_groups
-      Account.sparkline_versions(groups.flat_map(&:accounts).map(&:account))
-        .merge(AccountableSparkline.versions(groups.map(&:accountable_type).uniq))
+      account_versions = Account.sparkline_versions(groups.flat_map(&:accounts).map(&:account))
+      account_versions.merge(AccountableSparkline.versions(groups.map(&:accountable_type).uniq, account_versions: account_versions))
     end
+  end
+
+  # Cache key for one group in `accounts/_accountable_group.html.erb`. The
+  # sidebar fragment around it is rebuilt after every family sync, and this
+  # key lets the groups whose accounts did not change come from the cache.
+  # It is built from every value the group renders, so bump the version when
+  # the partial starts showing anything new.
+  def accountable_group_cache_key(account_group, mobile:, all_tab:, sortable:, open:)
+    versions = sidebar_sparkline_versions(Current.family)
+    accounts = account_group.accounts
+    active_id = sidebar_active_account_id
+    total = account_group.total_money
+
+    # The same group renders in up to four copies (tabs, desktop and mobile).
+    @accountable_group_rows_digests ||= {}
+    rows_digest = @accountable_group_rows_digests[account_group.accountable_type] ||= begin
+      rows = accounts.map do |account|
+        balance = account.balance_money
+        [
+          account.id,
+          account.name,
+          account.subtype,
+          balance.amount.to_s,
+          balance.currency.iso_code,
+          account.syncing?,
+          account.shared?,
+          account.logo_identity,
+          versions[account.id]
+        ]
+      end
+      Digest::SHA256.hexdigest(rows.to_json)
+    end
+
+    [
+      "accountable_group_v1",
+      Current.family.id,
+      Current.user&.id,
+      I18n.locale,
+      # Stored logo and sparkline URLs roll over with the day.
+      Date.current,
+      account_group.dom_id(tab: all_tab ? :all : nil, mobile: mobile),
+      account_group.name,
+      account_group.color,
+      account_group.syncing?,
+      total.amount.to_s,
+      total.currency.iso_code,
+      versions[account_group.accountable_type],
+      sortable,
+      open,
+      Current.user&.always_expanded_account_group?(account_group.key),
+      (active_id if active_id && accounts.any? { |account| account.id.to_s == active_id }),
+      Digest::SHA256.hexdigest(Setting.brand_fetch_client_id.to_s),
+      Setting.brand_fetch_logo_size,
+      rows_digest
+    ]
   end
 
   def account_sidebar_tabs_cache_key(family:, active_tab:, mobile:)

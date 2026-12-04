@@ -238,7 +238,7 @@ class TransactionsControllerTest < ActionDispatch::IntegrationTest
     assert_select "##{dom_id(inflow)}", count: 0
     within_row = "##{dom_id(outflow)}"
     assert_select "#{within_row} a[data-clickable-row-target=link]", text: "Pair outflow ↔ Pair inflow"
-    assert_select "#{within_row} span", text: /#{Regexp.escape(I18n.t("transactions.transaction.suggested_transfer"))}\s+•\s+#{Regexp.escape(accounts(:depository).name)} → #{Regexp.escape(accounts(:credit_card).name)}/
+    assert_select "#{within_row} span", text: I18n.t("transactions.transaction.suggested_transfer", from: accounts(:depository).name, to: accounts(:credit_card).name)
     # Still signed: until it is confirmed the outflow counts as spending.
     assert_select "#{within_row} p.privacy-sensitive", text: "-$320.00"
 
@@ -247,7 +247,7 @@ class TransactionsControllerTest < ActionDispatch::IntegrationTest
     get transactions_url
 
     assert_select "##{dom_id(outflow)} a[data-clickable-row-target=link]", text: "Pair outflow"
-    assert_select "##{dom_id(outflow)}", text: /#{Regexp.escape(I18n.t("transactions.transaction.suggested_transfer"))}/, count: 0
+    assert_select "##{dom_id(outflow)}", text: /#{Regexp.escape(accounts(:credit_card).name)}/, count: 0
   end
 
   test "index does not name or link a pending match's other side in an account the viewer cannot see" do

@@ -29,8 +29,7 @@
             <div class="flex shrink-0 items-center gap-2">
               <%= render DS::Button.new(
                     text: t(".reject_match"),
-                    variant: :outline,
-                    size: :sm,
+                    variant: :secondary,
                     icon: "x",
                     href: transfer_path(@transfer, transfer: { status: "rejected" }),
                     method: :patch,
@@ -38,8 +37,6 @@
                   ) %>
               <%= render DS::Button.new(
                     text: t(".confirm_match"),
-                    variant: :primary,
-                    size: :sm,
                     icon: "check",
                     href: transfer_path(@transfer, transfer: { status: "confirmed" }),
                     method: :patch,

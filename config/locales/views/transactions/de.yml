@@ -151,7 +151,7 @@ de:
       split: Geteilt
       split_child_tooltip: Teil einer geteilten Transaktion
       pending_pair_name: "%{from} ↔ %{to}"
-      suggested_transfer: Überweisungsvorschlag
+      suggested_transfer: "Vorschlag • %{from} → %{to}"
       transfer_hint: Überweisung?
       transfer_hint_dismiss: Keine Überweisung
       transfer_hint_tooltip: Eine passende Transaktion in einem anderen Konto sieht wie die Gegenseite einer Überweisung aus – klicken, um beide zuzuordnen

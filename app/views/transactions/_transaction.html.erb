@@ -160,8 +160,7 @@
                 <div class="text-secondary text-xs font-normal">
                   <% if pending_pair %>
                     <span class="text-secondary">
-                      <%= t("transactions.transaction.suggested_transfer") %> •
-                      <%= pending_pair.first.account.name %> → <%= pending_pair.last.account.name %>
+                      <%= t("transactions.transaction.suggested_transfer", from: pending_pair.first.account.name, to: pending_pair.last.account.name) %>
                     </span>
                   <% elsif transaction.transfer? %>
                     <span class="text-secondary">

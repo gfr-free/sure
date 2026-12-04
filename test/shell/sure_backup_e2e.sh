@@ -314,6 +314,9 @@ check_has "restore on the host reads the password file" "Restored Sure" "$out"
 check_eq "the database is the backup's again" "from-file" "$(canary)"
 
 target="${WORK}/secret-recover"
+# Backups are written as root with mode 700; a host user other than root
+# (as on CI) needs sudo, or read access, to recover from one.
+docker run --rm -v "${dir}/backups:/b" alpine chmod -R a+rX /b
 out=$(sh "$SB" recover "$bundle" --target "$target" --without-worker --yes 2>&1)
 check_has "recover names the missing secret file" "./secrets/postgres_password" "$out"
 restore_yml=$(cat "${target}/compose.restore.yml" 2>&1)

@@ -2553,11 +2553,11 @@ class ReportsControllerTest < ActionDispatch::IntegrationTest
       [ travel, work, other ]
     end
 
-    # The figure on the summary card headed by label.
     def report_range
       [ controller.instance_variable_get(:@start_date), controller.instance_variable_get(:@end_date) ]
     end
 
+    # The figure on the summary card headed by label.
     def summary_value(label)
       heading = css_select("h3").find { |node| node.text.strip == label }
       heading.ancestors("div.bg-container").first.at_css("p.text-2xl").text.strip

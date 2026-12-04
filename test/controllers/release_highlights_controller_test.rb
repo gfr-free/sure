@@ -84,4 +84,42 @@ class ReleaseHighlightsControllerTest < ActionDispatch::IntegrationTest
     assert_response :ok
     assert_equal Sure.version.to_release_tag, @user.reload.last_seen_release_tag
   end
+
+  test "a highlight fetch overlapping a form submit keeps the submit's flash" do
+    github_provider = mock
+    github_provider.stubs(:fetch_release_notes).returns(nil)
+    Provider::Registry.stubs(:get_provider).with(:github).returns(github_provider)
+
+    # The fetch leaves with the cookies from before the submit and finishes last.
+    cookies_before_submit = cookie_header
+
+    delete tag_path(tags(:one))
+    assert_redirected_to tags_path
+
+    get release_highlight_path, headers: { "HTTP_COOKIE" => cookies_before_submit }
+    assert_response :no_content
+
+    get tags_path
+    assert_equal I18n.t("tags.destroy.deleted"), flash[:notice]
+  end
+
+  test "highlight requests never write the session cookie" do
+    Provider::Registry.stubs(:get_provider).with(:github).returns(nil)
+
+    get release_highlight_path
+    assert_no_session_cookie_written
+
+    patch release_highlight_dismiss_path, params: { tag: "v2026.11.30" }, as: :json
+    assert_no_session_cookie_written
+  end
+
+  private
+    def cookie_header
+      cookies.to_hash.map { |name, value| "#{name}=#{Rack::Utils.escape(value)}" }.join("; ")
+    end
+
+    def assert_no_session_cookie_written
+      written = Array(response.headers["Set-Cookie"]).flat_map { |header| header.split("\n") }
+      assert_empty written.grep(/\A#{Regexp.escape(Sure::SESSION_COOKIE_KEY)}=/)
+    end
 end

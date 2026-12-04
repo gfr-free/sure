@@ -993,7 +993,7 @@ docker compose run --rm backup restore 0.7.6/2026-10-27_111135-manual
 
 ### Protecting the data Sure does not encrypt
 
-The keys above protect selected fields: credentials, personal details and the text of uploaded CSV and QIF import files. Everything Sure has to sort, filter and add up stays readable in the database, such as transactions, amounts, balances, account and merchant names, categories, notes and AI chats. Uploaded files in `app-storage` (attachments, statements, PDF imports and data exports) are not encrypted either. Anyone who can read the disk, the Docker volumes or a backup can read this data.
+The keys above protect selected fields: credentials, personal details and the text of uploaded CSV and QIF import files. Everything Sure has to sort, filter and add up stays readable in the database, such as transactions, amounts, balances, account and merchant names, categories, notes and AI chats. So do the rows an import reads from its file, the columns you mapped. Files in `app-storage` are not encrypted either: attachments, statements, data exports and the files of PDF, Monarch and Sure imports. Anyone who can read the disk, the Docker volumes or a backup can read this data.
 
 Protect it outside the app:
 

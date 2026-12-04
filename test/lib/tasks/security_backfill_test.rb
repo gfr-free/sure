@@ -401,6 +401,13 @@ class SecurityBackfillTest < ActiveSupport::TestCase
     assert_empty ActiveRecordEncryptionConfig::BACKFILL_BATCH_SIZE_LIMITS.keys - ActiveRecordEncryptionConfig::BACKFILL_MANIFEST.keys
   end
 
+  test "imports are backfilled in small batches whatever batch size is passed" do
+    output = run_backfill(dry_run: true)
+
+    assert_equal 10, output["results"]["imports"]["batch_size"]
+    assert_nil output["results"]["users"]["batch_size"]
+  end
+
   test "covers every provider item and account model, not just the original subset" do
     out, _err = capture_io { Rake::Task["security:backfill_encryption"].invoke("500", "true") }
     results = JSON.parse(out.lines.last)["results"]

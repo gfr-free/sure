@@ -811,12 +811,10 @@ class Import < ApplicationRecord
     COMMON_ENCODINGS = [ "Windows-1250", "Windows-1252", "ISO-8859-1", "ISO-8859-2" ].freeze
 
     def ensure_utf8_encoding
-      # Handle nil or empty string first (before checking if changed)
-      return if raw_file_str.nil? || raw_file_str.bytesize == 0
-
-      # Only process if the attribute was changed
-      # Use will_save_change_to_attribute? which is safer for binary data
+      # Check for a change before reading the value: reading an unchanged,
+      # encrypted file would decrypt it on every save.
       return unless will_save_change_to_raw_file_str?
+      return if raw_file_str.nil? || raw_file_str.bytesize == 0
 
       # If already valid UTF-8, nothing to do
       begin

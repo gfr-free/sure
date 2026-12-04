@@ -87,7 +87,7 @@ RSpec.describe 'API V1 Auth', type: :request do
             },
             required: %w[device_id device_name device_type os_version app_version]
           },
-          invite_code: { type: :string, nullable: true, description: 'Invite code (required when invites are enforced)' }
+          invite_code: { type: :string, nullable: true, description: 'Invite code (required when invites are enforced). Codes expire 7 days after creation; case, spaces and hyphens are ignored.' }
         },
         required: %w[user device]
       }

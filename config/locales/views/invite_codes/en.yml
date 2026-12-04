@@ -5,7 +5,10 @@ en:
       success: "Code generated"
     destroy:
       success: "Code deleted"
+    invite_code:
+      expired: Expired
+      expires_at: "Valid until %{date}"
     index:
-      invite_code_description: Generate a new code to see it displayed here. Generated
-        codes that have been used will no longer be shown.
+      invite_code_description: Generate a new code to see it displayed here. Codes
+        are valid for %{days} days, and codes that have been used will no longer be shown.
       no_invite_codes: No codes to show

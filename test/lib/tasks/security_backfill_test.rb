@@ -494,7 +494,7 @@ class SecurityBackfillTest < ActiveSupport::TestCase
     current_key_provider = probe_class.type_for_attribute(:token).key_provider
     encryptor = ActiveRecord::Encryption.encryptor
 
-    record = probe_class.create!(token: "rotation-probe-token")
+    record = probe_class.create!(token: "rotation-probe-token", expires_at: 1.day.from_now)
     old_ciphertext = record.read_attribute_before_type_cast(:token)
     assert_equal "rotation-probe-token", encryptor.decrypt(old_ciphertext, key_provider: old_key_provider)
     assert_raises(ActiveRecord::Encryption::Errors::Decryption) do

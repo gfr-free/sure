@@ -375,7 +375,7 @@ class MonarchImportTest < ActiveSupport::TestCase
   end
 
   test "existing categories and merchants are reused unchanged" do
-    category = @family.categories.create!(name: "Groceries", color: "#123456", lucide_icon: "carrot", classification_unused: "expense")
+    category = @family.categories.create!(name: "Groceries", color: "#123456", lucide_icon: "carrot")
     merchant = @family.merchants.create!(name: "Grocer", color: "#abcdef")
     publish!
 

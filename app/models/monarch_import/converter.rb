@@ -305,8 +305,7 @@ class MonarchImport::Converter
       @categories.sort.each do |name, id|
         data = { "id" => id, "name" => name }
         if (category = existing_categories[name])
-          data.merge!("color" => category.color, "lucide_icon" => category.lucide_icon,
-            "classification_unused" => category.classification_unused)
+          data.merge!("color" => category.color, "lucide_icon" => category.lucide_icon)
           @stats["categories_reusing_existing"] += 1
         end
         @records["Category"] << record("Category", data)

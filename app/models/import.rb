@@ -95,6 +95,7 @@ class Import < ApplicationRecord
   before_validation :set_default_number_format
   before_validation :ensure_utf8_encoding
   before_save :ensure_utf8_encoding
+  before_save :reject_null_bytes_in_raw_file
   normalizes :client_chunk_id, with: ->(value) { value.strip.presence }
 
   scope :ordered, -> { order(created_at: :desc) }
@@ -856,6 +857,14 @@ class Import < ApplicationRecord
         # Handle encoding errors by falling back to common encodings
         try_common_encodings
       end
+    end
+
+    # PostgreSQL refuses NUL in text columns. Ciphertext never contains one,
+    # so without this check such a file would be stored and fail only later,
+    # when its rows are written. Fail at upload instead, as before encryption.
+    def reject_null_bytes_in_raw_file
+      return unless will_save_change_to_raw_file_str?
+      raise ArgumentError, "string contains null byte" if raw_file_str&.include?("\0")
     end
 
     def try_common_encodings

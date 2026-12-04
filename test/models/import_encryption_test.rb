@@ -1,4 +1,5 @@
 require "test_helper"
+require "open3"
 
 class ImportEncryptionTest < ActiveSupport::TestCase
   setup do
@@ -57,6 +58,36 @@ class ImportEncryptionTest < ActiveSupport::TestCase
 
     assert_nil stored_value(import)
     assert_not import.reload.uploaded?
+  end
+
+  test "a file with a NUL byte is still refused at upload, not when its rows are written" do
+    error = assert_raises(ArgumentError) do
+      @family.imports.create!(type: "TransactionImport", raw_file_str: "date,amount,name\n2024-01-15,-1.00,A\u0000B\n")
+    end
+    assert_equal "string contains null byte", error.message
+  end
+
+  test "an old SECRET_KEY_BASE given as previous key decrypts files encrypted with it" do
+    old_base = SecureRandom.hex(64)
+    keys = ActiveRecordEncryptionConfig.derived_keys(old_base)
+    config = ActiveRecord::Encryption.config
+    original_salt = config.key_derivation_salt
+    config.key_derivation_salt = keys[:key_derivation_salt]
+    old_provider = ActiveRecord::Encryption::DerivedSecretKeyProvider.new(
+      keys[:primary_key], key_generator: ActiveRecord::Encryption::KeyGenerator.new)
+    config.key_derivation_salt = original_salt
+    ciphertext = ActiveRecord::Encryption.encryptor.encrypt("date,amount\n2024-01-01,1\n", key_provider: old_provider)
+
+    output, status = Open3.capture2e(
+      { ActiveRecordEncryptionConfig::PREVIOUS_SECRET_KEY_BASE_ENV => old_base, "PROBE" => ciphertext },
+      Rails.root.join("bin/rails").to_s, "runner", 'print Import.type_for_attribute(:raw_file_str).deserialize(ENV.fetch("PROBE")).inspect',
+      chdir: Rails.root.to_s
+    )
+
+    assert status.success?, output
+    assert_equal "date,amount\n2024-01-01,1\n".inspect, output.lines.last.strip
+  ensure
+    config.key_derivation_salt = original_salt if config
   end
 
   private

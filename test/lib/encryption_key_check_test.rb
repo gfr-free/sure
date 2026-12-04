@@ -2,6 +2,7 @@
 
 require "test_helper"
 require "rake"
+require "minitest/mock"
 
 class EncryptionKeyCheckTest < ActiveSupport::TestCase
   KEYS = %i[primary_key deterministic_key key_derivation_salt].freeze
@@ -143,12 +144,47 @@ class EncryptionKeyCheckTest < ActiveSupport::TestCase
 
   test "boot keeps the first check written by a concurrent process" do
     EncryptionKeyCheck.stubs(:new_installation?).returns(true)
-    EncryptionKeyCheck.write!
-    first = stored_raw
+    first = nil
+    # The other process stores its value after this one found none.
+    concurrent_write = lambda do |**|
+      EncryptionKeyCheck.write!
+      first = stored_raw
+      [ 0, [] ]
+    end
+
+    EncryptionKeyCheck.stub(:undecryptable_values, concurrent_write) do
+      EncryptionKeyCheck.boot!(service: true, logger: @logger)
+    end
+
+    assert_not_nil first
+    assert_equal first, stored_raw
+    assert_equal :current, EncryptionKeyCheck.status
+  end
+
+  test "boot does not turn the check on while migrations are pending" do
+    EncryptionKeyCheck.stubs(:new_installation?).returns(true)
+    EncryptionKeyCheck.stubs(:migrations_pending?).returns(true)
+    EncryptionKeyCheck.expects(:undecryptable_values).never
 
     EncryptionKeyCheck.boot!(service: true, logger: @logger)
 
-    assert_equal first, stored_raw
+    assert_equal :disabled, EncryptionKeyCheck.status
+  end
+
+  test "a database that refuses the write leaves the check off" do
+    EncryptionKeyCheck.stubs(:new_installation?).returns(true)
+    EncryptionKeyCheck.stubs(:upsert).raises(ActiveRecord::StatementInvalid, "read-only transaction")
+
+    EncryptionKeyCheck.boot!(service: true, logger: @logger)
+
+    assert_match "could not be turned on", @log.string
+  end
+
+  test "a failing read stops services and is skipped by other commands" do
+    EncryptionKeyCheck.stubs(:status).raises(ActiveRecord::StatementInvalid, "permission denied")
+
+    assert_raises(EncryptionKeyCheck::Error) { EncryptionKeyCheck.boot!(service: true, logger: @logger) }
+    assert_nil EncryptionKeyCheck.boot!(service: false, logger: @logger)
   end
 
   test "boot does not turn the check on for a new installation with undecryptable data" do
@@ -172,8 +208,29 @@ class EncryptionKeyCheckTest < ActiveSupport::TestCase
   end
 
   test "new installation means no users" do
-    connection = ActiveRecord::Base.connection
-    assert_not EncryptionKeyCheck.new_installation?(connection)
+    assert_not EncryptionKeyCheck.new_installation?(ActiveRecord::Base.connection)
+
+    empty = Struct.new(:tables) do
+      def data_source_exists?(name) = tables.include?(name)
+      def select_value(_sql) = nil
+    end
+    assert EncryptionKeyCheck.new_installation?(empty.new(%w[users]))
+    assert_not EncryptionKeyCheck.new_installation?(empty.new([])), "no users table yet"
+  end
+
+  test "boot mode" do
+    mode = ->(**options) { EncryptionKeyCheck.boot_mode(rake_tasks: [], server: false, sidekiq: false, **options) }
+
+    assert_equal :skip, mode.call(test: true, server: true)
+    assert_equal :service, mode.call(server: true)
+    assert_equal :service, mode.call(sidekiq: true)
+    assert_equal :command, mode.call
+    assert_equal :command, mode.call(rake_tasks: %w[db:migrate])
+    assert_equal :command, mode.call(rake_tasks: [ "security:backfill_encryption[100,0]" ])
+    assert_equal :skip, mode.call(rake_tasks: %w[security:reset_encryption_check])
+    assert_equal :skip, mode.call(rake_tasks: [ "security:enable_encryption_check[500]" ])
+    assert_equal :skip, mode.call(rake_tasks: %w[assets:precompile db:encryption:init])
+    assert_equal :command, mode.call(rake_tasks: %w[db:create db:migrate]), "one checked task is enough"
   end
 
   test "an unreachable database stops services and is skipped by other commands" do
@@ -324,7 +381,7 @@ class EncryptionKeyCheckTasksTest < ActiveSupport::TestCase
     result, status = run_task("security:enable_encryption_check")
 
     assert_equal 1, status
-    assert_equal "check_does_not_match", result["error"]
+    assert_equal "check_mismatch", result["error"]
     assert_equal :mismatch, EncryptionKeyCheck.status
   end
 

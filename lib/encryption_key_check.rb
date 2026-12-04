@@ -77,7 +77,15 @@ module EncryptionKeyCheck
     connection = connect(service)
     return unless connection && settings_table?(connection)
 
-    state = status(connection)
+    state = begin
+      status(connection)
+    rescue ActiveRecord::StatementInvalid => e
+      raise Error, "Sure stopped: the encryption key check could not be read (#{e.class}: #{e.message})." if service
+
+      logger&.warn("[SECURITY] The encryption key check could not be read (#{e.class}); skipped for this command.")
+      return
+    end
+
     if state == :disabled
       state = enable_on_new_installation(connection, logger)
       return if state == :disabled
@@ -88,7 +96,7 @@ module EncryptionKeyCheck
       nil
     when :previous
       logger&.warn("[SECURITY] The encryption key check only decrypts with a previous key. " \
-        "Finish the key rotation with bin/rails security:backfill_encryption.")
+        "Finish the key rotation with bin/rails \"security:backfill_encryption[100,0]\".")
     else
       raise Error, failure_message(state)
     end
@@ -119,6 +127,10 @@ module EncryptionKeyCheck
     end
 
     [ count, samples ]
+  ensure
+    # Leave no column lists cached from the scan behind for this process.
+    ActiveRecord::Base.descendants.each(&:reset_column_information)
+    ActiveRecord::Base.connection_pool.schema_cache.clear!
   end
 
   # Stores the check value for the current keys, replacing any existing one.
@@ -137,8 +149,8 @@ module EncryptionKeyCheck
     ActiveRecord::Encryption.config.previous_schemes.any?
   end
 
-  def failure_message(state)
-    reason = case state
+  def failure_reason(state)
+    case state
     when :unconfigured
       "this database has an encryption key check, but no Active Record encryption keys are configured."
     when :malformed
@@ -146,9 +158,11 @@ module EncryptionKeyCheck
     else
       "the Active Record encryption keys do not match the keys this database was encrypted with."
     end
+  end
 
+  def failure_message(state)
     <<~MSG
-      Sure stopped: #{reason}
+      Sure stopped: #{failure_reason(state)}
       Starting would write new data with the wrong keys and leave existing data unreadable.
 
       Common causes:
@@ -163,6 +177,20 @@ module EncryptionKeyCheck
       cannot be read any more, run: bin/rails security:reset_encryption_check
       Details: #{DOCS}
     MSG
+  end
+
+  # How the process that is booting is checked: :skip for test runs and for
+  # commands that repair the check or never touch encrypted data, :service
+  # for the web server and Sidekiq, :command for everything else.
+  def boot_mode(rake_tasks:, server:, sidekiq:, test: false)
+    return :skip if test
+
+    # Rake keeps arguments in the task name: "task[500]".
+    names = Array(rake_tasks).map { |task| task.sub(/\[.*\]\z/m, "") }
+    return :skip if names.any? && (names - UNCHECKED_TASKS).empty?
+    return :service if server || sidekiq
+
+    :command
   end
 
   # -- internals ------------------------------------------------------------
@@ -184,7 +212,8 @@ module EncryptionKeyCheck
   # A new installation has no users yet, so the keys it starts with are the
   # ones all of its data will be encrypted with.
   def enable_on_new_installation(connection, logger)
-    unless keys_configured? && !previous_keys_configured? && new_installation?(connection) && undecryptable_values.first.zero?
+    unless keys_configured? && !previous_keys_configured? && new_installation?(connection) &&
+        !migrations_pending?(connection) && undecryptable_values.first.zero?
       logger&.info("[SECURITY] The encryption key check is off. Turn it on with " \
         "bin/rails security:enable_encryption_check so Sure refuses to start with the wrong keys; see #{DOCS}.") if keys_configured?
       return :disabled
@@ -193,6 +222,16 @@ module EncryptionKeyCheck
     # Web and worker can start at the same time: keep whichever value landed first.
     upsert(connection, encoded_value, replace: false)
     status(connection)
+  rescue ActiveRecord::StatementInvalid => e
+    # A read-only database or role cannot store it; the next start tries again.
+    logger&.warn("[SECURITY] The encryption key check could not be turned on (#{e.class}).")
+    :disabled
+  end
+
+  # The scan below reads every encrypted model's columns; doing that before
+  # the migrations of this boot (db:prepare) would cache an outdated schema.
+  def migrations_pending?(connection)
+    connection.pool.migration_context.needs_migration?
   end
 
   def new_installation?(connection)

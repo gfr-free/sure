@@ -18,14 +18,15 @@ namespace :security do
       fail_with.call("key_rotation_in_progress", "Previous encryption keys are set. Finish the rotation with bin/rails \"security:backfill_encryption[100,0]\"; a clean run turns the check on.")
     end
 
-    case EncryptionKeyCheck.status
+    state = EncryptionKeyCheck.status
+    case state
     when :current
       puts({ ok: true, status: "already_enabled" }.to_json)
       next
     when :disabled
       nil
     else
-      fail_with.call("check_does_not_match", "An encryption key check exists and does not match the current keys. See #{EncryptionKeyCheck::DOCS}.")
+      fail_with.call("check_#{state}", "The check was not changed: #{EncryptionKeyCheck.failure_reason(state)} See #{EncryptionKeyCheck::DOCS}.")
     end
 
     failed_count, samples = EncryptionKeyCheck.undecryptable_values(batch_size: batch_size)

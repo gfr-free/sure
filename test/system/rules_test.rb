@@ -208,6 +208,31 @@ class RulesTest < ApplicationSystemTestCase
     wait_for_order(family, [ second_in_group.id, first_in_group.id, loose.id ])
   end
 
+  test "a rule held with the keyboard stays held while its group moves" do
+    family = @user.family
+    family.rules.destroy_all
+    loose = create_exclude_rule("Loose rule")
+    group = family.rule_groups.create!(name: "Food")
+    first_in_group = create_exclude_rule("First in group", group: group)
+    second_in_group = create_exclude_rule("Second in group", group: group)
+
+    visit rules_path
+
+    rule_grip = find("[data-sortable-list-id='#{second_in_group.id}'] button[data-action*='handleKeyDown']")
+    rule_grip.send_keys(:enter)
+    rule_grip.send_keys(:arrow_up)
+
+    group_grip = find("[data-sortable-list-id='group:#{group.id}'] summary button[data-action*='handleKeyDown']")
+    group_grip.send_keys(:enter)
+    group_grip.send_keys(:arrow_up)
+    group_grip.send_keys(:enter)
+
+    # Releasing the rule saves the move made before the group moved.
+    rule_grip.send_keys(:enter)
+    wait_for_order(family, [ second_in_group.id, first_in_group.id, loose.id ])
+    assert_selector "[data-sortable-list-id='#{second_in_group.id}'][aria-grabbed='false']"
+  end
+
   test "drags a group past a rule and a rule inside its group with the mouse" do
     family = @user.family
     family.rules.destroy_all

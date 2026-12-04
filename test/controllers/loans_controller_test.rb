@@ -221,14 +221,15 @@ class LoansControllerTest < ActionDispatch::IntegrationTest
   end
 
   # The Schedule tab's "Total Cost" is what the borrower repays: principal plus
-  # interest. Both tabs render in one request, so the Overview's card must
+  # interest. With the Schedule tab open both tabs render in one request (it
+  # loads lazily otherwise), so the Overview's card must
   # either show that same figure or say what it adds -- a premium folded in
   # under the same title put two different "Total Cost" amounts on one page.
   test "the overview's total cost agrees with the schedule's and names the premium it adds" do
     loan = @account.loan
     loan.update!(interest_rate: 5, term_months: 120, rate_type: "fixed", start_date: 2.years.ago.to_date)
 
-    get account_path(@account)
+    get account_path(@account, tab: "schedule")
     uninsured = card_values("Total Cost")
     assert_equal 2, uninsured.size, "precondition: the Overview and Schedule tabs each render the card"
     assert_equal 1, uninsured.uniq.size, "with no premium the two figures are the same figure"
@@ -236,7 +237,7 @@ class LoansControllerTest < ActionDispatch::IntegrationTest
     loan.update!(insurance_rate: 0.36, insurance_rate_type: "level_term")
     loan = Loan.find(loan.id)
 
-    get account_path(@account)
+    get account_path(@account, tab: "schedule")
     assert_equal uninsured.first(1), card_values("Total Cost"),
                  "one card still calls itself Total Cost, and it has not moved"
     assert_equal [ format_money(loan.amortization_schedule.total_paid + loan.total_insurance) ],

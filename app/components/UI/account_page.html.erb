@@ -1,3 +1,6 @@
+<% if frame_request? %>
+  <%= tab_content_for(frame_tab) if frame_tab %>
+<% else %>
 <%= turbo_stream_from account %>
 
 <%= turbo_frame_tag id do %>
@@ -42,4 +45,5 @@
       <% end %>
     </div>
   <% end %>
+<% end %>
 <% end %>

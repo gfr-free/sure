@@ -33,4 +33,14 @@ class LoanOverviewTest < ApplicationSystemTestCase
       assert_selector "svg path", minimum: 1, wait: 5
     end
   end
+
+  # The Schedule tab is not built with the page; it loads when first shown.
+  test "the Schedule tab loads when it is opened" do
+    visit account_url(@account)
+    assert_no_text I18n.t("loans.tabs.schedule.forecasted_payoff_date")
+
+    click_on I18n.t("accounts.show.tabs.schedule", default: "Schedule")
+
+    assert_text I18n.t("loans.tabs.schedule.forecasted_payoff_date")
+  end
 end

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_01_120000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_04_120000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -92,7 +92,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_01_120000) do
   end
 
   create_table "accounts", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
-    t.integer "account_providers_count", default: 0, null: false
     t.uuid "accountable_id"
     t.string "accountable_type"
     t.decimal "balance", precision: 19, scale: 4
@@ -658,7 +657,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_01_120000) do
   create_table "enable_banking_items", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
     t.string "application_id"
     t.string "aspsp_auth_approach"
-    t.string "aspsp_id"
     t.integer "aspsp_maximum_consent_validity"
     t.string "aspsp_name"
     t.jsonb "aspsp_psu_types", default: []
@@ -848,10 +846,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_01_120000) do
     t.string "country", default: "US"
     t.datetime "created_at", null: false
     t.string "currency", default: "USD"
-    t.boolean "data_enrichment_enabled", default: false
     t.string "date_format", default: "%m-%d-%Y"
     t.string "default_account_sharing", default: "shared", null: false
-    t.boolean "early_access", default: false
     t.string "enabled_currencies", array: true
     t.boolean "household_budget_enabled", default: true, null: false
     t.boolean "investment_contributions_as_spending", default: true, null: false
@@ -1307,7 +1303,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_01_120000) do
     t.boolean "active"
     t.string "amount"
     t.string "category"
-    t.string "category_classification"
     t.string "category_color"
     t.string "category_icon"
     t.string "category_parent"
@@ -2068,7 +2063,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_01_120000) do
     t.string "name"
     t.string "provider"
     t.string "questrade_account_id"
-    t.string "questrade_authorization_id"
     t.uuid "questrade_item_id", null: false
     t.jsonb "raw_activities_payload", default: []
     t.jsonb "raw_balances_payload"
@@ -2076,7 +2070,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_01_120000) do
     t.jsonb "raw_payload"
     t.date "sync_start_date"
     t.datetime "updated_at", null: false
-    t.index ["questrade_authorization_id"], name: "index_questrade_accounts_on_questrade_authorization_id"
     t.index ["questrade_item_id", "questrade_account_id"], name: "idx_on_questrade_item_id_questrade_account_id_c3e6274342", unique: true
   end
 
@@ -2447,7 +2440,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_01_120000) do
     t.string "ip_address"
     t.string "ip_address_digest"
     t.jsonb "prev_transaction_page_params", default: {}
-    t.datetime "subscribed_at"
     t.datetime "updated_at", null: false
     t.string "user_agent"
     t.uuid "user_id", null: false

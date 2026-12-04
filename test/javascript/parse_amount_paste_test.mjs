@@ -92,6 +92,51 @@ describe("parseAmountPaste", () => {
       }
     })
 
+    // Paste and typing side by side, with the options the money field hands
+    // each reader for a currency: paste gets the currency's decimal separator,
+    // typing its precision and thousands delimiter.
+    const FIELDS = {
+      USD: { paste: { separator: ".", precision: 2 }, typed: { precision: 2, delimiter: "," } },
+      EUR: { paste: { separator: ",", precision: 2 }, typed: { precision: 2, delimiter: "." } },
+      KWD: { paste: { separator: ".", precision: 3 }, typed: { precision: 3, delimiter: "," } },
+      JPY: { paste: { separator: ".", precision: 0 }, typed: { precision: 0, delimiter: "," } },
+      PYG: { paste: { separator: ",", precision: 0 }, typed: { precision: 0, delimiter: "." } },
+    }
+    const GROUPED = ["1,00,000", "15,00,000", "1.500.000", "1,500,000", "12.345.678", "1,234", "1.234"]
+    const PLAIN = ["12,50", "12.50", "-12.50", "+12,5", "0,5", "1500"]
+
+    it("pastes every shape typing reads as typing reads it", () => {
+      for (const [currency, { paste, typed }] of Object.entries(FIELDS)) {
+        const shapes = typed.precision === 0 ? GROUPED : PLAIN
+        for (const text of shapes) {
+          const typedValue = evaluateAmountExpression(text, typed)
+          assert.notEqual(typedValue, null, `${currency} ${text} is typed`)
+          assert.equal(at(text, paste), typedValue, `${currency} ${text}`)
+        }
+      }
+    })
+
+    it("reads grouping typing cannot enter in a decimal field", () => {
+      // Typing is stricter here: guardSeparator blocks a second separator in
+      // one number and a space ends it, so these shapes only arrive by paste.
+      for (const [currency, { paste, typed }] of Object.entries(FIELDS)) {
+        if (typed.precision === 0) continue
+        for (const text of ["1,00,000", "12,34,567.89", "1.500.000", "1,500,000.50", "1 234 567"]) {
+          assert.equal(evaluateAmountExpression(text, typed), null, `${currency} ${text} is not typed`)
+          assert.notEqual(at(text, paste), null, `${currency} ${text} is pasted`)
+        }
+      }
+    })
+
+    it("settles the one ambiguous shape with the currency only when pasted", () => {
+      // "1,234" in a decimal field: typed, a single separator is the decimal
+      // point; pasted (from a statement), the currency's separator decides.
+      assert.equal(evaluateAmountExpression("1,234", FIELDS.USD.typed), 1.234)
+      assert.equal(at("1,234", FIELDS.USD.paste), 1234)
+      assert.equal(evaluateAmountExpression("1,234", FIELDS.EUR.typed), 1.234)
+      assert.equal(at("1,234", FIELDS.EUR.paste), 1.234)
+    })
+
     it("leaves a plain decimal and the one ambiguous shape as they were", () => {
       assert.equal(at("12,50", { separator: ",", precision: 2 }), 12.5)
       assert.equal(at("12.50", { separator: ".", precision: 2 }), 12.5)
@@ -358,5 +403,91 @@ describe("parseAmountPaste", () => {
       assert.equal(parseAmountPaste("1.00.000", pyg), null)
       assert.equal(parseAmountPaste("1,00,00", jpy), null)
     })
+  })
+})
+
+describe("parentheses read the way typing reads them", () => {
+  // The options the money field hands the paste parser and the typed reader
+  // for each currency.
+  const CURRENCIES = {
+    USD: { paste: { separator: ".", precision: 2 }, typed: { precision: 2, delimiter: "," } },
+    EUR: { paste: { separator: ",", precision: 2 }, typed: { precision: 2, delimiter: "." } },
+    JPY: { paste: { separator: ".", precision: 0 }, typed: { precision: 0, delimiter: "," } },
+  }
+
+  for (const [currency, { paste, typed }] of Object.entries(CURRENCIES)) {
+    it(`pastes a group typing reads as typing reads it in ${currency}`, () => {
+      for (const text of ["(25)", "+(25)", "( 25 )", "-(25)", "(-25)", "+( 25 )", "-( 25 )"]) {
+        assert.equal(parseAmountPaste(text, paste), evaluateAmountExpression(text, typed), `${currency} ${text}`)
+      }
+      assert.equal(parseAmountPaste("(25)", paste), 25)
+      assert.equal(parseAmountPaste("( 25 )", paste), 25)
+    })
+
+    it(`keeps parentheses with a currency symbol negative in ${currency}`, () => {
+      for (const text of ["$(25)", "($25)", "(25) €", "€ (25)", "(€25)"]) {
+        assert.equal(parseAmountPaste(text, paste), -25, `${currency} ${text}`)
+      }
+      assert.equal(parseAmountPaste("-$(25)", paste), -25)
+    })
+  }
+
+  it("pastes a decimal group as typed, in either separator", () => {
+    for (const currency of ["USD", "EUR"]) {
+      const { paste, typed } = CURRENCIES[currency]
+      for (const text of ["(25.50)", "(25,50)", "+(25.50)", "( 25.50 )", "(0.5)"]) {
+        const value = parseAmountPaste(text, paste)
+        assert.equal(value, evaluateAmountExpression(text, typed), `${currency} ${text}`)
+        assert.ok(value > 0, `${currency} ${text}`)
+      }
+    }
+  })
+
+  it("keeps parentheses around grouped thousands negative", () => {
+    const { USD, EUR, JPY } = CURRENCIES
+    assert.equal(parseAmountPaste("(1,200.00)", USD.paste), -1200)
+    assert.equal(parseAmountPaste("(1,200)", USD.paste), -1200)
+    assert.equal(parseAmountPaste("(1 200.00)", USD.paste), -1200)
+    assert.equal(parseAmountPaste("(1.200,00)", EUR.paste), -1200)
+    assert.equal(parseAmountPaste("(1.200)", EUR.paste), -1200)
+    assert.equal(parseAmountPaste("(1 200,00)", EUR.paste), -1200)
+    assert.equal(parseAmountPaste("(1,200)", JPY.paste), -1200)
+    assert.equal(parseAmountPaste("(1.200)", JPY.paste), -1200)
+    assert.equal(parseAmountPaste("(1,200)"), -1200)
+  })
+
+  it("keeps a single separator the currency reads as decimal a positive group", () => {
+    assert.equal(parseAmountPaste("(1.200)", CURRENCIES.USD.paste), 1.2)
+    assert.equal(parseAmountPaste("(1,200)", CURRENCIES.EUR.paste), 1.2)
+  })
+
+  it("leaves unbalanced or nested brackets to the browser", () => {
+    for (const text of ["(25", "25)", "((25))", "(25)(3)", "()"]) {
+      assert.equal(parseAmountPaste(text, CURRENCIES.USD.paste), null, text)
+    }
+  })
+})
+
+describe("parentheses around a grouping shape this paste reads", () => {
+  const USD = { separator: ".", precision: 2 }
+  const EUR = { separator: ",", precision: 2 }
+
+  it("keeps Indian and other thousands grouping in parentheses negative", () => {
+    assert.equal(parseAmountPaste("(1,00,000)", USD), -100000)
+    assert.equal(parseAmountPaste("(1,00,000.50)", USD), -100000.5)
+    assert.equal(parseAmountPaste("(12,34,567.89)", USD), -1234567.89)
+    assert.equal(parseAmountPaste("₹(1,00,000)", USD), -100000)
+    assert.equal(parseAmountPaste("(1 234,56)", EUR), -1234.56)
+    assert.equal(parseAmountPaste("(1.234.567)", EUR), -1234567)
+  })
+
+  it("reads the same shapes without parentheses as positive", () => {
+    assert.equal(parseAmountPaste("1,00,000", USD), 100000)
+    assert.equal(parseAmountPaste("12,34,567.89", USD), 1234567.89)
+  })
+
+  it("still pastes an ungrouped group as typing reads it", () => {
+    assert.equal(parseAmountPaste("(25)", USD), 25)
+    assert.equal(parseAmountPaste("(25,50)", EUR), 25.5)
   })
 })

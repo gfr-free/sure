@@ -16,6 +16,8 @@ module SecretFileEnv
     ACTIVE_RECORD_ENCRYPTION_KEY_DERIVATION_SALT
   ].freeze
 
+  UTF8_BOM = "\xEF\xBB\xBF".b.freeze
+
   class Error < StandardError; end
 
   module_function
@@ -25,18 +27,28 @@ module SecretFileEnv
       path = env["#{name}_FILE"]
       next if blank?(path)
 
-      unless blank?(env[name])
+      value = read(name, path)
+      current = env[name]
+
+      # A process started from this one (a Puma restart, `system("bin/rails
+      # ...")`) inherits both variables; the same value is not a conflict.
+      if !blank?(current) && current != value
         raise Error, "Both #{name} and #{name}_FILE are set. Set only one of them."
       end
 
-      env[name] = read(name, path)
+      env[name] = value
     end
   end
 
-  # Trailing line breaks are removed, as editors and `echo` add them; any
-  # other whitespace stays, because it is part of the value.
+  # A byte order mark at the start and line breaks at the end are removed, as
+  # editors and `echo` add them; any other whitespace is part of the value.
   def read(name, path)
-    value = File.read(path).sub(/[\r\n]+\z/, "")
+    bytes = File.binread(path)
+    bytes = bytes.delete_prefix(UTF8_BOM)
+    value = bytes.force_encoding(Encoding::UTF_8)
+    raise Error, "#{name}_FILE must contain text (UTF-8): #{path}" unless value.valid_encoding?
+
+    value = value.sub(/[\r\n]+\z/, "")
     raise Error, "#{name}_FILE points to an empty file: #{path}" if value.empty?
 
     value

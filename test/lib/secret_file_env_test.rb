@@ -69,6 +69,33 @@ class SecretFileEnvTest < ActiveSupport::TestCase
     assert_equal "from-env", env["SECRET_KEY_BASE"]
   end
 
+  # A Puma restart or a child process inherits both variables.
+  test "accepts a variable that already holds the file's value" do
+    env = { "SECRET_KEY_BASE" => "same", "SECRET_KEY_BASE_FILE" => secret_file("skb", "same\n") }
+
+    SecretFileEnv.load!(env)
+
+    assert_equal "same", env["SECRET_KEY_BASE"]
+  end
+
+  test "removes a byte order mark" do
+    env = { "ACTIVE_RECORD_ENCRYPTION_PRIMARY_KEY_FILE" => secret_file("primary", "\uFEFFprimary-value\n") }
+
+    SecretFileEnv.load!(env)
+
+    assert_equal "primary-value", env["ACTIVE_RECORD_ENCRYPTION_PRIMARY_KEY"]
+  end
+
+  test "refuses a file that is not text" do
+    path = File.join(@dir, "binary")
+    File.binwrite(path, "\xFF\xFEkey".b)
+    env = { "ACTIVE_RECORD_ENCRYPTION_PRIMARY_KEY_FILE" => path }
+
+    error = assert_raises(SecretFileEnv::Error) { SecretFileEnv.load!(env) }
+
+    assert_includes error.message, "ACTIVE_RECORD_ENCRYPTION_PRIMARY_KEY_FILE must contain text"
+  end
+
   test "refuses a missing file" do
     env = { "ACTIVE_RECORD_ENCRYPTION_PRIMARY_KEY_FILE" => File.join(@dir, "missing") }
 
@@ -100,13 +127,12 @@ class SecretFileEnvTest < ActiveSupport::TestCase
       puts ActiveRecord::Encryption.config.primary_key
       puts ActiveRecordEncryptionConfig.explicitly_configured?
     RUBY
-    env = {
-      "SECRET_KEY_BASE" => nil,
+    env = child_env.merge(
       "SECRET_KEY_BASE_FILE" => secret_file("skb", "skb-from-file\n"),
       "ACTIVE_RECORD_ENCRYPTION_PRIMARY_KEY_FILE" => secret_file("primary", "primary-from-file\n"),
       "ACTIVE_RECORD_ENCRYPTION_DETERMINISTIC_KEY_FILE" => secret_file("deterministic", "deterministic-from-file\n"),
       "ACTIVE_RECORD_ENCRYPTION_KEY_DERIVATION_SALT_FILE" => secret_file("salt", "salt-from-file\n")
-    }
+    )
 
     output, status = Open3.capture2e(env, Rails.root.join("bin/rails").to_s, "runner", script, chdir: Rails.root.to_s)
 
@@ -115,7 +141,7 @@ class SecretFileEnvTest < ActiveSupport::TestCase
   end
 
   test "the app does not boot when a secret file is missing" do
-    env = { "ACTIVE_RECORD_ENCRYPTION_PRIMARY_KEY_FILE" => File.join(@dir, "missing") }
+    env = child_env.merge("ACTIVE_RECORD_ENCRYPTION_PRIMARY_KEY_FILE" => File.join(@dir, "missing"))
 
     output, status = Open3.capture2e(env, Rails.root.join("bin/rails").to_s, "runner", "puts :booted", chdir: Rails.root.to_s)
 
@@ -125,6 +151,13 @@ class SecretFileEnvTest < ActiveSupport::TestCase
   end
 
   private
+
+    # Empty rather than unset, so neither the parent's environment nor dotenv
+    # (which leaves existing variables alone) puts a second value next to the
+    # files. The loader treats empty variables as unset.
+    def child_env
+      SecretFileEnv::VARIABLES.to_h { |name| [ name, "" ] }
+    end
 
     def secret_file(name, content)
       path = File.join(@dir, name)

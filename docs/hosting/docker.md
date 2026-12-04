@@ -887,7 +887,7 @@ Sure encrypts sensitive fields in the database, such as bank and provider creden
 
 Your own keys are recommended. Derived keys sit in `.env` next to everything else, so a leaked `.env` together with a database dump or backup is enough to decrypt the data. Your own keys can be kept apart from the database and its backups (see [Keeping the keys out of `.env`](#keeping-the-keys-out-of-env-docker-secrets)), and they don't change when `SECRET_KEY_BASE` does. If the boot log warns that `SECRET_KEY_BASE` is a publicly known value, the derived keys are public; see [Encryption key rotation](encryption.md).
 
-Instances that keep the derived keys keep working; nothing changes until you switch as described below. While they are in use, the boot log says so once at the `info` level.
+Instances that keep the derived keys keep working; nothing changes until you switch as described below. While they are in use, the app notes this in its log at the `info` level each time it starts.
 
 ### Generate the keys
 
@@ -914,7 +914,7 @@ ACTIVE_RECORD_ENCRYPTION_KEY_DERIVATION_SALT="third value"
 
 ### Keeping the keys out of `.env` (Docker secrets)
 
-Sure can read `SECRET_KEY_BASE` and the three `ACTIVE_RECORD_ENCRYPTION_*` keys from files instead of variables: set `<NAME>_FILE` to the path of a file that holds the value, for example `ACTIVE_RECORD_ENCRYPTION_PRIMARY_KEY_FILE=/run/secrets/ar_primary_key`. This works with Docker and Compose secrets, Kubernetes secrets mounted as files, or any other file. A line break at the end of the file is ignored. Sure refuses to start if the file is missing, unreadable or empty, or if both `<NAME>` and `<NAME>_FILE` are set, so it never falls back to other keys by mistake.
+Sure can read `SECRET_KEY_BASE` and the three `ACTIVE_RECORD_ENCRYPTION_*` keys from files instead of variables: set `<NAME>_FILE` to the path of a file that holds the value, for example `ACTIVE_RECORD_ENCRYPTION_PRIMARY_KEY_FILE=/run/secrets/ar_primary_key`. This works with Docker and Compose secrets, Kubernetes secrets mounted as files, or any other file. Line breaks at the end of the file and a byte order mark at its start are ignored. Sure refuses to start if the file is missing, unreadable or empty, or if `<NAME>` is also set to a different value, so it never falls back to other keys by mistake.
 
 This only changes where the values come from, not the values. To move keys you already use out of `.env`, copy the exact values into the files. To set keys for the first time on an instance with data, follow [Switching an existing instance to your own keys](#switching-an-existing-instance-to-your-own-keys) and put the new keys into the files instead of `.env` in its step 3.
 
@@ -959,6 +959,8 @@ With Docker Compose:
    ```
 
 3. Remove the three `ACTIVE_RECORD_ENCRYPTION_*` lines from `.env`, if it has them, and run `docker compose up -d`.
+
+The variables for a key rotation (`ACTIVE_RECORD_ENCRYPTION_PREVIOUS_*`, `OLD_SECRET_KEY_BASE`) have no `_FILE` variant. They are only passed to single commands, as the rotation steps show.
 
 `SECRET_KEY_BASE_FILE` works the same way, but `compose.yml` requires `SECRET_KEY_BASE` in `.env`; to use the file, replace the `SECRET_KEY_BASE` line in the `x-rails-env` block of your `compose.yml` with `SECRET_KEY_BASE_FILE`, and repeat that after updating `compose.yml`. With your own encryption keys, `SECRET_KEY_BASE` no longer protects the encrypted data in the database, so leaving it in `.env` is usually fine.
 

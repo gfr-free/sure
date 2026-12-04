@@ -91,4 +91,17 @@ class InviteCodeTest < ActiveSupport::TestCase
     code.update!(expires_at: 1.minute.ago)
     assert_not InviteCode.usable?(code.token)
   end
+
+  test "claim! ignores Unicode dashes and spaces that mail and chat apps insert" do
+    InviteCode.create!(token: "abcd2345")
+
+    assert InviteCode.claim!("ABCD\u2011\u00A02345\u200B")
+  end
+
+  test "tokens are stored normalized so a hand-set token can be claimed" do
+    code = InviteCode.create!(token: "Welc-OME 2026")
+
+    assert_equal "we1c0me2026", code.token
+    assert InviteCode.claim!("WELC-OME-2026")
+  end
 end

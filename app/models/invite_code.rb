@@ -16,6 +16,7 @@ class InviteCode < ApplicationRecord
 
   scope :active, -> { where(arel_table[:expires_at].gt(Time.current)) }
 
+  before_validation :normalize_token
   before_validation :generate_token, on: :create
   before_validation :set_expiry, on: :create
 
@@ -38,12 +39,13 @@ class InviteCode < ApplicationRecord
       create!.token
     end
 
-    # Accepts a code the way people pass it around: grouped with hyphens,
-    # upper or lower case, with stray spaces, and with the letters Crockford
-    # Base32 treats as typos of digits. Legacy 8-character hex codes contain
-    # none of those letters, so they normalize to themselves.
+    # Accepts a code the way people pass it around: grouped with any kind of
+    # dash or space (mail and chat apps swap in Unicode variants), upper or
+    # lower case, and with the letters Crockford Base32 treats as typos of
+    # digits. Legacy 8-character hex codes contain none of those letters, so
+    # they normalize to themselves.
     def normalize(token)
-      token.to_s.downcase.gsub(/[\s-]/, "").tr("oil", "011")
+      token.to_s.downcase.tr("oil", "011").gsub(/[^0-9a-z]/, "")
     end
 
     def display_format(token)
@@ -60,6 +62,10 @@ class InviteCode < ApplicationRecord
   end
 
   private
+
+    def normalize_token
+      self.token = self.class.normalize(token) if token.present?
+    end
 
     def generate_token
       return if token.present?

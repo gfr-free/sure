@@ -5466,8 +5466,8 @@ paths:
                 invite_code:
                   type: string
                   nullable: true
-                  description: Invite code (required when invites are enforced). Codes
-                    expire 7 days after creation; case, spaces and hyphens are ignored.
+                  description: Invite code (required when invites are enforced). Expired
+                    codes are rejected; case, spaces and hyphens are ignored.
               required:
               - user
               - device

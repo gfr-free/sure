@@ -548,7 +548,7 @@ class SessionsController < ApplicationController
       device_info = session.delete(:mobile_sso)
       email = auth.info&.email
 
-      has_pending_invitation = email.present? && Invitation.pending.exists?(email: email)
+      has_pending_invitation = email.present? && Invitation.acceptable.exists?(email: email)
       allow_creation = has_pending_invitation || (!AuthConfig.jit_link_only? && AuthConfig.allowed_oidc_domain?(email))
 
       linking_code = SecureRandom.urlsafe_base64(32)

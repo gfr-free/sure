@@ -31,7 +31,7 @@ module Api
         end
 
         # Validate invite code if provided
-        if params[:invite_code].present? && !InviteCode.exists?(token: params[:invite_code]&.downcase)
+        if params[:invite_code].present? && !InviteCode.exists?(token: params[:invite_code].to_s.downcase)
           render json: { error: "Invalid invite code" }, status: :forbidden
           return
         end
@@ -72,7 +72,10 @@ module Api
               render json: { errors: user.errors.full_messages }, status: :unprocessable_entity
               raise ActiveRecord::Rollback
             end
-            InviteCode.claim!(params[:invite_code]) if params[:invite_code].present?
+            if params[:invite_code].present? && !InviteCode.claim!(params[:invite_code])
+              render json: { error: "Invalid invite code" }, status: :forbidden
+              raise ActiveRecord::Rollback
+            end
             device = MobileDevice.upsert_device!(user, device_params)
             token_response = device.issue_token!
           end
@@ -292,7 +295,7 @@ module Api
         email = cached[:email]
 
         # Check for a pending invitation for this email
-        invitation = Invitation.pending.find_by(email: email)
+        invitation = Invitation.acceptable.find_by(email: email)
 
         unless invitation.present? || cached[:allow_account_creation]
           render json: { error: "SSO account creation is disabled. Please contact an administrator." }, status: :forbidden
@@ -338,7 +341,7 @@ module Api
             end
 
             # Mark invitation as accepted if one was used
-            invitation&.update!(accepted_at: Time.current)
+            raise ActiveRecord::Rollback if invitation && !invitation.accept!
 
             # Joining an existing family via invitation must honor the family's
             # default sharing policy, matching token registration, so a mobile

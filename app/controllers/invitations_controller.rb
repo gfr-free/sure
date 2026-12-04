@@ -79,9 +79,10 @@ class InvitationsController < ApplicationController
   end
 
   def accept
-    @invitation = Invitation.find_by!(token: params[:id])
+    token = params[:token].presence || params[:id]
+    @invitation = Invitation.find_by!(token: token.to_s)
 
-    if @invitation.pending?
+    if @invitation.acceptable?
       render :accept_choice, layout: "auth"
     else
       raise ActiveRecord::RecordNotFound

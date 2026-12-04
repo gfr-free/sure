@@ -166,14 +166,17 @@ class RegistrationsControllerTest < ActionDispatch::IntegrationTest
   test "creating account in invite-only default family shares existing family accounts" do
     family = families(:dylan_family)
     family.update!(default_account_sharing: "shared")
-    Setting.onboarding_state = "invite_only"
-    Setting.invite_only_default_family_id = family.id
+    with_self_hosting do
+      Setting.onboarding_state = "invite_only"
+      Setting.invite_only_default_family_id = family.id
 
-    assert_difference "User.count", +1 do
-      post registration_url, params: { user: {
-        email: "default-family-signup@example.com",
-        password: "Password1!"
-      } }
+      assert_difference({ "User.count" => +1, "InviteCode.count" => 0 }) do
+        post registration_url, params: { user: {
+          email: "default-family-signup@example.com",
+          password: "Password1!",
+          invite_code: InviteCode.generate!
+        } }
+      end
     end
 
     created_user = User.find_by(email: "default-family-signup@example.com")
@@ -198,5 +201,37 @@ class RegistrationsControllerTest < ActionDispatch::IntegrationTest
     created_user = User.find_by(email: invitation.email)
     assert_not_nil created_user
     assert_equal 0, AccountShare.where(user: created_user).count
+  end
+
+  test "invite-only with a default family still requires an invite code" do
+    with_self_hosting do
+      Setting.onboarding_state = "invite_only"
+      Setting.invite_only_default_family_id = families(:dylan_family).id
+
+      assert_no_difference [ "User.count", "AccountShare.count" ] do
+        post registration_url, params: { user: {
+          email: "no-code-default-family@example.com",
+          password: "Password1!"
+        } }
+      end
+
+      assert_redirected_to new_registration_url
+      assert_equal I18n.t("registrations.create.invalid_invite_code"), flash[:alert]
+    end
+  end
+
+  test "invitation of an inviter who lost admin rights does not join the family" do
+    invitation = invitations(:one)
+    invitation.inviter.update_columns(role: "member")
+
+    post registration_url, params: { user: {
+      email: invitation.email,
+      password: "Password1!",
+      invitation: invitation.token
+    } }
+
+    created_user = User.find_by(email: invitation.email)
+    assert_not_equal invitation.family_id, created_user&.family_id
+    assert_nil invitation.reload.accepted_at
   end
 end

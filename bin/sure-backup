@@ -802,14 +802,16 @@ EOF
     die "restoring here could overwrite another instance's data. Make these local to ${target} in its compose files, then run there: docker compose up -d db redis && ${restore_cmd}"
   fi
 
-  # Local files the compose files mount (e.g. "- ./certs/ca.pem:/...") are not
-  # part of the backup. Docker would create empty directories in their place
-  # and the containers using them would fail to start.
+  # Local files the compose files mount (e.g. "- ./certs/ca.pem:/...") or use
+  # as secrets ("file: ./secrets/..."; see "Keeping the keys out of .env" in
+  # docs/hosting/docker.md) are not part of the backup. Docker would create
+  # empty directories in their place or refuse to start the containers.
   missing_mounts=""
   for f in $(echo "$compose_files" | tr ':' ' '); do
     # The pattern stops at whitespace, so word splitting is safe here.
     # shellcheck disable=SC2013
-    for src in $(sed -n 's/^[[:space:]]*-[[:space:]]*\(\.\/[^:[:space:]]*\):.*/\1/p' "${target}/${f}"); do
+    for src in $(sed -n -e 's/^[[:space:]]*-[[:space:]]*\(\.\/[^:[:space:]]*\):.*/\1/p' \
+      -e "s/^[[:space:]]*file:[[:space:]]*[\"']\{0,1\}\(\.\/[^[:space:]#\"']*\).*/\1/p" "${target}/${f}"); do
       case "$src" in ./backups | ./backups/* | ./bin/sure-backup) continue ;; esac
       [ -e "${target}/${src}" ] || missing_mounts="${missing_mounts} ${src}"
     done

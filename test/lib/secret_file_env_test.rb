@@ -301,7 +301,9 @@ class SecretFileEnvTest < ActiveSupport::TestCase
       puts ActiveRecord::Base.configurations.configs_for(env_name: Rails.env).first.configuration_hash[:password]
       puts ENV["OPENAI_ACCESS_TOKEN"]
     RUBY
+    # DATABASE_URL (set on CI) would override database.yml's password.
     env = child_env("POSTGRES_PASSWORD", "OPENAI_ACCESS_TOKEN").merge(
+      "DATABASE_URL" => nil,
       "POSTGRES_PASSWORD_FILE" => secret_file("postgres_password", "db-password-from-file\n"),
       "OPENAI_ACCESS_TOKEN_FILE" => secret_file("openai", "openai-from-file\n")
     )

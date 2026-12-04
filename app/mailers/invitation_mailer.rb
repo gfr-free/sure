@@ -1,7 +1,7 @@
 class InvitationMailer < ApplicationMailer
   def invite_email(invitation)
     @invitation = invitation
-    @accept_url = accept_invitation_url(@invitation.token)
+    @accept_url = invitation_acceptance_url(token: @invitation.token)
 
     mail(
       to: @invitation.email,

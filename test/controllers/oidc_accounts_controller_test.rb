@@ -617,6 +617,24 @@ class OidcAccountsControllerTest < ActionController::TestCase
     assert_equal 0, AccountShare.where(user: invitee).count
   end
 
+  test "create_user ignores an invitation whose inviter lost admin rights" do
+    AuthConfig.stubs(:jit_link_only?).returns(true)
+    family = families(:dylan_family)
+    family.invitations.create!(email: "invitee3@example.com", role: "member", inviter: users(:family_admin))
+    users(:family_admin).update_columns(role: "member")
+
+    session[:pending_oidc_auth] = {
+      "provider" => "openid_connect", "uid" => "invite-uid-3",
+      "email" => "invitee3@example.com", "first_name" => "In", "last_name" => "Vitee",
+      "issuer" => "https://test.example.com"
+    }
+
+    assert_no_difference "User.count" do
+      post :create_user
+    end
+    assert_redirected_to new_session_path
+  end
+
   # A pending_oidc_auth stashed in the session outlives the removal that blocks
   # its identity, so every action that consumes it has to re-check the block.
 

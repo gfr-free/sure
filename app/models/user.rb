@@ -322,6 +322,7 @@ class User < ApplicationRecord
   # catches grants issued without that lock, such as an authorization code
   # created by /oauth/authorize while the change was in flight.
   after_update :revoke_oauth_access, if: :saved_change_to_password_digest?
+  after_update :withdraw_pending_invitations, if: :lost_invitation_rights?
   after_update_commit :revoke_oauth_access, if: :saved_change_to_password_digest?
 
   def deactivate
@@ -333,6 +334,19 @@ class User < ApplicationRecord
   end
 
   private
+
+    # Pending invitations act with the inviter's authority. Invitation#acceptable?
+    # refuses them once that authority is gone; withdrawing them here also keeps
+    # them off the family's pending list and frees the email for a new invite.
+    def lost_invitation_rights?
+      (saved_change_to_role? && !admin?) ||
+        saved_change_to_active?(from: true, to: false) ||
+        saved_change_to_family_id?
+    end
+
+    def withdraw_pending_invitations
+      invitations.where(accepted_at: nil).delete_all
+    end
 
     def losing_super_admin_privileges?
       (role_changed? && role_was == "super_admin" && role != "super_admin") ||

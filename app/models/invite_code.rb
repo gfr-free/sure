@@ -9,11 +9,12 @@ class InviteCode < ApplicationRecord
   before_validation :generate_token, on: :create
 
   class << self
+    # A single DELETE decides the claim, so two concurrent signups can never
+    # both spend the same code.
     def claim!(token)
-      if invite_code = find_by(token: token&.downcase)
-        invite_code.destroy!
-        true
-      end
+      return false unless token.is_a?(String) && token.present?
+
+      where(token: token.downcase).delete_all == 1
     end
 
     def generate!

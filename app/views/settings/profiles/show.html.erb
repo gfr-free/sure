@@ -81,11 +81,11 @@
                 <% if self_hosted? %>
                   <div class="flex items-center gap-2" data-controller="clipboard">
                     <p class="text-secondary text-sm"><%= t(".invitation_link") %></p>
-                    <span data-clipboard-target="source" class="hidden"><%= accept_invitation_url(invitation.token) %></span>
+                    <span data-clipboard-target="source" class="hidden"><%= invitation_acceptance_url(token: invitation.token) %></span>
                     <input type="text"
                                readonly
                                autocomplete="off"
-                               value="<%= accept_invitation_url(invitation.token) %>"
+                               value="<%= invitation_acceptance_url(token: invitation.token) %>"
                                class="text-sm bg-surface-inset px-2 py-1 rounded border border-secondary w-72">
                     <button data-action="clipboard#copy" class="text-secondary hover:text-primary">
                       <span data-clipboard-target="iconDefault">

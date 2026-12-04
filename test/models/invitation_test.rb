@@ -105,4 +105,77 @@ class InvitationTest < ActiveSupport::TestCase
 
     assert invitation.valid?
   end
+
+  test "only an admin can create an invitation" do
+    invitation = @family.invitations.build(email: "new-person@example.com", role: "member", inviter: users(:family_member))
+
+    assert_not invitation.valid?
+    assert invitation.errors.of_kind?(:inviter, :invalid)
+  end
+
+  test "a pending invitation from an active admin is acceptable" do
+    assert @invitation.acceptable?
+  end
+
+  test "an invitation is not acceptable once it expired or was accepted" do
+    @invitation.update_columns(expires_at: 1.minute.ago)
+    assert_not @invitation.reload.acceptable?
+
+    @invitation.update_columns(expires_at: 1.day.from_now, accepted_at: Time.current)
+    assert_not @invitation.reload.acceptable?
+  end
+
+  # Role changes can bypass callbacks (update_columns, update_all), so the
+  # check at acceptance must hold on its own.
+  test "an invitation is not acceptable once the inviter lost admin rights" do
+    @inviter.update_columns(role: "member")
+    assert_not @invitation.reload.acceptable?
+  end
+
+  test "an invitation is not acceptable once the inviter was deactivated or left the family" do
+    @inviter.update_columns(active: false)
+    assert_not @invitation.reload.acceptable?
+
+    @inviter.update_columns(active: true, family_id: families(:empty).id)
+    assert_not @invitation.reload.acceptable?
+  end
+
+  test "demoting an admin withdraws their pending invitations but keeps accepted ones" do
+    accepted = @family.invitations.create!(email: "accepted-before@example.com", role: "member", inviter: @inviter)
+    accepted.update_columns(accepted_at: 1.day.ago)
+    other_pending = invitations(:two)
+
+    @inviter.update!(role: "member")
+
+    assert_not Invitation.exists?(@invitation.id)
+    assert_not Invitation.exists?(other_pending.id)
+    assert Invitation.exists?(accepted.id)
+  end
+
+  test "changes that keep admin rights leave pending invitations alone" do
+    @inviter.update!(first_name: "Renamed")
+    @inviter.update!(role: "super_admin")
+
+    assert Invitation.exists?(@invitation.id)
+  end
+
+  test "accept! marks an acceptable invitation accepted" do
+    assert @invitation.accept!
+    assert_not_nil @invitation.reload.accepted_at
+  end
+
+  # The signup looks the invitation up before its transaction; accept! must
+  # re-check, or a demotion committed in between would be bypassed.
+  test "accept! refuses an invitation that lapsed after it was looked up" do
+    @inviter.update_columns(role: "member")
+
+    assert_not @invitation.accept!
+    assert_nil @invitation.reload.accepted_at
+  end
+
+  test "accept! refuses an invitation that was withdrawn after it was looked up" do
+    Invitation.where(id: @invitation.id).delete_all
+
+    assert_not @invitation.accept!
+  end
 end

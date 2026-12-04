@@ -42,7 +42,7 @@ class RegistrationsController < ApplicationController
     def set_invitation
       token = params[:invitation]
       token ||= params[:user][:invitation] if params[:user].present?
-      @invitation = Invitation.pending.find_by(token: token)
+      @invitation = Invitation.acceptable.find_by(token: token)
     end
 
     def set_user
@@ -77,7 +77,7 @@ class RegistrationsController < ApplicationController
           raise ActiveRecord::Rollback
         end
 
-        @invitation&.update!(accepted_at: Time.current)
+        raise ActiveRecord::Rollback if @invitation && !@invitation.accept!
         # Joining an existing family must honor the family's default sharing
         # policy so the user sees the accounts the family shares.
         @user.family.auto_share_existing_accounts_with(@user)

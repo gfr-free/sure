@@ -802,6 +802,10 @@ Rails.application.routes.draw do
 
   resources :invite_codes, only: %i[index create destroy]
 
+  # The token travels as a query parameter so request logs filter it; the
+  # member route keeps links in already-sent emails working.
+  get "invitations/accept", to: "invitations#accept", as: :invitation_acceptance
+
   resources :invitations, only: [ :new, :create, :destroy ] do
     get :accept, on: :member
     collection do

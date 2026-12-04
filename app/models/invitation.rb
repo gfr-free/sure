@@ -14,7 +14,7 @@ class Invitation < ApplicationRecord
   validates :role, presence: true, inclusion: { in: %w[admin member guest] }
   validates :token, presence: true, uniqueness: true
   validate :no_duplicate_pending_invitation_in_family
-  validate :inviter_is_admin
+  validate :inviter_is_admin, on: :create
   validate :no_other_pending_invitation, on: :create
   validate :not_inviting_self, on: :create
 
@@ -25,9 +25,30 @@ class Invitation < ApplicationRecord
 
   scope :pending, -> { where(accepted_at: nil).where("expires_at > ?", Time.current) }
   scope :accepted, -> { where.not(accepted_at: nil) }
+  # Pending invitations whose inviter is still an active admin of the family;
+  # every signup path must look invitations up through this scope.
+  scope :acceptable, -> {
+    pending.joins(:inviter)
+           .where(users: { active: true, role: %w[admin super_admin] })
+           .where("users.family_id = invitations.family_id")
+  }
 
   def pending?
     accepted_at.nil? && expires_at > Time.current
+  end
+
+  # An invitation carries the inviter's authority, so it lapses once the
+  # inviter is no longer an active admin of the family it invites into.
+  def acceptable?
+    pending? && inviter.present? && inviter.active? && inviter.admin? && inviter.family_id == family_id
+  end
+
+  # Marks the invitation accepted only while it is still acceptable, in one
+  # UPDATE, so a withdrawal or demotion that commits after the signup looked
+  # the invitation up cannot be bypassed. Call inside the signup transaction.
+  def accept!
+    self.class.where(id: self.class.acceptable.where(id: id).select(:id))
+              .update_all(accepted_at: Time.current, updated_at: Time.current) == 1
   end
 
   private
@@ -107,6 +128,6 @@ class Invitation < ApplicationRecord
     end
 
     def inviter_is_admin
-      inviter.admin?
+      errors.add(:inviter, :invalid) unless inviter&.admin?
     end
 end

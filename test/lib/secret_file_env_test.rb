@@ -52,12 +52,55 @@ class SecretFileEnvTest < ActiveSupport::TestCase
   end
 
   test "does not read _FILE variables outside the list" do
-    env = { "SSL_CA_FILE" => secret_file("ca", "certificate"), "SMTP_PASSWORD_FILE" => secret_file("smtp", "password") }
+    env = {
+      "SSL_CA_FILE" => secret_file("ca", "certificate"),
+      "RAILS_ENV_FILE" => secret_file("rails_env", "development"),
+      "SMTP_USERNAME_FILE" => secret_file("smtp_user", "user")
+    }
 
     SecretFileEnv.load!(env)
 
     assert_nil env["SSL_CA"]
-    assert_nil env["SMTP_PASSWORD"]
+    assert_nil env["RAILS_ENV"]
+    assert_nil env["SMTP_USERNAME"]
+  end
+
+  # Strings in the code that look like the name of a secret, but are not one
+  # or have a better way than a file.
+  NOT_FILE_SECRETS = {
+    "ANTHROPIC_MAX_TOKENS" => "a number",
+    "LLM_MAX_HISTORY_TOKENS" => "a number",
+    "LLM_MAX_RESPONSE_TOKENS" => "a number",
+    "ONCHAIN_MAX_TOKENS_PER_ADDRESS" => "a number",
+    "SOLANA_TOKEN_LIST_URL" => "a public URL",
+    "INVALID_PUBLIC_TOKEN" => "a Plaid error code",
+    "SECRET_KEY_BASE_DUMMY" => "a flag for asset builds",
+    "EXTERNAL_ASSISTANT_SESSION_KEY" => "the name of an agent session",
+    "LANGFUSE_PUBLIC_KEY" => "a public key",
+    "WEB_PUSH_VAPID_PUBLIC_KEY" => "a public key",
+    "GCS_KEYFILE" => "already the path of a file",
+    "GCS_KEYFILE_JSON" => "multi-line JSON; GCS_KEYFILE takes the path of the file instead"
+  }.freeze
+
+  SECRET_NAME = /SECRET|PASSWORD|TOKEN|API_KEY|PRIVATE_KEY|MASTER_KEY|KEY_BASE|SALT|AUTHENTICATION|_DSN\z|CREDENTIAL|KEYFILE/
+
+  # Rails reads these itself; the app code never names them.
+  READ_BY_RAILS = %w[SECRET_KEY_BASE DATABASE_URL].freeze
+
+  test "every secret the code reads has a _FILE variant or a reason not to" do
+    missing = names_in_code.grep(SECRET_NAME) - SecretFileEnv::VARIABLES - NOT_FILE_SECRETS.keys
+
+    assert_empty missing, "Add these to SecretFileEnv::VARIABLES, or to NOT_FILE_SECRETS with a reason"
+  end
+
+  test "every listed variable is still read somewhere" do
+    unused = SecretFileEnv::VARIABLES - names_in_code - READ_BY_RAILS
+
+    assert_empty unused, "Remove these from SecretFileEnv::VARIABLES"
+  end
+
+  test "lists each variable once" do
+    assert_equal SecretFileEnv::VARIABLES.uniq, SecretFileEnv::VARIABLES
   end
 
   test "refuses a variable that is set both directly and as a file" do
@@ -94,6 +137,14 @@ class SecretFileEnvTest < ActiveSupport::TestCase
     error = assert_raises(SecretFileEnv::Error) { SecretFileEnv.load!(env) }
 
     assert_includes error.message, "ACTIVE_RECORD_ENCRYPTION_PRIMARY_KEY_FILE must contain text"
+  end
+
+  test "refuses a file with a NUL byte" do
+    env = { "SMTP_PASSWORD_FILE" => secret_file("smtp", "pass\0word\n") }
+
+    error = assert_raises(SecretFileEnv::Error) { SecretFileEnv.load!(env) }
+
+    assert_includes error.message, "SMTP_PASSWORD_FILE must contain text"
   end
 
   test "refuses a missing file" do
@@ -206,6 +257,24 @@ class SecretFileEnvTest < ActiveSupport::TestCase
     refute_includes output, "booted"
   end
 
+  # database.yml reads POSTGRES_PASSWORD, so this also shows that secrets
+  # resolve before the configuration files are evaluated.
+  test "the app reads other secrets from files before its configuration" do
+    script = <<~RUBY
+      puts ActiveRecord::Base.configurations.configs_for(env_name: Rails.env).first.configuration_hash[:password]
+      puts ENV["OPENAI_ACCESS_TOKEN"]
+    RUBY
+    env = child_env("POSTGRES_PASSWORD", "OPENAI_ACCESS_TOKEN").merge(
+      "POSTGRES_PASSWORD_FILE" => secret_file("postgres_password", "db-password-from-file\n"),
+      "OPENAI_ACCESS_TOKEN_FILE" => secret_file("openai", "openai-from-file\n")
+    )
+
+    output, status = Open3.capture2e(env, Rails.root.join("bin/rails").to_s, "runner", script, chdir: Rails.root.to_s)
+
+    assert status.success?, output
+    assert_equal [ "db-password-from-file", "openai-from-file" ], output.lines.last(2).map(&:strip)
+  end
+
   test "the app does not boot when a secret file is missing" do
     env = child_env.merge("ACTIVE_RECORD_ENCRYPTION_PRIMARY_KEY_FILE" => File.join(@dir, "missing"))
 
@@ -221,8 +290,25 @@ class SecretFileEnvTest < ActiveSupport::TestCase
     # Empty rather than unset, so neither the parent's environment nor dotenv
     # (which leaves existing variables alone) puts a second value next to the
     # files. The loader treats empty variables as unset.
-    def child_env
-      SecretFileEnv::VARIABLES.to_h { |name| [ name, "" ] }
+    def child_env(*names)
+      names = ENCRYPTION_SECRETS if names.empty?
+      names.to_h { |name| [ name, "" ] }
+    end
+
+    ENCRYPTION_SECRETS = %w[
+      SECRET_KEY_BASE
+      ACTIVE_RECORD_ENCRYPTION_PRIMARY_KEY
+      ACTIVE_RECORD_ENCRYPTION_DETERMINISTIC_KEY
+      ACTIVE_RECORD_ENCRYPTION_KEY_DERIVATION_SALT
+    ].freeze
+
+    # Names in quotes in the app's code and configuration, as ENV["NAME"],
+    # ENV.fetch("NAME"), env_key: "NAME" and similar read them.
+    def names_in_code
+      @names_in_code ||= Dir.glob(Rails.root.join("{app,config,lib}/**/*.{rb,rake,yml,erb}"))
+        .reject { |path| path.include?("/config/locales/") }
+        .flat_map { |path| File.read(path).scan(/["']([A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+)["']/).flatten }
+        .uniq
     end
 
     def secret_file(name, content)

@@ -14,8 +14,8 @@ module Sure
   SESSION_COOKIE_KEY = "_sure_session"
 
   class Application < Rails::Application
-    # Resolve SECRET_KEY_BASE_FILE and ACTIVE_RECORD_ENCRYPTION_*_FILE before
-    # anything reads those secrets. Inside the class body so values that
+    # Resolve the secrets' *_FILE variables (see lib/secret_file_env.rb)
+    # before anything reads them. Inside the class body so values that
     # dotenv loads (it hooks into before_configuration) are seen as well.
     SecretFileEnv.load!
 

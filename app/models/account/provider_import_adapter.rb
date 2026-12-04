@@ -794,7 +794,12 @@ class Account::ProviderImportAdapter
       # logged, so one bad row does not fail the account's sync. A stored
       # trade keeps its last valid values.
       refused = refused_trade_values(entry)
-      return log_refused_trade(entry, refused, source: source, external_id: external_id) if refused.any?
+      if refused.any?
+        # A refused new entry would stay in account.entries and fail the
+        # next save of this account (update_balance validates it).
+        account.entries.delete(entry) if entry.new_record?
+        return log_refused_trade(entry, refused, source: source, external_id: external_id)
+      end
 
       entry.save!
 
@@ -1242,7 +1247,10 @@ class Account::ProviderImportAdapter
     def merge_holding_into!(holding, existing)
       merged_qty = existing.qty + holding.qty
       merged_amount = existing.amount + holding.amount
-      merged_cost_basis = if existing.cost_basis.present? && holding.cost_basis.present? && merged_qty.positive?
+      # Like remap_security!, a negative cost basis stored before the rules
+      # is not averaged in.
+      merged_cost_basis = if existing.cost_basis.present? && holding.cost_basis.present? && merged_qty.positive? &&
+                             !existing.cost_basis.negative? && !holding.cost_basis.negative?
         ((existing.cost_basis * existing.qty) + (holding.cost_basis * holding.qty)) / merged_qty
       else
         existing.cost_basis

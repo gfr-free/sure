@@ -73,6 +73,7 @@ class InvestmentValueRulesTest < ActionDispatch::IntegrationTest
       { qty: 0, price: 20 },
       { qty: 10, price: 20, fee: -5 },
       { qty: "abc", price: 20 },
+      { qty: "", price: 20 },
       { price: -50 }
     ].each do |bad|
       patch trade_url(@entry), params: { entry: { currency: "USD", entryable_attributes: { id: @entry.entryable_id }.merge(bad) } }
@@ -97,12 +98,14 @@ class InvestmentValueRulesTest < ActionDispatch::IntegrationTest
 
   test "a buy stored with no units before the rule still offers its qty field" do
     sign_in @user
-    @entry.trade.update_columns(qty: 0)
+    @entry.trade.update_columns(qty: 0, investment_activity_label: "Buy")
 
     get trade_url(@entry)
 
     assert_response :success
     assert_select "input[name='entry[entryable_attributes][qty]']"
+    # Without a sign the label picks the side, so saving keeps it a buy.
+    assert_select "select[name='entry[nature]'] option[selected][value='outflow']"
   end
 
   # --- API ---
@@ -167,6 +170,10 @@ class InvestmentValueRulesTest < ActionDispatch::IntegrationTest
     log = DebugLogEntry.order(:created_at).last
     assert_equal "provider_sync", log.category
     assert_equal @account, log.account
+
+    # The refused row is not left behind to fail the account's next save.
+    adapter.update_balance(balance: 1234)
+    assert_equal 1234, @account.reload.balance
   end
 
   test "a provider cost basis the rules refuse is dropped and the holding still imported" do
@@ -224,6 +231,36 @@ class InvestmentValueRulesTest < ActionDispatch::IntegrationTest
     assert_equal(-5, holding.cost_basis)
   end
 
+  test "a holding stored with a negative cost basis can still be remapped onto an existing holding" do
+    holding = holdings(:one)
+    holding.update_columns(cost_basis: -5, qty: 10)
+    target = Security.create!(ticker: "REMAPNEG2", name: "Remap target", country_code: "US")
+    existing = holding.account.holdings.create!(security: target, date: holding.date, currency: holding.currency,
+                                                qty: 1, price: 10, amount: 10, cost_basis: 10)
+
+    holding.remap_security!(target)
+
+    assert_not Holding.exists?(holding.id)
+    assert_equal 11, existing.reload.qty
+    assert_equal 10, existing.cost_basis
+  end
+
+  test "a provider price the column cannot hold is dropped, not failing the batch" do
+    security = Security.create!(ticker: "HUGEPX", name: "Huge price", country_code: "US")
+    provider = mock
+    quote = ->(date, price) { Provider::SecurityConcept::Price.new(symbol: "HUGEPX", date: date, price: price, currency: "USD", exchange_operating_mic: nil) }
+    provider.stubs(:fetch_security_prices).returns(
+      Provider::Response.new(success?: true, error: nil, data: [ quote.call(2.days.ago.to_date, 10), quote.call(1.day.ago.to_date, Security::Price::MAX_PRICE) ])
+    )
+
+    assert_difference "DebugLogEntry.count", 1 do
+      Security::Price::Importer.new(security: security, security_provider: provider, start_date: 2.days.ago.to_date, end_date: 1.day.ago.to_date).import_provider_prices
+    end
+
+    prices = security.prices.order(:date).pluck(:price)
+    assert_equal [ 10, 10 ], prices
+  end
+
   test "the database refuses a negative security price from writers that skip validations" do
     assert_raises(ActiveRecord::StatementInvalid) do
       Security::Price.transaction(requires_new: true) do
@@ -260,9 +297,15 @@ class InvestmentValueRulesTest < ActionDispatch::IntegrationTest
     processor.stubs(:currency).returns("USD")
     processor.stubs(:movement_name).returns("Received")
 
-    processor.send(:write_trade, security: securities(:aapl), external_id: "wallet-1", date: Date.current, quantity: 1, price: 1)
+    # The repair pass writes inside its own transaction.
+    assert_difference "DebugLogEntry.count", 1 do
+      Entry.transaction do
+        assert_nil processor.send(:write_trade, security: securities(:aapl), external_id: "wallet-1", date: Date.current, quantity: 1, price: 1)
+      end
+    end
 
     assert Entry.exists?(display_only.id)
+    assert_equal "OnchainWalletAccount::Processor#write_trade", DebugLogEntry.order(:created_at).last.source
   end
 
   # --- Every writer is known ---
@@ -284,7 +327,7 @@ class InvestmentValueRulesTest < ActionDispatch::IntegrationTest
     "app/models/kraken_account/processor.rb" => "model validations; the row's rescue skips it",
     "app/models/qif_import.rb" => "Trade.import! validates",
     "app/models/security/manual_price_import.rb" => "own row checks (price > 0) and database constraint",
-    "app/models/security/price/importer.rb" => "drops prices <= 0 before upsert_all; database constraint",
+    "app/models/security/price/importer.rb" => "drops prices <= 0 or too large before upsert_all; database constraint; case above",
     "app/models/security/provided.rb" => "caches only prices the model accepts",
     "app/models/trade/create_form.rb" => "model validations; cases above",
     "app/models/trade_import.rb" => "row checks and Trade.import! validates; case above"

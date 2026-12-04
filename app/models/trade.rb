@@ -62,6 +62,14 @@ class Trade < ApplicationRecord
     extra&.dig("exchange_rate")
   end
 
+  # The side the edit drawer selects. A qty of 0 (or a blank one in a refused
+  # edit) has no sign, so the label decides.
+  def buy_side?
+    return buy? if qty.present? && !qty.zero?
+
+    investment_activity_label == "Buy"
+  end
+
   # Whether the edit drawer offers qty and price (or only the amount). Read
   # from the stored row, so a rejected edit re-renders the same fields, and a
   # buy or sell stored with qty 0 before qty 0 was refused can be corrected.
@@ -116,13 +124,14 @@ class Trade < ApplicationRecord
   validate :lot_source_entry_must_be_a_lot_choice, if: -> { lot_source_entry_id_changed? && lot_source_entry_id }
   before_validation :drop_lot_source_entry, if: -> { lot_source_entry_id && !lot_source_entry_id_changed? && qty && !disposal? }
 
-  # Trade types for categorization
+  # Trade types for categorization. qty is nil only while a refused edit
+  # with a blank qty re-renders.
   def buy?
-    qty.positive?
+    qty.to_d.positive?
   end
 
   def sell?
-    qty.negative?
+    qty.to_d.negative?
   end
 
   # A sale that can name the lot it sold from.

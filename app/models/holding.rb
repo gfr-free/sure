@@ -442,7 +442,10 @@ class Holding < ApplicationRecord
           merged_amount = existing.amount + holding.amount
 
           # Calculate weighted average cost basis if both holdings have cost_basis
-          merged_cost_basis = if existing.cost_basis.present? && holding.cost_basis.present? && merged_qty.positive?
+          # A negative cost basis stored before the rules is not averaged in:
+          # the result would be refused and fail the whole remap.
+          merged_cost_basis = if existing.cost_basis.present? && holding.cost_basis.present? && merged_qty.positive? &&
+                                 !existing.cost_basis.negative? && !holding.cost_basis.negative?
             ((existing.cost_basis * existing.qty) + (holding.cost_basis * holding.qty)) / merged_qty
           else
             existing.cost_basis # Keep existing if we can't calculate weighted average

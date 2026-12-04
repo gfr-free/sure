@@ -136,11 +136,17 @@ class TradesController < ApplicationController
       if qty.present? || price.present?
         stored = @entry.trade
         is_sell = nature.present? ? nature == "inflow" : stored.qty.negative?
-        parsed_qty = qty.present? ? BigDecimal(qty.to_s.strip, exception: false) : stored.qty
+        # An omitted qty keeps the stored one; a submitted blank stays blank
+        # for the model to refuse.
+        parsed_qty = if qty.present?
+          BigDecimal(qty.to_s.strip, exception: false)
+        elsif !update_params[:entryable_attributes].key?(:qty)
+          stored.qty
+        end
         fee_val = fee.present? ? fee.to_d : (stored.fee || 0)
 
-        # Text as qty goes to the model as sent, which refuses it; to_d would
-        # save it as 0.
+        # Text or a blank as qty goes to the model as sent, which refuses it;
+        # to_d would save it as 0.
         if parsed_qty
           parsed_qty = is_sell ? -parsed_qty.abs : parsed_qty.abs
           update_params[:entryable_attributes][:qty] = parsed_qty

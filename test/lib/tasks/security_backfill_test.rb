@@ -136,6 +136,30 @@ class SecurityBackfillTest < ActiveSupport::TestCase
       "the stored value must be an encryption envelope, not plaintext {}")
   end
 
+  # Rows written by a release without IP encryption (for example during a
+  # rolling deploy) must end up encrypted, and their session IP digest cleared.
+  test "backfill encrypts plaintext IP addresses" do
+    session = Session.create!(user: users(:family_admin))
+    audit_log = SsoAuditLog.create!(event_type: "login", user: users(:family_admin))
+    impersonation_log = impersonation_sessions(:in_progress).logs.create!(path: "/accounts")
+    ActiveRecord::Base.connection.execute(ActiveRecord::Base.sanitize_sql([
+      "UPDATE sessions SET ip_address = ?, ip_address_digest = ? WHERE id = ?", "192.0.2.20", Digest::SHA256.hexdigest("192.0.2.20"), session.id ]))
+    ActiveRecord::Base.connection.execute(ActiveRecord::Base.sanitize_sql([
+      "UPDATE sso_audit_logs SET ip_address = ? WHERE id = ?", "192.0.2.21", audit_log.id ]))
+    ActiveRecord::Base.connection.execute(ActiveRecord::Base.sanitize_sql([
+      "UPDATE impersonation_session_logs SET ip_address = ? WHERE id = ?", "192.0.2.22", impersonation_log.id ]))
+
+    capture_io { Rake::Task["security:backfill_encryption"].invoke("500", "false") }
+
+    assert_equal "192.0.2.20", session.reload.ip_address
+    assert_nil raw_session_ip_digest(session)
+    assert_equal "192.0.2.21", audit_log.reload.ip_address
+    assert_equal "192.0.2.22", impersonation_log.reload.ip_address
+    refute_includes session.read_attribute_before_type_cast(:ip_address).to_s, "192.0.2.20"
+    refute_includes audit_log.read_attribute_before_type_cast(:ip_address).to_s, "192.0.2.21"
+    refute_includes impersonation_log.read_attribute_before_type_cast(:ip_address).to_s, "192.0.2.22"
+  end
+
   # The task finds encrypted models at runtime. Compare that against the
   # `encrypts` lines in app/models, so a model the discovery misses fails here
   # instead of keeping plaintext that raises once the keys are live.
@@ -232,11 +256,11 @@ class SecurityBackfillTest < ActiveSupport::TestCase
       JSON.parse(connection.select_value(KrakenItem.where(id: other.id).select("raw_payload::text").to_sql))
   end
 
-  test "backfill encrypts session user agents and hashes legacy IP addresses" do
+  test "backfill encrypts session user agents and IP addresses and clears the legacy digest" do
     session = sessions(:one)
     ActiveRecord::Base.connection.execute(ActiveRecord::Base.sanitize_sql([
-      "UPDATE sessions SET user_agent = ?, ip_address = ?, ip_address_digest = NULL WHERE id = ?",
-      "Probe-Agent/1.0", "198.51.100.4", session.id ]))
+      "UPDATE sessions SET user_agent = ?, ip_address = ?, ip_address_digest = ? WHERE id = ?",
+      "Probe-Agent/1.0", "198.51.100.4", Digest::SHA256.hexdigest("198.51.100.4"), session.id ]))
 
     output = run_backfill(dry_run: false)
     results = output["results"]
@@ -244,7 +268,9 @@ class SecurityBackfillTest < ActiveSupport::TestCase
     session.reload
     assert_equal "Probe-Agent/1.0", session.user_agent
     refute_includes session.read_attribute_before_type_cast(:user_agent).to_s, "Probe-Agent"
-    assert_equal Digest::SHA256.hexdigest("198.51.100.4"), session.ip_address_digest
+    assert_equal "198.51.100.4", session.ip_address
+    refute_includes session.read_attribute_before_type_cast(:ip_address).to_s, "198.51.100.4"
+    assert_nil raw_session_ip_digest(session)
     assert_equal 0, results.dig("sessions", "failed_count")
     assert_equal 0, results.dig("session_ip_digests", "failed_count")
   end
@@ -386,7 +412,8 @@ class SecurityBackfillTest < ActiveSupport::TestCase
     10 => "0bcaa72ed675acde5d5ae2ce72305bf73375c0faa5580fe80e3985e88aa4f9e4",
     11 => "e706a4aba7b25ef1ec3d9dacbd6ca489e4abe577b54875ac377a48138890b450",
     12 => "4122d5a8520c242fb5bad505511319806da13ed45996b47df2cb2ee34a4c041f",
-    13 => "72593348d2ae17c23317f826de2e65b983356766c09fa3bcf92af01c26d54aa0"
+    13 => "72593348d2ae17c23317f826de2e65b983356766c09fa3bcf92af01c26d54aa0",
+    14 => "1efa9bc658723e88405126607f0a8c77bb1b35281b8f4282067d20a9ce014219"
   }.freeze
 
   test "backfill manifest changes come with a CURRENT_BACKFILL_VERSION bump" do
@@ -496,6 +523,10 @@ class SecurityBackfillTest < ActiveSupport::TestCase
 
     def encrypted_models_for_backfill
       ActiveRecordEncryptionConfig::BACKFILL_MANIFEST.values.map { |name, _| name.constantize } + [ Session ]
+    end
+
+    def raw_session_ip_digest(session)
+      ActiveRecord::Base.connection.select_value(Session.where(id: session.id).select(:ip_address_digest).to_sql)
     end
 
     # Runs the task like an operator would and returns its JSON report. The

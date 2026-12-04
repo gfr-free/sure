@@ -18,6 +18,9 @@ module SecretFileEnv
 
   UTF8_BOM = "\xEF\xBB\xBF".b.freeze
 
+  # Keys and SECRET_KEY_BASE are well under 1 KB; anything larger is the wrong file.
+  MAX_BYTES = 4096
+
   class Error < StandardError; end
 
   module_function
@@ -42,15 +45,24 @@ module SecretFileEnv
 
   # A byte order mark at the start and line breaks at the end are removed, as
   # editors and `echo` add them; any other whitespace is part of the value.
+  # Shapes that are almost certainly a copy mistake (several lines, quotes
+  # or `NAME=` taken over from .env) are refused rather than used as a key.
   def read(name, path)
-    bytes = File.binread(path)
-    bytes = bytes.delete_prefix(UTF8_BOM)
-    value = bytes.force_encoding(Encoding::UTF_8)
+    raise Error, "#{name}_FILE could not be read (no such file: #{path})" unless File.exist?(path)
+    raise Error, "#{name}_FILE is not a regular file: #{path}" unless File.file?(path)
+
+    bytes = File.open(path, "rb") { |file| file.read(MAX_BYTES + 1) } || "".b
+    raise Error, "#{name}_FILE is larger than #{MAX_BYTES} bytes: #{path}" if bytes.bytesize > MAX_BYTES
+
+    value = bytes.delete_prefix(UTF8_BOM).force_encoding(Encoding::UTF_8)
     raise Error, "#{name}_FILE must contain text (UTF-8): #{path}" unless value.valid_encoding?
 
     value = value.sub(/[\r\n]+\z/, "")
     # Blank keys count as unset later on, which would mean derived keys.
     raise Error, "#{name}_FILE points to an empty file: #{path}" if value.strip.empty?
+    raise Error, "#{name}_FILE must hold the value on a single line: #{path}" if value.match?(/[\r\n]/)
+    raise Error, "#{name}_FILE must hold only the value, without #{name}=: #{path}" if value.start_with?("#{name}=")
+    raise Error, "#{name}_FILE must hold the value without quotes: #{path}" if value.match?(/\A(["']).*\1\z/m)
 
     value
   rescue SystemCallError, IOError => e

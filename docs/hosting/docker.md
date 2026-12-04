@@ -724,6 +724,8 @@ docker compose run --rm backup restore 0.7.4/2026-10-01_080524-manual   # or "la
 docker compose up -d
 ```
 
+If your encryption keys are in [secret files](#keeping-the-keys-out-of-env-docker-secrets) and the older version doesn't support them yet, put the keys back into `.env` before you start it.
+
 `restore` replaces the database and all uploaded files (`--database-only` leaves the files alone). It refuses while other clients are connected to the database, and asks you to type `restore` to confirm (pass `--yes` to skip in scripts).
 
 ### Restore into a new folder or onto a new machine
@@ -914,7 +916,10 @@ ACTIVE_RECORD_ENCRYPTION_KEY_DERIVATION_SALT="third value"
 
 ### Keeping the keys out of `.env` (Docker secrets)
 
-Sure can read `SECRET_KEY_BASE` and the three `ACTIVE_RECORD_ENCRYPTION_*` keys from files instead of variables: set `<NAME>_FILE` to the path of a file that holds the value, for example `ACTIVE_RECORD_ENCRYPTION_PRIMARY_KEY_FILE=/run/secrets/ar_primary_key`. This works with Docker and Compose secrets, Kubernetes secrets mounted as files, or any other file. Line breaks at the end of the file and a byte order mark at its start are ignored. Sure refuses to start if the file is missing, unreadable, empty or holds only spaces, or if `<NAME>` is also set to a different value, so it never falls back to other keys by mistake.
+Sure can read `SECRET_KEY_BASE` and the three `ACTIVE_RECORD_ENCRYPTION_*` keys from files instead of variables: set `<NAME>_FILE` to the path of a file that holds the value, for example `ACTIVE_RECORD_ENCRYPTION_PRIMARY_KEY_FILE=/run/secrets/ar_primary_key`. This works with Docker and Compose secrets, Kubernetes secrets mounted as files, or any other file. Line breaks at the end of the file and a byte order mark at its start are ignored. Sure refuses to start if the file is missing, unreadable, empty or holds only spaces, if it holds more than one line or the value in quotes or as `NAME=value`, or if `<NAME>` is also set to a different value, so it never falls back to other keys by mistake.
+
+> [!WARNING]
+> Sure versions from before this feature ignore `<NAME>_FILE`. With the plain variables gone from `.env`, they start with keys derived from `SECRET_KEY_BASE` and encrypt new data with them, without an error. Update Sure first, and put the keys back into `.env` before you [roll back](#roll-back-an-upgrade) to such a version.
 
 This only changes where the values come from, not the values. To move keys you already use out of `.env`, copy the exact values into the files. To set keys for the first time on an instance with data, follow [Switching an existing instance to your own keys](#switching-an-existing-instance-to-your-own-keys) and put the new keys into the files instead of `.env` in its step 3.
 
@@ -958,7 +963,24 @@ With Docker Compose:
        file: ./secrets/ar_key_derivation_salt
    ```
 
-3. Remove the three `ACTIVE_RECORD_ENCRYPTION_*` lines from `.env`, if it has them, and run `docker compose up -d`.
+3. Stop the app with `docker compose stop web worker`, and remove the three `ACTIVE_RECORD_ENCRYPTION_*` lines from `.env`, if it has them.
+
+4. Check that the keys come from the files. This must print `true`:
+
+   ```bash
+   docker compose run --rm web bin/rails runner 'puts ActiveRecordEncryptionConfig.explicitly_configured?'
+   ```
+
+   If you moved keys the instance already used, also preview a conversion. Its report must show `"failed_count":0` for every table; otherwise the files don't hold the same values as before:
+
+   ```bash
+   docker compose run --rm web bin/rails "security:backfill_encryption[100,1]"
+   ```
+
+5. Start the app with `docker compose up -d`.
+
+> [!IMPORTANT]
+> Compose reads `compose.override.yml` only when you run `docker compose` without `-f`. Commands with `-f`, such as `docker compose -f compose.ai.yml ...` for the [AI compose file](#using-the-ai-compose-file), leave it out, and the app starts with derived keys. With the AI compose file, add `COMPOSE_FILE=compose.ai.yml:compose.override.yml` to `.env` and run plain `docker compose` commands instead.
 
 The variables for a key rotation (`ACTIVE_RECORD_ENCRYPTION_PREVIOUS_*`, `OLD_SECRET_KEY_BASE`) have no `_FILE` variant. They are only passed to single commands, as the rotation steps show.
 

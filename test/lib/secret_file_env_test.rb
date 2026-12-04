@@ -110,6 +110,57 @@ class SecretFileEnvTest < ActiveSupport::TestCase
     assert_raises(SecretFileEnv::Error) { SecretFileEnv.load!(env) }
   end
 
+  test "refuses a file that is not a regular file" do
+    env = { "ACTIVE_RECORD_ENCRYPTION_PRIMARY_KEY_FILE" => "/dev/null" }
+
+    error = assert_raises(SecretFileEnv::Error) { SecretFileEnv.load!(env) }
+
+    assert_includes error.message, "is not a regular file"
+  end
+
+  test "follows a symlink, as Kubernetes mounts secrets" do
+    target = secret_file("target", "primary-value\n")
+    link = File.join(@dir, "link")
+    File.symlink(target, link)
+    env = { "ACTIVE_RECORD_ENCRYPTION_PRIMARY_KEY_FILE" => link }
+
+    SecretFileEnv.load!(env)
+
+    assert_equal "primary-value", env["ACTIVE_RECORD_ENCRYPTION_PRIMARY_KEY"]
+  end
+
+  test "refuses a file larger than any key" do
+    env = { "SECRET_KEY_BASE_FILE" => secret_file("big", "a" * (SecretFileEnv::MAX_BYTES + 1)) }
+
+    error = assert_raises(SecretFileEnv::Error) { SecretFileEnv.load!(env) }
+
+    assert_includes error.message, "larger than"
+  end
+
+  # Typical copy mistakes when moving keys out of .env. Each would otherwise
+  # become a different key and encrypt new data with it.
+  test "refuses values copied with their .env syntax or several values in one file" do
+    {
+      "two lines" => "first-key\nsecond-key\n",
+      "name and value" => "ACTIVE_RECORD_ENCRYPTION_PRIMARY_KEY=primary-value\n",
+      "double quotes" => "\"primary-value\"\n",
+      "single quotes" => "'primary-value'\n"
+    }.each do |label, content|
+      env = { "ACTIVE_RECORD_ENCRYPTION_PRIMARY_KEY_FILE" => secret_file(label.tr(" ", "_"), content) }
+
+      assert_raises(SecretFileEnv::Error, label) { SecretFileEnv.load!(env) }
+      assert_nil env["ACTIVE_RECORD_ENCRYPTION_PRIMARY_KEY"], label
+    end
+  end
+
+  test "keeps a quote inside the value" do
+    env = { "SECRET_KEY_BASE_FILE" => secret_file("skb", "abc\"def\n") }
+
+    SecretFileEnv.load!(env)
+
+    assert_equal "abc\"def", env["SECRET_KEY_BASE"]
+  end
+
   test "refuses an empty file" do
     env = { "ACTIVE_RECORD_ENCRYPTION_KEY_DERIVATION_SALT_FILE" => secret_file("salt", "  \t\n") }
 
@@ -138,6 +189,21 @@ class SecretFileEnvTest < ActiveSupport::TestCase
 
     assert status.success?, output
     assert_equal [ "skb-from-file", "primary-from-file", "true" ], output.lines.last(3).map(&:strip)
+  end
+
+  # Two of the three keys from files is a partial configuration; the
+  # existing check must still stop the boot instead of deriving keys.
+  test "the app does not boot when only some encryption keys come from files" do
+    env = child_env.merge(
+      "ACTIVE_RECORD_ENCRYPTION_PRIMARY_KEY_FILE" => secret_file("primary", "primary-from-file\n"),
+      "ACTIVE_RECORD_ENCRYPTION_DETERMINISTIC_KEY_FILE" => secret_file("deterministic", "deterministic-from-file\n")
+    )
+
+    output, status = Open3.capture2e(env, Rails.root.join("bin/rails").to_s, "runner", "puts :booted", chdir: Rails.root.to_s)
+
+    refute status.success?
+    assert_includes output, "Missing: ACTIVE_RECORD_ENCRYPTION_KEY_DERIVATION_SALT"
+    refute_includes output, "booted"
   end
 
   test "the app does not boot when a secret file is missing" do

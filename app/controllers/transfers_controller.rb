@@ -33,6 +33,9 @@ class TransfersController < ApplicationController
     both_endpoints_writable = endpoint_ids.size == 2 && writable_endpoint_count == 2
     @can_mark_as_recurring_transfer = !Current.family.recurring_transactions_disabled? && both_endpoints_writable
     @can_switch_investment_contribution = both_endpoints_writable && @transfer.investment_contribution_switchable?
+    # Confirming rewrites both legs, and a phone has no tooltip on the list's
+    # pill, so the drawer is where a suggested match is reviewed and decided.
+    @can_review_pending_match = @transfer.pending? && both_endpoints_writable
   end
 
   def create

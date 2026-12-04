@@ -1085,6 +1085,38 @@ class TransfersControllerTest < ActionDispatch::IntegrationTest
     assert_select "dd", text: "Payment received, thank you"
   end
 
+  test "show lets a user who can write both sides confirm or reject a suggested match" do
+    transfer = transfers(:one)
+    assert transfer.pending?
+
+    get transfer_url(transfer)
+
+    assert_response :success
+    assert_select "p", text: I18n.t("transfers.show.pending_match_prompt")
+    { "confirmed" => "transfers.show.confirm_match", "rejected" => "transfers.show.reject_match" }.each do |status, label|
+      assert_select "form[action=?]", transfer_path(transfer, transfer: { status: status }) do
+        assert_select "input[name=_method][value=patch]"
+        assert_select "button[data-turbo=false]", text: I18n.t(label)
+      end
+    end
+
+    transfer.confirm!
+    get transfer_url(transfer)
+
+    assert_select "p", text: I18n.t("transfers.show.pending_match_prompt"), count: 0
+  end
+
+  test "show offers no decision on a suggested match to a user who cannot write both sides" do
+    # family_member: full_control on depository (outflow), read_only on credit_card (inflow)
+    sign_in users(:family_member)
+
+    get transfer_url(transfers(:one))
+
+    assert_response :success
+    assert_select "p", text: I18n.t("transfers.show.pending_match_prompt"), count: 0
+    assert_select "form[action*='status%5D=confirmed']", count: 0
+  end
+
   test "show leaves out the name of a side whose account the user cannot see" do
     transfer = cross_owner_transfer(outflow_account: member_loan, inflow_account: accounts(:depository))
     transfer.outflow_transaction.entry.update!(name: "Private loan payment")

@@ -281,7 +281,6 @@ namespace :dev do
           institution_id: "test-bank-#{SecureRandom.hex(8)}",
           country_code: "DE",
           aspsp_name: "Test Bank",
-          aspsp_id: "test-aspsp-#{SecureRandom.hex(8)}",
           application_id: "test-app-#{SecureRandom.hex(8)}",
           client_certificate: "-----BEGIN CERTIFICATE-----\nTEST_CERTIFICATE\n-----END CERTIFICATE-----"
         )

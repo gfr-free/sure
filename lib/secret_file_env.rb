@@ -85,7 +85,17 @@ module SecretFileEnv
 
   module_function
 
+  # Names whose value this loader took from a file. A process started from
+  # this one (a Puma restart, `system("bin/rails ...")`) inherits both the
+  # value and the *_FILE variable; for these names the value is the old
+  # content of the file, not a second setting, so a file changed since (a
+  # rotated password) is read again instead of refused.
+  LOADED_MARKER = "SURE_SECRETS_FROM_FILES"
+
   def load!(env = ENV)
+    from_files = env[LOADED_MARKER].to_s.split(",")
+    loaded = []
+
     VARIABLES.each do |name|
       path = env["#{name}_FILE"]
       next if blank?(path)
@@ -93,13 +103,18 @@ module SecretFileEnv
       value = read(name, path)
       current = env[name]
 
-      # A process started from this one (a Puma restart, `system("bin/rails
-      # ...")`) inherits both variables; the same value is not a conflict.
-      if !blank?(current) && current != value
+      if !blank?(current) && current != value && !from_files.include?(name)
         raise Error, "Both #{name} and #{name}_FILE are set. Set only one of them."
       end
 
       env[name] = value
+      loaded << name
+    end
+
+    if loaded.any?
+      env[LOADED_MARKER] = loaded.join(",")
+    else
+      env.delete(LOADED_MARKER)
     end
   end
 

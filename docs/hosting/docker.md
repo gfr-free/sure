@@ -1072,7 +1072,7 @@ If `web` and `worker` already have an `environment` block in the override, add t
 
 #### Off-site backups
 
-rclone has no `_FILE` variables. To keep the storage credentials out of `.env`, give `backup-offsite` an rclone configuration file as a secret instead of the `RCLONE_CONFIG_*` variables. Name the remote in it differently from `s3` (for example `[offsite]`), set `BACKUP_DESTINATION=offsite:my-bucket` in `.env`, and remove the `RCLONE_CONFIG_*` lines from `.env`:
+rclone has no `_FILE` variables. To keep the storage credentials out of `.env`, give `backup-offsite` an rclone configuration file as a secret instead of the `RCLONE_CONFIG_*` variables. This suits remotes with fixed credentials, such as S3, R2, B2 or SFTP. Remotes that sign in with OAuth (Google Drive, OneDrive, Dropbox) write refreshed tokens back into the file, which a secret doesn't allow; keep those as they are. Name the remote in it differently from `s3` (for example `[offsite]`), set `BACKUP_DESTINATION=offsite:my-bucket` in `.env`, and remove the `RCLONE_CONFIG_*` lines from `.env`:
 
 ```yaml
 services:

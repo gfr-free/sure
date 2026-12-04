@@ -79,13 +79,14 @@ class SecretFileEnvTest < ActiveSupport::TestCase
     "LANGFUSE_PUBLIC_KEY" => "a public key",
     "WEB_PUSH_VAPID_PUBLIC_KEY" => "a public key",
     "GCS_KEYFILE" => "already the path of a file",
-    "GCS_KEYFILE_JSON" => "multi-line JSON; GCS_KEYFILE takes the path of the file instead"
+    "GCS_KEYFILE_JSON" => "multi-line JSON; GCS_KEYFILE takes the path of the file instead",
+    SecretFileEnv::LOADED_MARKER => "lists names, holds no secret"
   }.freeze
 
   SECRET_NAME = /SECRET|PASSWORD|TOKEN|API_KEY|PRIVATE_KEY|MASTER_KEY|KEY_BASE|SALT|AUTHENTICATION|_DSN\z|CREDENTIAL|KEYFILE/
 
   # Rails reads these itself; the app code never names them.
-  READ_BY_RAILS = %w[SECRET_KEY_BASE DATABASE_URL].freeze
+  READ_BY_RAILS = %w[SECRET_KEY_BASE RAILS_MASTER_KEY DATABASE_URL].freeze
 
   test "every secret the code reads has a _FILE variant or a reason not to" do
     missing = names_in_code.grep(SECRET_NAME) - SecretFileEnv::VARIABLES - NOT_FILE_SECRETS.keys
@@ -119,6 +120,42 @@ class SecretFileEnvTest < ActiveSupport::TestCase
     SecretFileEnv.load!(env)
 
     assert_equal "same", env["SECRET_KEY_BASE"]
+  end
+
+  test "reads a changed file again in a process started from this one" do
+    path = secret_file("smtp", "old-password\n")
+    parent = { "SMTP_PASSWORD_FILE" => path }
+    SecretFileEnv.load!(parent)
+
+    File.write(path, "rotated-password\n")
+    child = parent.dup
+    SecretFileEnv.load!(child)
+
+    assert_equal "rotated-password", child["SMTP_PASSWORD"]
+  end
+
+  test "still refuses a different value that did not come from a file" do
+    env = {
+      "SMTP_PASSWORD" => "set-directly",
+      "SMTP_PASSWORD_FILE" => secret_file("smtp", "from-file"),
+      SecretFileEnv::LOADED_MARKER => "OPENAI_ACCESS_TOKEN"
+    }
+
+    assert_raises(SecretFileEnv::Error) { SecretFileEnv.load!(env) }
+  end
+
+  test "marks only the variables it took from files" do
+    env = { "SMTP_PASSWORD_FILE" => secret_file("smtp", "pw"), SecretFileEnv::LOADED_MARKER => "OPENAI_ACCESS_TOKEN" }
+
+    SecretFileEnv.load!(env)
+
+    assert_equal "SMTP_PASSWORD", env[SecretFileEnv::LOADED_MARKER]
+
+
+    without_files = env.except("SMTP_PASSWORD_FILE")
+    SecretFileEnv.load!(without_files)
+
+    assert_nil without_files[SecretFileEnv::LOADED_MARKER]
   end
 
   test "removes a byte order mark" do

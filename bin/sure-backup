@@ -53,6 +53,10 @@ BACKUP_SCHEDULE=${BACKUP_SCHEDULE:-0 2 * * *}
 BACKUP_KEEP_DAYS=${BACKUP_KEEP_DAYS:-7}
 INSTANCE_ID=${INSTANCE_ID:-default}
 POSTGRES_PORT=${POSTGRES_PORT:-5432}
+# As set when the script started. load_password_file replaces
+# POSTGRES_PASSWORD, and the daemon's later runs must compare the file
+# with this, not with the file's content from an earlier run.
+POSTGRES_PASSWORD_SET=${POSTGRES_PASSWORD:-}
 
 log() { echo "[sure-backup] $*"; }
 warn() { echo "[sure-backup] WARNING: $*" >&2; }
@@ -124,13 +128,20 @@ load_password_file() {
   [ "$(tr -d '\000' < "$pw_path" | wc -c | tr -d ' ')" = "$pw_size" ] \
     || die "POSTGRES_PASSWORD_FILE must contain text: ${pw_path}"
 
-  # $(...) drops the line breaks at the end; a CR before them goes too.
+  if command -v iconv >/dev/null 2>&1 && ! iconv -f UTF-8 -t UTF-8 "$pw_path" >/dev/null 2>&1; then
+    die "POSTGRES_PASSWORD_FILE must contain text (UTF-8): ${pw_path}"
+  fi
+
+  # Line breaks at the end go, in any mix of CR and LF.
   pw_value=$(cat "$pw_path")
   pw_value=${pw_value#"$(printf '\357\273\277')"}
   pw_cr=$(printf '\r')
+  pw_lf='
+'
   while :; do
     case "$pw_value" in
       *"$pw_cr") pw_value=${pw_value%"$pw_cr"} ;;
+      *"$pw_lf") pw_value=${pw_value%"$pw_lf"} ;;
       *) break ;;
     esac
   done
@@ -143,9 +154,9 @@ load_password_file() {
     \"*\" | \'*\') [ "${#pw_value}" -lt 2 ] || die "POSTGRES_PASSWORD_FILE must hold the value without quotes: ${pw_path}" ;;
   esac
 
-  case "${POSTGRES_PASSWORD:-}" in
+  case "$POSTGRES_PASSWORD_SET" in
     *[![:space:]]*)
-      [ "$POSTGRES_PASSWORD" = "$pw_value" ] \
+      [ "$POSTGRES_PASSWORD_SET" = "$pw_value" ] \
         || die "Both POSTGRES_PASSWORD and POSTGRES_PASSWORD_FILE are set. Set only one of them."
       ;;
   esac
@@ -799,7 +810,8 @@ EOF
   # secret), the sure-backup service below must read the same file.
   restore_pw="      POSTGRES_PASSWORD: \${POSTGRES_PASSWORD:-sure_password}"
   restore_secrets=""
-  copied=$(cd "$target" && COMPOSE_FILE="$compose_files" COMPOSE_PROJECT_NAME="$project" docker compose config 2>/dev/null) || copied=""
+  copied=$(cd "$target" && COMPOSE_FILE="$compose_files" COMPOSE_PROJECT_NAME="$project" docker compose config 2>&1) \
+    || die "docker compose cannot read the copied configuration in ${target}: ${copied}"
   db_pw_file=$(printf '%s\n' "$copied" | awk '
     /^  db:$/ { f = 1; next } /^  [^ ]/ { f = 0 }
     f && $1 == "POSTGRES_PASSWORD_FILE:" { print $2; exit }')
@@ -811,16 +823,22 @@ EOF
     case "$db_pw_file" in *[!A-Za-z0-9_./-]*) die "cannot use POSTGRES_PASSWORD_FILE '${db_pw_file}' of the 'db' service; use a path of letters, digits, '.', '_', '-' and '/'" ;; esac
     restore_pw="      POSTGRES_PASSWORD: \"\"
       POSTGRES_PASSWORD_FILE: ${db_pw_file}"
-    for secret in $(printf '%s\n' "$copied" | awk '
-      /^  db:$/ { f = 1; next } /^  [^ ]/ { f = 0 }
+    # The db secret mounted at that path, as "source target".
+    db_pw_secret=$(printf '%s\n' "$copied" | awk -v p="$db_pw_file" '
+      function check() { if (src != "" && tgt == p) { print src " " tgt; found = 1; exit } }
+      /^  db:$/ { f = 1; next }
+      /^  [^ ]/ { if (s) check(); f = 0; s = 0 }
       f && /^    secrets:$/ { s = 1; next }
-      f && s && !/^      / { s = 0 }
-      f && s && $1 == "-" && $2 == "source:" { print $3 }'); do
-      case "$secret" in *[!A-Za-z0-9_.-]*) die "cannot use the secret '${secret}' of the 'db' service; use a name of letters, digits, '.', '_' and '-'" ;; esac
-      restore_secrets="${restore_secrets}
-      - ${secret}"
-    done
-    [ -z "$restore_secrets" ] || restore_secrets="    secrets:${restore_secrets}"
+      f && s && !/^      / { check(); s = 0; src = "" }
+      f && s && $1 == "-" && $2 == "source:" { check(); src = $3; tgt = "/run/secrets/" $3 }
+      f && s && $1 == "target:" { tgt = $2 }
+      END { if (!found && s) check() }')
+    [ -n "$db_pw_secret" ] \
+      || die "the 'db' service reads POSTGRES_PASSWORD_FILE ${db_pw_file}, but no secret of it is mounted there. Give the database its password file as a Compose secret, as in docs/hosting/docker.md, or restore by hand."
+    case "$db_pw_secret" in *[!A-Za-z0-9_./\ -]*) die "cannot use the secret '${db_pw_secret%% *}' of the 'db' service; use a name of letters, digits, '.', '_' and '-'" ;; esac
+    restore_secrets="    secrets:
+      - source: ${db_pw_secret%% *}
+        target: ${db_pw_secret#* }"
   fi
   compose_files="${compose_files}:compose.restore.yml"
 

@@ -318,7 +318,7 @@ out=$(sh "$SB" recover "$bundle" --target "$target" --without-worker --yes 2>&1)
 check_has "recover names the missing secret file" "./secrets/postgres_password" "$out"
 restore_yml=$(cat "${target}/compose.restore.yml" 2>&1)
 check_has "recover's restore service reads the same file" "POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password" "$restore_yml"
-check_has "and gets the same secret" "- postgres_password" "$restore_yml"
+check_has "and gets the same secret" "source: postgres_password" "$restore_yml"
 cp -a "${dir}/secrets" "${target}/"
 cd "$target" || exit 1
 # recover pins the image the backup names; the stand-in plays it here.

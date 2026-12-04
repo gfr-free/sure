@@ -914,7 +914,7 @@ ACTIVE_RECORD_ENCRYPTION_KEY_DERIVATION_SALT="third value"
 
 ### Keeping the keys out of `.env` (Docker secrets)
 
-Sure can read `SECRET_KEY_BASE` and the three `ACTIVE_RECORD_ENCRYPTION_*` keys from files instead of variables: set `<NAME>_FILE` to the path of a file that holds the value, for example `ACTIVE_RECORD_ENCRYPTION_PRIMARY_KEY_FILE=/run/secrets/ar_primary_key`. This works with Docker and Compose secrets, Kubernetes secrets mounted as files, or any other file. Line breaks at the end of the file and a byte order mark at its start are ignored. Sure refuses to start if the file is missing, unreadable or empty, or if `<NAME>` is also set to a different value, so it never falls back to other keys by mistake.
+Sure can read `SECRET_KEY_BASE` and the three `ACTIVE_RECORD_ENCRYPTION_*` keys from files instead of variables: set `<NAME>_FILE` to the path of a file that holds the value, for example `ACTIVE_RECORD_ENCRYPTION_PRIMARY_KEY_FILE=/run/secrets/ar_primary_key`. This works with Docker and Compose secrets, Kubernetes secrets mounted as files, or any other file. Line breaks at the end of the file and a byte order mark at its start are ignored. Sure refuses to start if the file is missing, unreadable, empty or holds only spaces, or if `<NAME>` is also set to a different value, so it never falls back to other keys by mistake.
 
 This only changes where the values come from, not the values. To move keys you already use out of `.env`, copy the exact values into the files. To set keys for the first time on an instance with data, follow [Switching an existing instance to your own keys](#switching-an-existing-instance-to-your-own-keys) and put the new keys into the files instead of `.env` in its step 3.
 

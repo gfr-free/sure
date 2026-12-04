@@ -111,7 +111,7 @@ class SecretFileEnvTest < ActiveSupport::TestCase
   end
 
   test "refuses an empty file" do
-    env = { "ACTIVE_RECORD_ENCRYPTION_KEY_DERIVATION_SALT_FILE" => secret_file("salt", "\n") }
+    env = { "ACTIVE_RECORD_ENCRYPTION_KEY_DERIVATION_SALT_FILE" => secret_file("salt", "  \t\n") }
 
     error = assert_raises(SecretFileEnv::Error) { SecretFileEnv.load!(env) }
 

@@ -49,7 +49,8 @@ module SecretFileEnv
     raise Error, "#{name}_FILE must contain text (UTF-8): #{path}" unless value.valid_encoding?
 
     value = value.sub(/[\r\n]+\z/, "")
-    raise Error, "#{name}_FILE points to an empty file: #{path}" if value.empty?
+    # Blank keys count as unset later on, which would mean derived keys.
+    raise Error, "#{name}_FILE points to an empty file: #{path}" if value.strip.empty?
 
     value
   rescue SystemCallError, IOError => e

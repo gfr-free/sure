@@ -882,6 +882,8 @@ Sure encrypts sensitive fields in the database, such as bank and provider creden
 
 Your own keys are recommended, because they don't depend on `SECRET_KEY_BASE`. If the boot log warns that `SECRET_KEY_BASE` is a publicly known value, the derived keys are public; see [Encryption key rotation](encryption.md).
 
+Sure can refuse to start when its keys don't match the ones the data was encrypted with, for example because the keys went missing from `.env`. New installations have this check from their first start. On an existing instance, turn it on once with `docker compose run --rm web bin/rails security:enable_encryption_check`; a successful conversion with `security:backfill_encryption` (below) turns it on as well. See [The encryption key check](encryption.md#the-encryption-key-check).
+
 ### Generate the keys
 
 Run this three times and keep the three values:
@@ -946,7 +948,7 @@ Update Sure to a version that includes this guide first and let it start once, s
 Data an instance has already encrypted with the derived keys can't be read with new keys. The steps below first check whether the instance holds any such data. If it doesn't, for example because it was updated straight from a version that stored everything unencrypted, they convert it to your keys directly. If it does, step 4 moves it to your keys with the derived keys as previous keys.
 
 > [!NOTE]
-> Already added the keys without these steps? Data encrypted with the old keys then reads back as unreadable text, and provider syncs fail. Remove the three lines from `.env` and run `docker compose up -d`. Keep the three values and use the same ones when you switch: anything the app wrote while they were active is encrypted with them.
+> Already added the keys without these steps? With the encryption key check on, Sure refuses to start. Without it, data encrypted with the old keys reads back as unreadable text, and provider syncs fail. Remove the three lines from `.env` and run `docker compose up -d`. Keep the three values and use the same ones when you switch: anything the app wrote while they were active is encrypted with them.
 
 Update Sure to a version that includes this guide first and let it start once, so its database migrations have run. Don't combine the switch with a version update. Then:
 
@@ -970,7 +972,7 @@ Update Sure to a version that includes this guide first and let it start once, s
    docker compose run --rm web bin/rails "security:backfill_encryption[100,1]"
    ```
 
-   Continue only if it lists every table with `"failed_count":0` and includes a `session_ip_digests` entry. Failed rows hold data encrypted with the derived keys. Then preview again with the keys derived from your `SECRET_KEY_BASE` as previous keys:
+   Continue only if it lists every table with `"failed_count":0` and includes a `session_ip_digests` entry. Failed rows hold data encrypted with the derived keys. With the encryption key check on, this preview stops with `Sure stopped: the Active Record encryption keys do not match` instead: the instance has data encrypted with the derived keys. Then preview again with the keys derived from your `SECRET_KEY_BASE` as previous keys:
 
    ```bash
    read -rs ACTIVE_RECORD_ENCRYPTION_PREVIOUS_SECRET_KEY_BASE && export ACTIVE_RECORD_ENCRYPTION_PREVIOUS_SECRET_KEY_BASE   # paste the SECRET_KEY_BASE from .env

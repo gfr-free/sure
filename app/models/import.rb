@@ -1,4 +1,13 @@
 class Import < ApplicationRecord
+  include Encryptable
+
+  # The uploaded statement (CSV or QIF text) is a full copy of the user's
+  # transactions and is never queried by SQL, so it is stored encrypted and
+  # non-deterministically: nothing looks rows up by its value.
+  if encryption_ready?
+    encrypts :raw_file_str
+  end
+
   MaxRowCountExceededError = Class.new(StandardError)
   MappingError = Class.new(StandardError)
 

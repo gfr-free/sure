@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_01_120000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_05_120000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -360,6 +360,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_01_120000) do
     t.string "currency", null: false
     t.decimal "rolled_over_amount", precision: 19, scale: 4, default: "0.0", null: false
     t.boolean "rollover_enabled", default: false, null: false
+    t.decimal "save_up_amount", precision: 19, scale: 4, default: "0.0", null: false
     t.datetime "updated_at", null: false
     t.index ["budget_id", "category_id"], name: "index_budget_categories_on_budget_id_and_category_id", unique: true
     t.index ["category_id"], name: "index_budget_categories_on_category_id"
@@ -2230,6 +2231,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_01_120000) do
     t.string "payment_url"
     t.date "renews_on"
     t.uuid "replaced_by_id"
+    t.boolean "save_up", default: false, null: false
     t.string "status", default: "active", null: false
     t.date "trial_ends_on"
     t.integer "upcoming_window_days"

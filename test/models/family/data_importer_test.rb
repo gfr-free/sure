@@ -2537,6 +2537,37 @@ class Family::DataImporterTest < ActiveSupport::TestCase
     assert_not budget_category.rollover_enabled?
   end
 
+  test "restores a bill's save-up switch and the share it put into a budget line" do
+    ndjson = build_ndjson([
+      { type: "Category", data: { id: "cat-insurance", name: "Insurance", color: "#00FF00", classification: "expense" } },
+      { type: "RecurringTransaction", data: {
+        id: "recurring-1", name: "Car insurance", amount: "1200", currency: "USD", expected_day_of_month: "15",
+        last_occurrence_date: "2024-09-15", next_expected_date: "2025-09-15", status: "active", occurrence_count: 1,
+        category_id: "cat-insurance", save_up: true
+      } },
+      { type: "Budget", data: { id: "budget-1", start_date: "2024-01-01", end_date: "2024-01-31", currency: "USD" } },
+      { type: "BudgetCategory", data: { id: "bc-1", budget_id: "budget-1", category_id: "cat-insurance", budgeted_spending: "150.00", rollover_enabled: true, save_up_amount: "100.00" } }
+    ])
+
+    Family::DataImporter.new(@family, ndjson).import!
+
+    assert @family.recurring_transactions.find_by(name: "Car insurance").save_up?
+    assert_equal 100, @family.budgets.first.budget_categories.first.save_up_amount
+  end
+
+  test "an export written before saving up existed imports with the switch off" do
+    ndjson = build_ndjson([
+      { type: "RecurringTransaction", data: {
+        id: "recurring-1", name: "Car insurance", amount: "1200", currency: "USD", expected_day_of_month: "15",
+        last_occurrence_date: "2024-09-15", next_expected_date: "2025-09-15", status: "active", occurrence_count: 1
+      } }
+    ])
+
+    Family::DataImporter.new(@family, ndjson).import!
+
+    assert_not @family.recurring_transactions.find_by(name: "Car insurance").save_up?
+  end
+
   test "keeps the stored amount and rollover of a budget category when a later line omits them" do
     ndjson = build_ndjson([
       { type: "Category", data: { id: "cat-groceries", name: "Groceries", color: "#00FF00", classification: "expense" } },

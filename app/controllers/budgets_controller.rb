@@ -33,6 +33,7 @@ class BudgetsController < ApplicationController
     source_budget = @budget.most_recent_initialized_budget
 
     if source_budget
+      @budget.current_user ||= Current.user
       @budget.copy_from!(source_budget)
       redirect_to budget_budget_categories_path(@budget, **budget_owner_query), notice: t("budgets.copy_previous.success", source_name: source_budget.name)
     else

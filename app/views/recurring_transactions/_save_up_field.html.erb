@@ -1,0 +1,10 @@
+<%# locals: (form:) %>
+<%# Saving up runs through the budget line of the bill's category; the model
+    refuses the switch on a monthly bill or one without a category. %>
+<div class="flex items-start justify-between gap-4">
+  <div>
+    <p id="<%= form.field_id(:save_up, :label) %>" class="text-sm font-medium text-primary"><%= t(".label") %></p>
+    <p id="<%= form.field_id(:save_up, :hint) %>" class="text-xs text-secondary"><%= t(".hint") %></p>
+  </div>
+  <%= form.toggle :save_up, aria: { labelledby: form.field_id(:save_up, :label), describedby: form.field_id(:save_up, :hint) } %>
+</div>

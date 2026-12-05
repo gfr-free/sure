@@ -29,6 +29,7 @@ de:
     new:
       title: Neue Überweisung
     show:
+      confirm_match: Verbinden
       delete: Überweisung entfernen
       delete_subtitle: Dadurch wird die Überweisung entfernt. Die zugrunde liegenden Transaktionen bleiben erhalten.
       delete_title: Überweisung entfernen?
@@ -36,6 +37,8 @@ de:
       note_label: Notizen
       note_placeholder: Füge dieser Überweisung eine Notiz hinzu …
       overview: Übersicht
+      pending_match_prompt: "Automatischer Vorschlag: diese zwei Buchungen als Überweisung verbinden?"
+      reject_match: Ablehnen
       settings: Einstellungen
       bank_charges: Bankgebühren
       category: Kategorie

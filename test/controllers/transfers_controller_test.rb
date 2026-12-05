@@ -802,6 +802,32 @@ class TransfersControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "rejecting a pending match from its own full page returns to the transactions list" do
+    transfer = transfers(:one)
+
+    patch transfer_url(transfer, transfer: { status: "rejected" }), headers: { "Referer" => transfer_url(transfer) }
+
+    assert_redirected_to transactions_url
+    assert_not Transfer.exists?(transfer.id)
+  end
+
+  test "removing a transfer from its own full page returns to the transactions list" do
+    transfer = transfers(:one)
+
+    delete transfer_url(transfer), headers: { "Referer" => transfer_url(transfer) }
+
+    assert_redirected_to transactions_url
+    assert_not Transfer.exists?(transfer.id)
+  end
+
+  test "rejecting a pending match from the transactions page returns there" do
+    transfer = transfers(:one)
+
+    patch transfer_url(transfer, transfer: { status: "rejected" }), headers: { "Referer" => transactions_url(q: { search: "x" }) }
+
+    assert_redirected_to transactions_url(q: { search: "x" })
+  end
+
   test "rejecting a pending match from an account page redraws both rows in place" do
     transfer = transfers(:one)
     assert transfer.pending?, "precondition: the fixture is a pending match"
@@ -1098,6 +1124,38 @@ class TransfersControllerTest < ActionDispatch::IntegrationTest
     assert_select "dt", text: I18n.t("transfers.show.transaction"), count: 2
     assert_select "dd", text: "Card bill sent from checking"
     assert_select "dd", text: "Payment received, thank you"
+  end
+
+  test "show lets a user who can write both sides confirm or reject a suggested match" do
+    transfer = transfers(:one)
+    assert transfer.pending?
+
+    get transfer_url(transfer)
+
+    assert_response :success
+    assert_select "p", text: I18n.t("transfers.show.pending_match_prompt")
+    { "confirmed" => "transfers.show.confirm_match", "rejected" => "transfers.show.reject_match" }.each do |status, label|
+      assert_select "form[action=?]", transfer_path(transfer, transfer: { status: status }) do
+        assert_select "input[name=_method][value=patch]"
+        assert_select "button[data-turbo=false]", text: I18n.t(label)
+      end
+    end
+
+    transfer.confirm!
+    get transfer_url(transfer)
+
+    assert_select "p", text: I18n.t("transfers.show.pending_match_prompt"), count: 0
+  end
+
+  test "show offers no decision on a suggested match to a user who cannot write both sides" do
+    # family_member: full_control on depository (outflow), read_only on credit_card (inflow)
+    sign_in users(:family_member)
+
+    get transfer_url(transfers(:one))
+
+    assert_response :success
+    assert_select "p", text: I18n.t("transfers.show.pending_match_prompt"), count: 0
+    assert_select "form[action*='status%5D=confirmed']", count: 0
   end
 
   test "show leaves out the name of a side whose account the user cannot see" do

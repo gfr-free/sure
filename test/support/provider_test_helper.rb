@@ -38,4 +38,13 @@ module ProviderTestHelper
     provider.send(:client).builder.insert(0, recorder)
     seen
   end
+
+  # The provider's HTTP client gives up connecting after `open` seconds and
+  # reading after `read` seconds, so a hung API cannot stall a sync.
+  def assert_client_timeouts(provider, open: 5, read: 20)
+    options = provider.send(:client).options
+
+    assert_equal open, options.open_timeout
+    assert_equal read, options.timeout
+  end
 end

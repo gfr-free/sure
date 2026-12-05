@@ -63,7 +63,7 @@ class InviteCodeTest < ActiveSupport::TestCase
       code = InviteCode.create!
 
       assert_equal Time.zone.local(2026, 12, 11, 12, 0, 0), code.expires_at
-      assert_not code.expired?
+      assert_includes InviteCode.active, code
     end
   end
 
@@ -74,7 +74,7 @@ class InviteCodeTest < ActiveSupport::TestCase
       assert_no_difference "InviteCode.count" do
         assert_not InviteCode.claim!(code.token)
       end
-      assert code.reload.expired?
+      assert_includes InviteCode.expired, code
     end
   end
 
@@ -131,5 +131,14 @@ class InviteCodeTest < ActiveSupport::TestCase
 
     assert_equal "we1c0me2026", code.token
     assert InviteCode.claim!("WELC-OME-2026")
+  end
+
+  test "clean deletes expired codes and keeps active ones" do
+    active = InviteCode.create!
+    expired = InviteCode.create!(expires_at: 1.minute.ago)
+
+    assert_equal 1, InviteCode.clean
+    assert InviteCode.exists?(active.id)
+    assert_not InviteCode.exists?(expired.id)
   end
 end

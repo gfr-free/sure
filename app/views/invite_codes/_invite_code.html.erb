@@ -18,11 +18,5 @@
       <% end %>
     </div>
   </div>
-  <div class="pt-1">
-    <% if invite_code.expired? %>
-      <%= render DS::Pill.new(label: t(".expired"), tone: :error, marker: false) %>
-    <% else %>
-      <p class="text-xs text-secondary"><%= t(".expires_at", date: l(invite_code.expires_at, format: :long)) %></p>
-    <% end %>
-  </div>
+  <p class="pt-1 text-xs text-secondary"><%= t(".expires_at", date: l(invite_code.expires_at, format: :long)) %></p>
 </div>

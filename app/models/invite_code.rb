@@ -15,6 +15,7 @@ class InviteCode < ApplicationRecord
   end
 
   scope :active, -> { where(arel_table[:expires_at].gt(Time.current)) }
+  scope :expired, -> { where(arel_table[:expires_at].lteq(Time.current)) }
 
   before_validation :normalize_token
   before_validation :generate_token, on: :create
@@ -42,6 +43,10 @@ class InviteCode < ApplicationRecord
       create!.token
     end
 
+    def clean
+      expired.delete_all
+    end
+
     # Accepts a code the way people pass it around: grouped with any kind of
     # dash or space (mail and chat apps swap in Unicode variants), upper or
     # lower case, and with the letters Crockford Base32 treats as typos of
@@ -58,10 +63,6 @@ class InviteCode < ApplicationRecord
 
   def display_token
     self.class.display_format(token)
-  end
-
-  def expired?
-    expires_at <= Time.current
   end
 
   private

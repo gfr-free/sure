@@ -8,10 +8,8 @@
 3faf185fd662831a 3 app/views/sharesight_items/setup_accounts.html.erb app/views/trade_republic_items/setup_accounts.html.erb app/views/trading212_items/setup_accounts.html.erb
 4df79eba86d10ef9 2 app/models/coinspot_item/syncer.rb app/models/kraken_item/syncer.rb
 54e9b98184b43ac6 2 app/controllers/reports_controller.rb
-5f3f439382a19aec 2 app/models/family/auto_transfer_matchable.rb app/models/portfolio/flow_classifier.rb
 68f7ad98bfd9b028 2 app/views/transaction_attachments/create.turbo_stream.erb app/views/transaction_attachments/destroy.turbo_stream.erb
 74e1d4aa0ce848f0 2 app/views/pages/dashboard/_spending_trend.html.erb app/views/settings/classifiers/_category_training.html.erb
-75f25597970d31ae 6 app/models/balance/chart_series_builder.rb app/models/income_statement/category_stats.rb app/models/income_statement/daily_expense_totals.rb app/models/income_statement/family_stats.rb app/models/income_statement/totals.rb
 775c9899a2619893 2 app/views/fio_items/select_accounts.html.erb app/views/fio_items/select_existing_account.html.erb
 82a8127b5ddc4e25 2 app/views/sharesight_items/setup_accounts.html.erb app/views/trading212_items/setup_accounts.html.erb
 9466bf7c9856e83e 2 app/views/family_merchants/merge.html.erb app/views/transactions/merchant_filters/show.html.erb

@@ -61,10 +61,29 @@ class DuplicateCodeTest < ActiveSupport::TestCase
     def collect(node, file, fragments)
       mass = 1 + node.compact_child_nodes.sum { |child| collect(child, file, fragments) }
       if mass >= MIN_MASS && FRAGMENT_NODES.any? { |type| node.is_a?(type) }
-        digest = Digest::SHA1.hexdigest(node.slice.gsub(/\s+/, " "))[0, 16]
+        digest = Digest::SHA1.hexdigest(fragment_text(node).gsub(/\s+/, " "))[0, 16]
         fragments[digest] << [ file, node.location.start_line, node.location.end_line, mass ]
       end
       mass
+    end
+
+    # A node's source plus the bodies of heredocs inside it: Prism's slice of a
+    # heredoc covers only its opening (<<~SQL), not the text below it.
+    def fragment_text(node)
+      heredoc_bodies = []
+      stack = [ node ]
+      while (current = stack.shift)
+        if heredoc?(current)
+          heredoc_bodies << (current.is_a?(Prism::StringNode) ? current.content_loc.slice : current.parts.map(&:slice).join)
+        end
+        stack.concat(current.compact_child_nodes)
+      end
+      ([ node.slice ] + heredoc_bodies).join("\n")
+    end
+
+    def heredoc?(node)
+      (node.is_a?(Prism::StringNode) || node.is_a?(Prism::InterpolatedStringNode) || node.is_a?(Prism::XStringNode) || node.is_a?(Prism::InterpolatedXStringNode)) &&
+        node.opening_loc&.slice&.start_with?("<<")
     end
 
     # Drops groups whose every copy sits inside a copy from a larger group.

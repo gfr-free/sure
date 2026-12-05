@@ -2102,6 +2102,34 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_01_120000) do
     t.index ["status"], name: "index_questrade_items_on_status"
   end
 
+  create_table "receipts", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "family_id", null: false
+    t.uuid "uploaded_by_id"
+    t.uuid "transaction_id"
+    t.string "source", default: "web", null: false
+    t.string "extraction_status", default: "pending", null: false
+    t.string "extraction_error", limit: 100
+    t.string "filename", limit: 255, null: false
+    t.string "content_type", limit: 100, null: false
+    t.bigint "byte_size", null: false
+    t.string "content_sha256", limit: 64, null: false
+    t.string "merchant_name", limit: 200
+    t.date "date"
+    t.decimal "amount", precision: 19, scale: 4
+    t.string "currency", limit: 3
+    t.jsonb "field_sources", default: {}, null: false
+    t.text "raw_text"
+    t.boolean "created_transaction", default: false, null: false
+    t.datetime "linked_at"
+    t.datetime "dismissed_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["family_id"], name: "index_receipts_on_family_id"
+    t.index ["transaction_id"], name: "index_receipts_on_transaction_id"
+    t.index ["uploaded_by_id", "content_sha256"], name: "index_receipts_on_uploaded_by_id_and_content_sha256", unique: true
+    t.index ["uploaded_by_id", "created_at"], name: "index_receipts_on_uploaded_by_id_and_created_at"
+  end
+
   create_table "recurrence_rules", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
     t.datetime "created_at", null: false
     t.integer "day_of_month"
@@ -3311,6 +3339,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_01_120000) do
   add_foreign_key "push_subscriptions", "users"
   add_foreign_key "questrade_accounts", "questrade_items"
   add_foreign_key "questrade_items", "families"
+  add_foreign_key "receipts", "families"
+  add_foreign_key "receipts", "transactions", on_delete: :nullify
+  add_foreign_key "receipts", "users", column: "uploaded_by_id", on_delete: :nullify
   add_foreign_key "recurrence_rules", "recurring_transactions", on_delete: :cascade
   add_foreign_key "recurring_allocations", "entries", on_delete: :nullify
   add_foreign_key "recurring_allocations", "recurring_occurrences", column: ["recurring_occurrence_id", "currency"], primary_key: ["id", "currency"], name: "fk_recurring_allocations_currency_matches_occurrence", on_delete: :cascade

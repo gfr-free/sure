@@ -977,10 +977,6 @@ class User < ApplicationRecord
   end
 
   # Reports preferences management
-  def reports_section_collapsed?(section_key)
-    section_collapsed?("reports", section_key)
-  end
-
   def reports_section_order
     section_order("reports")
   end

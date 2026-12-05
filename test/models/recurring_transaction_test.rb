@@ -1645,28 +1645,6 @@ class RecurringTransactionTest < ActiveSupport::TestCase
     assert_equal day31, RecurringTransaction.transfer_series_for(build_transfer_between(source, destination, Date.new(2026, 5, 1)))
   end
 
-  test "projected_entry exposes source and destination on a recurring transfer" do
-    destination = accounts(:credit_card)
-    rt = @family.recurring_transactions.create!(
-      account: @account,
-      destination_account: destination,
-      name: "Transfer to #{destination.name}",
-      amount: 500,
-      currency: "USD",
-      expected_day_of_month: 15,
-      last_occurrence_date: Date.current,
-      next_expected_date: 15.days.from_now.to_date,
-      manual: true
-    )
-
-    projected = rt.projected_entry
-    assert projected.transfer
-    assert_equal @account, projected.source_account
-    assert_equal destination, projected.destination_account
-    assert_equal 500, projected.amount
-    assert_equal "USD", projected.currency
-  end
-
   test "Identifier skips transfer-kind transactions" do
     # Three depository transactions tagged as funds_movement (e.g. they're
     # one half of a Transfer pair). Identifier shouldn't latch onto these

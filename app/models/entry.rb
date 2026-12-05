@@ -709,12 +709,13 @@ class Entry < ApplicationRecord
   # inserts children, and split! only validates its own amounts, so without the lock both sets
   # of children would land and the amount would count twice. A provider sync can also mark the
   # transaction pending or a transfer in between, so those are re-checked too. Returns true
-  # when it split.
+  # when it split. A block gets the new children inside the same lock and transaction.
   def split_once!(splits, lock_attributes: false)
     with_split_lock do |txn|
       next false if split_parent? || excluded? || txn&.transfer? || txn&.pending?
 
-      split!(splits, lock_attributes: lock_attributes)
+      children = split!(splits, lock_attributes: lock_attributes)
+      yield children if block_given?
       true
     end
   end
@@ -723,12 +724,14 @@ class Entry < ApplicationRecord
   # and two edits can't both insert children. Returns false when the entry is no longer a split
   # parent. Editing an existing split doesn't re-check whether the parent is pending or a transfer:
   # it creates no new split. Raises SplitPartTransferredError while a part is a leg of a confirmed transfer.
+  # A block gets the new children inside the same lock and transaction.
   def resplit!(splits)
     with_split_lock do
       next false unless split_parent?
 
       unsplit!
-      split!(splits)
+      children = split!(splits)
+      yield children if block_given?
       true
     end
   end
@@ -824,12 +827,17 @@ class Entry < ApplicationRecord
     update!(reconciled_status: next_status)
   end
 
-  # True when a part of this split is a leg of a confirmed transfer.
+  # True when a part of this split is a leg of a confirmed transfer. A part
+  # assigned to a person doesn't count: its other leg sits on the person's
+  # clearing account and goes with the part (Transfer#destroy_clearing_legs).
   def split_part_transferred?
     part_ids = split_part_transaction_ids
+    clearing_transaction_ids = Entry.joins(:account)
+      .where(entryable_type: "Transaction", accounts: { accountable_type: "Clearing" })
+      .select(:entryable_id)
 
-    Transfer.confirmed.where(outflow_transaction_id: part_ids)
-      .or(Transfer.confirmed.where(inflow_transaction_id: part_ids))
+    Transfer.confirmed.where(outflow_transaction_id: part_ids).where.not(inflow_transaction_id: clearing_transaction_ids)
+      .or(Transfer.confirmed.where(inflow_transaction_id: part_ids).where.not(outflow_transaction_id: clearing_transaction_ids))
       .exists?
   end
 

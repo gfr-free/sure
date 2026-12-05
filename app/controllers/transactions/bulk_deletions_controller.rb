@@ -6,8 +6,11 @@ class Transactions::BulkDeletionsController < ApplicationController
     entries_scope = Current.family.entries
                       .where(account_id: writable_account_ids)
                       .where(parent_entry_id: nil)
+    # Entries whose person legs sit on clearing accounts the user can't write stay.
     kept = []
-    destroyed = entries_scope.where(id: bulk_delete_params[:entry_ids]).filter_map do |entry|
+    destroyed = entries_scope.where(id: bulk_delete_params[:entry_ids]).includes(:entryable).filter_map do |entry|
+      next unless Counterparty::Assignment.legs_deletable_by?(entry, Current.user)
+
       entry.destroy_unless_split_part_transferred!
     rescue Entry::SplitPartTransferredError
       kept << entry

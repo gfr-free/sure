@@ -51,6 +51,7 @@ class RecurringTransaction
         notes: attrs[:notes],
         bank_reference: (attrs[:bank_reference] unless is_income),
         reference_only: (attrs[:reference_only] unless is_income),
+        save_up: !is_income && ActiveModel::Type::Boolean.new.cast(attrs[:save_up]) == true,
         status: "active",
         manual: true,
         occurrence_count: 0

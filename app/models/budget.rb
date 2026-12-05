@@ -98,6 +98,12 @@ class Budget < ApplicationRecord
 
         Budget::RolloverCalculator.new(family: family, user: owner).recompute!
 
+        # Save-up shares read the carry the recompute just stored, and change
+        # what the months after this one carry, so the chain runs once more.
+        if Budget::SaveUpAllocator.new(budget, user: user).apply!
+          Budget::RolloverCalculator.new(family: family, user: owner).recompute!
+        end
+
         budget
       end
     end
@@ -352,9 +358,12 @@ class Budget < ApplicationRecord
 
         # The toggle is a preference and travels with the copy; the amount
         # is derived state that only Budget::RolloverCalculator may write.
+        # save_up_amount travels with the allocation it is part of, so the
+        # allocator below replaces last month's share instead of adding to it.
         target_bc.update!(
           budgeted_spending: source_bc.budgeted_spending,
-          rollover_enabled: source_bc.rollover_enabled
+          rollover_enabled: source_bc.rollover_enabled,
+          save_up_amount: source_bc.save_up_amount
         )
       end
 
@@ -362,6 +371,12 @@ class Budget < ApplicationRecord
       # after find_or_bootstrap already recomputed it. Recompute again so the
       # target doesn't sit on a zero carry until the next page load.
       Budget::RolloverCalculator.new(family: family, user: user).recompute!
+
+      # The copied share was last month's; this month's depends on the carry
+      # just recomputed.
+      if Budget::SaveUpAllocator.new(self, user: current_user).apply!
+        Budget::RolloverCalculator.new(family: family, user: user).recompute!
+      end
     end
   end
 

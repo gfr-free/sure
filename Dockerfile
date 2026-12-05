@@ -9,6 +9,8 @@ WORKDIR /rails
 
 # Install base packages
 # poppler-utils provides pdftoppm, required for the PDF vision processing path
+# Receipt reading: tesseract-ocr with the German and English packs reads photos
+# and scans, zbar-tools (zbarimg) reads QR codes
 #
 # The PostgreSQL client comes from the PostgreSQL apt repository rather than
 # Debian, which only carries one major version. bin/sure-backup needs pg_dump
@@ -18,6 +20,7 @@ WORKDIR /rails
 ARG PG_CLIENT_MAJOR=18
 RUN apt-get update -qq \
     && apt-get install --no-install-recommends -y ca-certificates curl libvips libyaml-0-2 procps libjemalloc2 poppler-utils \
+       tesseract-ocr tesseract-ocr-deu tesseract-ocr-eng zbar-tools \
     && install -d /usr/share/postgresql-common/pgdg \
     && curl -fsSL -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc \
     && . /etc/os-release \

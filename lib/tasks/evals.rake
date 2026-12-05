@@ -445,6 +445,16 @@ namespace :evals do
       exit 1
     end
 
+    # Answers a dataset marks as never acceptable (a website for a private person, say) fail the
+    # run whatever the accuracy.
+    if result.metrics["hard_failures"].to_i > 0
+      puts
+      puts "HARD FAILURES!"
+      puts "#{result.metrics["hard_failures"]} sample(s) answered where only null is acceptable: " \
+           "#{Array(result.metrics["hard_failure_samples"]).join(", ")}"
+      exit 1
+    end
+
     puts
     puts "CI Regression Test PASSED"
   end

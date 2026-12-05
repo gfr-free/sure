@@ -13,6 +13,7 @@ class Eval::Metrics::MerchantEnhancementMetrics < Eval::Metrics::Base
       null_accuracy: null_accuracy,
       wrong_websites: wrong_website_results.size,
       wrong_website_rate: rate(wrong_website_results.size, answered_results.size),
+      not_bare_domain: not_bare_domain_results.size,
       hard_failures: hard_failures.size,
       hard_failure_samples: hard_failures.map { |r| r.sample.merchant_name },
       samples_processed: total_count,
@@ -61,6 +62,13 @@ class Eval::Metrics::MerchantEnhancementMetrics < Eval::Metrics::Base
       return 100.0 if null_expected.empty?
 
       rate(null_expected.count(&:correct), null_expected.size)
+    end
+
+    # Websites given in another form than a bare domain ("https://www.netflix.com/"). They score by
+    # their domain, but production saves them as given, so they don't match the same website
+    # saved by another merchant when merchants are deduplicated.
+    def not_bare_domain_results
+      website_results.reject { |r| r.actual_output["raw_business_url"] == r.actual_output["business_url"] }
     end
 
     def hard_failures

@@ -37,6 +37,8 @@ class Eval::Runners::MerchantEnhancementRunnerTest < ActiveSupport::TestCase
     assert_equal 1, metrics["wrong_websites"]
     assert_in_delta 66.67, metrics["precision"]
     assert_equal 0, metrics["hard_failures"]
+    assert_equal 1, metrics["not_bare_domain"]
+    assert_equal "https://www.Netflix.com/", result_for(@brand).actual_output["raw_business_url"]
   end
 
   test "a subdomain where the bare domain is expected is wrong" do

@@ -47,12 +47,15 @@ class Eval::Runners::MerchantEnhancementRunner < Eval::Runners::Base
       record_batch_errors(missing, "no answer for this sample", per_sample_latency) if missing.any?
 
       (batch_samples - missing).each do |sample|
-        actual_url = Eval::Sample.normalize_domain(answers[sample.id.to_s].business_url)
+        raw_url = answers[sample.id.to_s].business_url
+        actual_url = Eval::Sample.normalize_domain(raw_url)
         correct = actual_url.nil? ? sample.null_accepted? : sample.acceptable_domains.include?(actual_url)
 
         record_result(
           sample: sample,
-          actual_output: { "business_url" => actual_url },
+          # The answer as given too: ProviderMerchant::Enhancer stores it unnormalized and
+          # deduplicates merchants by exact website.
+          actual_output: { "business_url" => actual_url, "raw_business_url" => raw_url },
           correct: correct,
           exact_match: actual_url.present? && actual_url == sample.expected_domain,
           alternative_match: actual_url.present? && actual_url != sample.expected_domain && correct,

@@ -1,0 +1,9 @@
+---
+en:
+  activerecord:
+    errors:
+      models:
+        trade:
+          attributes:
+            qty:
+              whole_pieces: must be a whole number of pieces for coins and bars

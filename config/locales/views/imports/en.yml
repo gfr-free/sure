@@ -24,6 +24,15 @@ en:
         split_warning_title: Split transactions detected
         split_warning_description: "This QIF file contains split transactions. Review the detected split categories and tags below before importing."
         split_badge: split
+        selection_list_changed_title: Categories and tags have changed
+        selection_list_changed_description: "With the new date format, the file contains different categories or tags. Review the selection below; all entries are selected again."
+        unknown_account_type_name: "“%{type}”"
+        unknown_account_type_title:
+          one: Unknown account type
+          other: Unknown account types
+        unknown_account_type_description:
+          one: "This QIF file contains the account type %{types}, which %{product_name} doesn't recognize. Its transactions will be imported like a bank account."
+          other: "This QIF file contains the account types %{types}, which %{product_name} doesn't recognize. Their transactions will be imported like a bank account."
         empty_state_primary: No categories or tags were found in this QIF file.
         empty_state_secondary: All transactions will be imported without categories or tags.
         submit: Continue to review
@@ -135,6 +144,9 @@ en:
         price_label: Price
         account_label: Account
         name_label: Name
+        activity_label: Activity type
+        amount_label: Amount
+        activity_hint: Rows marked Dividend, Interest or Fee import with the amount column as their value. Buy and Sell rows still use quantity and price, and their label sets the direction. The quantity sign setting applies only to rows without an activity label.
         note_label: Note
         no_security_provider_warning: The security prices provider is not configured.  Your trade imports will work, but Sure will not backfill price history.  Please go to your settings to configure this.
         date_format_label: Date format

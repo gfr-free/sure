@@ -30,6 +30,15 @@ class Transfer < ApplicationRecord
   class Removed < StandardError; end
 
   class << self
+    # Transfers with at least one leg among the given entries.
+    def with_legs_in(entries)
+      transaction_ids = entries.where(entryable_type: "Transaction").select(:entryable_id)
+
+      where(inflow_transaction_id: transaction_ids)
+        .or(where(outflow_transaction_id: transaction_ids))
+        .includes(inflow_transaction: { entry: :account }, outflow_transaction: { entry: :account }, fee_transactions: :entry)
+    end
+
     # How long an edit waits for any row lock before giving up.
     def edit_lock_timeout
       "5s"
@@ -189,6 +198,70 @@ class Transfer < ApplicationRecord
     !Transaction::UNCATEGORIZED_EXCLUDED_KINDS.include?(kind_for_leg(outflow_transaction))
   end
 
+  # Unlinking (reject/destroy) needs write access to one endpoint, plus every
+  # account holding a fee transaction, since destroying the transfer deletes
+  # those fees (same rule as TransfersController#unlink_permission_account).
+  def unlinkable_with?(writable_account_ids)
+    endpoint_account_ids.any? { |id| writable_account_ids.include?(id) } && fees_within?(writable_account_ids)
+  end
+
+  # Deleting removes both legs and every fee, so it needs write access to all
+  # of those accounts.
+  def deletable_with?(writable_account_ids)
+    endpoint_account_ids.size == 2 &&
+      endpoint_account_ids.all? { |id| writable_account_ids.include?(id) } &&
+      fees_within?(writable_account_ids)
+  end
+
+  # True when a leg is a split part, which can only go away with its split.
+  def split_part_leg?
+    [ inflow_transaction, outflow_transaction ].any? { |leg| leg&.entry&.split_child? }
+  end
+
+  # Deletes both legs; the outflow entry's cascade destroys this transfer and
+  # its fee transactions. Returns the destroyed entries.
+  def destroy_with_transactions!
+    leg_entries = [ outflow_transaction.entry, inflow_transaction.entry ].compact
+    fee_entries = fee_transactions.filter_map(&:entry)
+
+    Transfer.transaction { leg_entries.each(&:destroy!) }
+
+    leg_entries + fee_entries
+  end
+
+  # Bulk edit of a transfer, with the same rules as editing it in its drawer:
+  # the category goes on the outflow leg (when the transfer has one), notes on
+  # the transfer, tags on both legs. Category and notes need full access to
+  # both endpoints, tags only annotate access. Returns whether anything changed.
+  def apply_bulk_update!(attributes, full_access:, update_tags:)
+    changed = false
+
+    Transfer.transaction do
+      if full_access
+        if attributes[:category_id].present? && categorizable?
+          outflow_transaction.update!(category_id: attributes[:category_id])
+          changed = true
+        end
+
+        if attributes[:notes].present?
+          update!(notes: attributes[:notes])
+          changed = true
+        end
+      end
+
+      if update_tags
+        tag_ids = Array.wrap(attributes[:tag_ids]).reject(&:blank?)
+        [ outflow_transaction, inflow_transaction ].each do |transaction|
+          transaction.tag_ids = tag_ids
+          transaction.lock_attr!(:tag_ids)
+        end
+        changed = true
+      end
+    end
+
+    changed
+  end
+
   # Runs the block in a transaction holding this transfer's row lock, taken and
   # reloaded before the block runs. Auto Match locks a pending guess the same
   # way before displacing it, so an edit can't write a fee or leg against a
@@ -271,6 +344,14 @@ class Transfer < ApplicationRecord
   end
 
   private
+    def endpoint_account_ids
+      [ from_account&.id, to_account&.id ].compact
+    end
+
+    def fees_within?(account_ids)
+      fee_transactions.all? { |fee| fee.entry.nil? || account_ids.include?(fee.entry.account_id) }
+    end
+
     # Reads the status under the lock. When a confirm committed after the
     # caller loaded this transfer, the legs it loaded are stale too, so they are
     # read again: release_transactions resets the kinds the confirm set.

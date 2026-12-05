@@ -1,6 +1,7 @@
 class Provider::Openai::ProviderMerchantEnhancer
   include Provider::Openai::Concerns::UsageRecorder
   include Provider::Openai::Concerns::JsonMode
+  include Provider::Openai::Concerns::JsonResponseParsing
 
   attr_reader :client, :model, :merchants, :custom_provider, :langfuse_trace, :family, :json_mode
 
@@ -244,74 +245,6 @@ class Provider::Openai::ProviderMerchantEnhancer
       build_response(merchants_data)
     end
 
-    # Reuse flexible JSON parsing from AutoMerchantDetector
-    def parse_json_flexibly(raw)
-      return {} if raw.blank?
-
-      cleaned = strip_thinking_tags(raw)
-
-      JSON.parse(cleaned)
-    rescue JSON::ParserError
-      # Strategy 1: Closed markdown code blocks
-      if cleaned =~ /```(?:json)?\s*(\{[\s\S]*?\})\s*```/m
-        matches = cleaned.scan(/```(?:json)?\s*(\{[\s\S]*?\})\s*```/m).flatten
-        matches.reverse_each do |match|
-          begin
-            return JSON.parse(match)
-          rescue JSON::ParserError
-            next
-          end
-        end
-      end
-
-      # Strategy 2: Unclosed markdown code blocks
-      if cleaned =~ /```(?:json)?\s*(\{[\s\S]*\})\s*$/m
-        begin
-          return JSON.parse($1)
-        rescue JSON::ParserError
-        end
-      end
-
-      # Strategy 3: Find JSON object with "merchants" key
-      if cleaned =~ /(\{"merchants"\s*:\s*\[[\s\S]*\]\s*\})/m
-        matches = cleaned.scan(/(\{"merchants"\s*:\s*\[[\s\S]*?\]\s*\})/m).flatten
-        matches.reverse_each do |match|
-          begin
-            return JSON.parse(match)
-          rescue JSON::ParserError
-            next
-          end
-        end
-        begin
-          return JSON.parse($1)
-        rescue JSON::ParserError
-        end
-      end
-
-      # Strategy 4: Find any JSON object
-      if cleaned =~ /(\{[\s\S]*\})/m
-        begin
-          return JSON.parse($1)
-        rescue JSON::ParserError
-        end
-      end
-
-      raise Provider::Openai::Error, "Could not parse JSON from response: #{raw.truncate(200)}"
-    end
-
-    def strip_thinking_tags(raw)
-      if raw.include?("<think>")
-        if raw =~ /<\/think>\s*([\s\S]*)/m
-          after_thinking = $1.strip
-          return after_thinking if after_thinking.present?
-        end
-        if raw =~ /<think>([\s\S]*)/m
-          return $1
-        end
-      end
-      raw
-    end
-
     def json_schema
       {
         type: "object",
@@ -379,5 +312,13 @@ class Provider::Openai::ProviderMerchantEnhancer
       merchants.map do |m|
         "- ID: #{m[:id]}, Name: #{m[:name].to_json}"
       end.join("\n")
+    end
+
+    def json_root_key
+      "merchants"
+    end
+
+    def json_parse_error_class
+      Provider::Openai::Error
     end
 end

@@ -1,5 +1,7 @@
 class Provider::Openai::BillSetupSuggester
   include Provider::Openai::Concerns::UsageRecorder
+  include Provider::Openai::Concerns::JsonResponseParsing
+  include Provider::BillSetupPrompt
 
   attr_reader :client, :model, :charges, :categories, :current_config, :langfuse_trace, :family
 
@@ -93,14 +95,6 @@ class Provider::Openai::BillSetupSuggester
       CONFIGURE
     end
 
-    def user_message
-      message = +"CHARGE HISTORY (date amount description):\n"
-      message << charges.map { |charge| "- #{charge[:date]} #{charge[:amount]} #{charge[:name]}" }.join("\n")
-      message << "\n\nAVAILABLE CATEGORIES: #{categories.join(", ")}"
-      message << "\n\nCURRENT CONFIGURATION:\n#{current_config.to_json}" if current_config.present?
-      message
-    end
-
     def build_suggestion(parsed)
       Suggestion.new(
         name: string_or_nil(parsed["name"]),
@@ -153,18 +147,6 @@ class Provider::Openai::BillSetupSuggester
         else
           raise Provider::Openai::Error, "Could not parse JSON from response: #{raw.truncate(200)}"
         end
-      end
-    end
-
-    def strip_thinking_tags(raw)
-      return raw unless raw.include?("<think>")
-
-      if raw =~ /<\/think>\s*([\s\S]*)/m && Regexp.last_match(1).strip.present?
-        Regexp.last_match(1)
-      elsif raw =~ /<think>([\s\S]*)/m
-        Regexp.last_match(1)
-      else
-        raw
       end
     end
 end

@@ -153,7 +153,7 @@ class TransfersController < ApplicationController
     # A link the Wise sync makes again on its own is rejected instead, so it
     # stays removed.
     WiseItem::InterbalanceLinker.relinks?(@transfer) ? @transfer.reject! : @transfer.destroy!
-    redirect_back_or_to transactions_url, notice: t(".success")
+    redirect_after_unlink notice: t(".success")
   end
 
   def mark_as_recurring
@@ -259,7 +259,7 @@ class TransfersController < ApplicationController
       end
 
       respond_to do |format|
-        format.html { redirect_back_or_to transactions_url, notice: t(".success") }
+        format.html { redirect_after_unlink notice: t(".success") }
         format.turbo_stream do
           @redrawn_entries = in_place ? redrawn_entries : []
           if @redrawn_entries.any?
@@ -268,6 +268,17 @@ class TransfersController < ApplicationController
             stream_redirect_to(request.referer.presence || transactions_url)
           end
         end
+      end
+    end
+
+    # Back to where the user came from, unless that was this transfer's own
+    # page (opened in a tab instead of the drawer), which no longer exists.
+    def redirect_after_unlink(notice:)
+      referer_path = URI.parse(request.referer.to_s).path rescue nil
+      if referer_path == transfer_path(@transfer)
+        redirect_to transactions_url, notice: notice
+      else
+        redirect_back_or_to transactions_url, notice: notice
       end
     end
 

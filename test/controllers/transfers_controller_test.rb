@@ -787,6 +787,32 @@ class TransfersControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "rejecting a pending match from its own full page returns to the transactions list" do
+    transfer = transfers(:one)
+
+    patch transfer_url(transfer, transfer: { status: "rejected" }), headers: { "Referer" => transfer_url(transfer) }
+
+    assert_redirected_to transactions_url
+    assert_not Transfer.exists?(transfer.id)
+  end
+
+  test "removing a transfer from its own full page returns to the transactions list" do
+    transfer = transfers(:one)
+
+    delete transfer_url(transfer), headers: { "Referer" => transfer_url(transfer) }
+
+    assert_redirected_to transactions_url
+    assert_not Transfer.exists?(transfer.id)
+  end
+
+  test "rejecting a pending match from the transactions page returns there" do
+    transfer = transfers(:one)
+
+    patch transfer_url(transfer, transfer: { status: "rejected" }), headers: { "Referer" => transactions_url(q: { search: "x" }) }
+
+    assert_redirected_to transactions_url(q: { search: "x" })
+  end
+
   test "rejecting a pending match from an account page redraws both rows in place" do
     transfer = transfers(:one)
     assert transfer.pending?, "precondition: the fixture is a pending match"

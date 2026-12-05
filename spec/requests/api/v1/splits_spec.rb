@@ -144,7 +144,9 @@ RSpec.describe 'API V1 Transaction Split', type: :request do
       description 'Replaces the children of an existing split. The previous children are ' \
                   'destroyed, so anything set on them afterwards is not carried over. Send ' \
                   'each child in full, including its merchant_id and tag_ids. A child without a ' \
-                  'merchant_id takes the parent\'s merchant.'
+                  'merchant_id takes the parent\'s merchant. Send each child\'s id as GET returns it ' \
+                  'so the child keeps that part\'s merchant lock. An id that is not a current part of ' \
+                  'this split answers 409 (get the split again); an id named twice answers 422.'
       consumes 'application/json'
       produces 'application/json'
       parameter name: :split, in: :body, schema: { '$ref' => '#/components/schemas/SplitRequest' }
@@ -154,6 +156,12 @@ RSpec.describe 'API V1 Transaction Split', type: :request do
       response '200', 'split replaced' do
         schema '$ref' => '#/components/schemas/Split'
         before { transaction.entry.split!([ { name: 'A', amount: 70 }, { name: 'B', amount: 30 } ]) }
+        run_test!
+      end
+
+      response '409', 'a child names a part that is no longer part of this split; get the split again' do
+        before { transaction.entry.split!([ { name: 'A', amount: 70 }, { name: 'B', amount: 30 } ]) }
+        let(:split) { { split: { splits: [ { id: SecureRandom.uuid, name: 'A', amount: transaction.entry.amount.to_s } ] } } }
         run_test!
       end
 

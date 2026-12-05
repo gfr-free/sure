@@ -142,6 +142,18 @@ class EntrySplitTest < ActiveSupport::TestCase
     assert_equal({ "A" => true, "B" => false }, merchant_locks)
   end
 
+  test "resplit! with known_parts_only refuses a part_id that isn't a current part and changes nothing" do
+    @entry.split!([ { name: "A", amount: 60 }, { name: "B", amount: 40 } ])
+    stale_id = @entry.child_entries.find_by(name: "B").id
+    @entry.resplit!([ { name: "A", amount: 60 }, { name: "B", amount: 40 } ])
+    current_ids = @entry.reload.child_entries.pluck(:id).sort
+
+    assert_raises(Entry::StaleSplitPartError) do
+      @entry.resplit!([ { name: "A", amount: 50 }, { part_id: stale_id, name: "B", amount: 50 } ], known_parts_only: true)
+    end
+    assert_equal current_ids, @entry.reload.child_entries.pluck(:id).sort
+  end
+
   test "resplit! keeps passing the parent's merchant lock on" do
     parent_merchant = @entry.account.family.merchants.create!(name: "Picked merchant", type: "FamilyMerchant")
     @entry.transaction.update!(merchant: parent_merchant)

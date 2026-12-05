@@ -66,6 +66,15 @@ components:
                 required:
                 - amount
                 properties:
+                  id:
+                    type: string
+                    nullable: true
+                    description: 'Replacing a split only: the child''s id (not its
+                      entry_id) as GET returns it, naming the part this child replaces.
+                      An id that is no longer a part of the split answers 409. While
+                      the child keeps that part''s merchant it keeps that part''s
+                      merchant lock. Without it, a merchant other than the parent''s
+                      is locked and the parent''s merchant follows the parent''s lock.'
                   name:
                     type: string
                     nullable: true
@@ -10229,7 +10238,10 @@ paths:
       description: Replaces the children of an existing split. The previous children
         are destroyed, so anything set on them afterwards is not carried over. Send
         each child in full, including its merchant_id and tag_ids. A child without
-        a merchant_id takes the parent's merchant.
+        a merchant_id takes the parent's merchant. Send each child's id as GET returns
+        it so the child keeps that part's merchant lock. An id that is not a current
+        part of this split answers 409 (get the split again); an id named twice answers
+        422.
       parameters: []
       responses:
         '200':
@@ -10238,6 +10250,9 @@ paths:
             application/json:
               schema:
                 "$ref": "#/components/schemas/Split"
+        '409':
+          description: a child names a part that is no longer part of this split;
+            get the split again
         '422':
           description: a part of the split is linked as a transfer; remove that transfer
             first

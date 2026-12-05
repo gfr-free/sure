@@ -427,6 +427,139 @@ class Api::V1::SplitsControllerTest < ActionDispatch::IntegrationTest
     assert_equal [ tags(:one).id, tags(:two).id ].sort, books.tag_ids.sort
   end
 
+  # The merchant lock is decided per part: a child naming the part it replaces keeps that
+  # part's lock while it keeps its merchant, as rows of the web split editor do.
+  def split_with_rule_merchant
+    @transaction.update!(merchant: merchants(:netflix))
+    @entry.split!([
+      { name: "Streaming", amount: @entry.amount / 2 },
+      { name: "Shopping",  amount: @entry.amount / 2 }
+    ])
+    # A rule set this merchant: rules don't lock what they set.
+    shopping = @entry.child_entries.find_by(name: "Shopping").entryable
+    shopping.update!(merchant: merchants(:amazon), locked_attributes: {})
+  end
+
+  def read_back_children(with_ids: true)
+    get api_v1_transaction_split_url(@transaction), headers: api_headers(@api_key)
+    assert_response :success
+    JSON.parse(response.body)["children"].map do |c|
+      child = { name: c["name"], amount: c["amount_decimal"], merchant_id: c.dig("merchant", "id") }
+      with_ids ? child.merge(id: c["id"]) : child
+    end
+  end
+
+  def resend(children)
+    patch api_v1_transaction_split_url(@transaction), params: { split: { splits: children } },
+          headers: api_headers(@api_key), as: :json
+  end
+
+  def child_named(name)
+    @entry.reload.child_entries.find_by(name: name).entryable
+  end
+
+  def read_back(children, name)
+    children.find { |c| c[:name] == name }
+  end
+
+  test "a child re-sent with its id keeps a rule-set merchant unlocked when only amounts change" do
+    split_with_rule_merchant
+    children = read_back_children
+    read_back(children, "Streaming")[:amount] = (@entry.amount * 0.7).to_s
+    read_back(children, "Shopping")[:amount] = (@entry.amount * 0.3).to_s
+    read_back(children, "Shopping")[:id] = read_back(children, "Shopping")[:id].upcase # UUIDs compare case-insensitively
+
+    resend(children)
+    assert_response :success
+    assert_equal merchants(:amazon).id, child_named("Shopping").merchant_id
+    assert_not child_named("Shopping").locked?(:merchant_id)
+  end
+
+  test "a child re-sent without an id locks a merchant of its own" do
+    split_with_rule_merchant
+
+    resend(read_back_children(with_ids: false))
+    assert_response :success
+    assert child_named("Shopping").locked?(:merchant_id)
+  end
+
+  test "a child re-sent with its id keeps a hand-set lock on the parent's merchant" do
+    @transaction.update!(merchant: merchants(:netflix))
+    @entry.split!([ { name: "A", amount: @entry.amount / 2 }, { name: "B", amount: @entry.amount / 2 } ])
+    child_named("A").lock_attr!(:merchant_id)
+
+    resend(read_back_children)
+    assert_response :success
+    assert child_named("A").locked?(:merchant_id)
+    assert_not child_named("B").locked?(:merchant_id)
+  end
+
+  test "a child that names its part but picks another merchant locks it" do
+    split_with_rule_merchant
+    children = read_back_children
+    read_back(children, "Shopping")[:merchant_id] = merchants(:netflix).id
+    read_back(children, "Streaming")[:merchant_id] = merchants(:amazon).id
+
+    resend(children)
+    assert_response :success
+    assert child_named("Streaming").locked?(:merchant_id)
+    assert_not child_named("Shopping").locked?(:merchant_id), "keeps the parent's open merchant"
+  end
+
+  test "answers 409 for a part id from another split and changes nothing" do
+    split_with_rule_merchant
+    other = create_transaction(account: @account, amount: 10, name: "Other")
+    other.split!([ { name: "X", amount: 5 }, { name: "Y", amount: 5 } ])
+    children = read_back_children
+    read_back(children, "Shopping")[:id] = other.child_entries.first.entryable_id
+
+    assert_no_changes -> { @entry.reload.child_entries.pluck(:id).sort } do
+      resend(children)
+    end
+    assert_response :conflict
+    assert_equal "conflict", JSON.parse(response.body)["error"]
+  end
+
+  test "answers 409 for part ids read before another edit replaced the parts" do
+    split_with_rule_merchant
+    stale = read_back_children
+    resend(read_back_children)
+    assert_response :success
+
+    resend(stale)
+    assert_response :conflict
+    assert_equal merchants(:amazon).id, child_named("Shopping").merchant_id
+  end
+
+  test "rejects a part id named on two children" do
+    split_with_rule_merchant
+    children = read_back_children
+    read_back(children, "Shopping")[:id] = read_back(children, "Streaming")[:id]
+
+    resend(children)
+    assert_response :unprocessable_entity
+    assert_match "more than once", JSON.parse(response.body)["message"]
+  end
+
+  test "rejects a part id when creating a split" do
+    post api_v1_transaction_split_url(@transaction),
+         params: { split: { splits: [ { id: @transaction.id, amount: @entry.amount.to_s } ] } },
+         headers: api_headers(@api_key), as: :json
+    assert_response :unprocessable_entity
+    assert_equal "id is only accepted when replacing a split", JSON.parse(response.body)["message"]
+    assert_not @entry.reload.split_parent?
+  end
+
+  test "returns 422 when a part id is not a string" do
+    split_with_rule_merchant
+    children = read_back_children
+    children[0][:id] = { "nested" => "x" }
+
+    resend(children)
+    assert_response :unprocessable_entity
+    assert_equal "id must be an id", JSON.parse(response.body)["message"]
+  end
+
   test "rejects a merchant from another family" do
     other_family = Family.create!(name: "Other", currency: "USD", locale: "en", date_format: "%m-%d-%Y")
     foreign = FamilyMerchant.create!(family: other_family, name: "Foreign shop", color: "#000000")

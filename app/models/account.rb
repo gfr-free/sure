@@ -1,5 +1,5 @@
 class Account < ApplicationRecord
-  include AASM, Syncable, Monetizable, Chartable, Linkable, Enrichable, Anchorable, Reconcileable, TaxTreatable, BankAccountIdentifiable, Logoable
+  include AASM, Syncable, Monetizable, Chartable, Linkable, Enrichable, Anchorable, Reconcileable, TaxTreatable, BankAccountIdentifiable, Liquidity, Logoable
 
   before_validation :assign_default_owner, if: -> { owner_id.blank? }
   # Covers every writer (form, Enable Banking, data import), so a type
@@ -1092,6 +1092,13 @@ class Account < ApplicationRecord
 
     def clear_unsupported_account_identification
       clear_bank_account_identification unless supports_account_identifier?
+    end
+
+    # Account::Liquidity locks `liquidity` itself, only when the user picks a
+    # level. Locking it whenever it changed would freeze the subtype default
+    # written on create as if the user had chosen it.
+    def ignored_enrichable_attributes
+      super + %w[liquidity locked_attributes]
     end
 
     # [date, signed amount in account currency] for each scheduled entry that

@@ -349,6 +349,26 @@ class InvitationsControllerTest < ActionDispatch::IntegrationTest
     assert_equal new_email_page, page.call
   end
 
+  test "invitation links carry the token as a filtered query parameter" do
+    get invitation_acceptance_url(token: @invitation.token)
+    assert_response :success
+
+    filter = ActiveSupport::ParameterFilter.new(Rails.application.config.filter_parameters)
+    assert_equal "[FILTERED]", filter.filter(token: @invitation.token)[:token]
+  end
+
+  test "accept page refuses an invitation whose inviter lost admin rights" do
+    @invitation.inviter.update_columns(role: "member")
+
+    get invitation_acceptance_url(token: @invitation.token)
+    assert_response :not_found
+  end
+
+  test "accept page without a token is not found" do
+    get invitation_acceptance_url
+    assert_response :not_found
+  end
+
   test "should not accept invalid invitation token" do
     get accept_invitation_url("invalid-token")
     assert_response :not_found

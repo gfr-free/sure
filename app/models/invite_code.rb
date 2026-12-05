@@ -23,14 +23,17 @@ class InviteCode < ApplicationRecord
   validates :expires_at, presence: true
 
   class << self
+    # A single DELETE decides the claim, so two concurrent signups can never
+    # both spend the same code.
     def claim!(token)
-      if invite_code = active.find_by(token: normalize(token))
-        invite_code.destroy!
-        true
-      end
+      return false unless token.is_a?(String) && token.present?
+
+      active.where(token: normalize(token)).delete_all == 1
     end
 
     def usable?(token)
+      return false unless token.is_a?(String)
+
       normalized = normalize(token)
       normalized.present? && active.exists?(token: normalized)
     end

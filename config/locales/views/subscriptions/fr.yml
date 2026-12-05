@@ -5,7 +5,6 @@ fr:
       trial_already_used: Vous avez déjà commencé ou terminé un essai. Veuillez mettre
         à niveau pour continuer.
       welcome: Bienvenue sur Sure !
-    self_hosted_alert: "%{product_name} n'est pas disponible en mode auto-hébergé."
     success:
       contribution_failed: Une erreur s'est produite lors du traitement de votre contribution.
         Veuillez réessayer.

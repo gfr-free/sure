@@ -14,7 +14,6 @@ pt-PT:
       incoming_fee: Comissão de transferência de entrada
       date: Data
       destination_amount: Montante de destino
-      destination_amount_display: "Montante de destino: %{amount}"
       exchange_rate_display: "Taxa de câmbio: %{rate}"
       expense: Despesa
       from: De

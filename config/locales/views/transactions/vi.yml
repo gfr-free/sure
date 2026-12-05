@@ -153,9 +153,7 @@ vi:
       failure: Không thể bỏ qua đề xuất trùng lặp
     pending_duplicate_merge:
       possible_duplicate: Trùng lặp?
-      possible_duplicate_short: Trùng?
       review_recommended: Xem xét
-      review_recommended_short: Xem
       confirm_title: "Gộp với giao dịch đã đăng (%{posted_amount})"
       reject_title: Giữ nguyên là các giao dịch riêng biệt
     summary:
@@ -223,7 +221,6 @@ vi:
       drag_drop_subtitle: Tải lên giao dịch trực tiếp
       transaction: giao dịch
       transactions: giao dịch
-    toggle_recurring_section: Bật/tắt giao dịch định kỳ sắp tới
     search:
       filters:
         account: Tài khoản
@@ -328,7 +325,6 @@ vi:
       failed_upload: "Tải lên tệp đính kèm thất bại: %{error}"
       no_files_selected: "Chưa chọn tệp để tải lên"
       attachment_deleted: "Đã xóa tệp đính kèm thành công"
-      failed_delete: "Xóa tệp đính kèm thất bại: %{error}"
       upload_failed: "Tải lên tệp đính kèm thất bại. Vui lòng thử lại hoặc liên hệ hỗ trợ."
       delete_failed: "Xóa tệp đính kèm thất bại. Vui lòng thử lại hoặc liên hệ hỗ trợ."
       upload: "Tải lên"

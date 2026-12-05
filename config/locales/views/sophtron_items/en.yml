@@ -18,12 +18,7 @@ en:
     update:
       success: Sophtron connection updated successfully! Your accounts are being reconnected.
       errors:
-        blank_user_id: Please enter a Sophtron User ID.
-        invalid_user_id: Invalid User ID. Please check that you copied the complete User ID from Sophtron.
-        user_id_compromised: The User ID may be compromised, expired, or already used. Please create a new one.
-        blank_access_key: Please enter a Sophtron Access Key.
         invalid_access_key: Invalid Access Key. Please check that you copied the complete Access Key from Sophtron.
-        access_key_compromised: The Access Key may be compromised, expired, or already used. Please create a new one.
         update_failed: "Failed to update connection: %{message}"
         unexpected: An unexpected error occurred. Please try again or contact support.
     edit:

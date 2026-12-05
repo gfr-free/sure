@@ -206,9 +206,7 @@ zh-CN:
       failure: 无法忽略重复建议
     pending_duplicate_merge:
       possible_duplicate: 重复？
-      possible_duplicate_short: 重？
       review_recommended: 建议复核
-      review_recommended_short: 复核
       confirm_title: 与已入账交易合并（%{posted_amount}）
       reject_title: 保持为独立交易
     summary:
@@ -279,7 +277,6 @@ zh-CN:
       drag_drop_subtitle: 直接上传交易
       transaction: 交易
       transactions: 交易
-    toggle_recurring_section: 切换待发生循环交易
     search:
       filters:
         balance_updates: 余额
@@ -418,7 +415,6 @@ zh-CN:
       failed_upload: 上传附件失败：%{error}
       no_files_selected: 未选择要上传的文件
       attachment_deleted: 附件删除成功
-      failed_delete: 删除附件失败：%{error}
       upload_failed: 上传附件失败。请重试或联系支持。
       delete_failed: 删除附件失败。请重试或联系支持。
       upload: 上传

@@ -27,8 +27,6 @@ zh-TW:
     index:
       bootstrap: 使用預設分類（推薦）
       categories: 分類管理
-      categories_expenses: 支出分類
-      categories_incomes: 收入分類
       delete_all: 全部刪除
       empty: 找不到分類
       merge: 合併分類

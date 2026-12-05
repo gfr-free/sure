@@ -58,7 +58,6 @@ nb:
         basic_information: Grunnleggende informasjon
         oauth_configuration: OAuth/OIDC-konfigurasjon
         strategy_label: Strategi
-        strategy_help: Autentiseringsstrategien som skal brukes
         strategy_openid_connect: OpenID Connect
         strategy_saml: SAML 2.0
         strategy_google_oauth2: Google OAuth2
@@ -79,14 +78,11 @@ nb:
         issuer_help: OIDC-utsteder-URL (validerer .well-known/openid-configuration)
         client_id_label: Klient-ID
         client_id_placeholder: your-client-id
-        client_id_help: OAuth-klient-ID fra identitetsleverandøren din
         client_secret_label: Klienthemmelighet
         client_secret_placeholder_new: your-client-secret
         client_secret_placeholder_existing: ••••••••
-        client_secret_help: OAuth-klienthemmelighet (kryptert i databasen)
         client_secret_help_existing: La stå tomt for å beholde den eksisterende hemmeligheten
         redirect_uri_label: Tilbakekallings-URL
-        redirect_uri_placeholder: https://yourdomain.com/auth/openid_connect/callback
         redirect_uri_help: Konfigurer denne URL-en hos identitetsleverandøren din
         saml_sp_callback_url_label: SP-tilbakekallings-URL (ACS-URL)
         saml_sp_callback_url_help: Konfigurer denne URL-en som Assertion Consumer Service-URL hos IdP-en din

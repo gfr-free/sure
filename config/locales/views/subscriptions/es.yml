@@ -1,7 +1,6 @@
 ---
 es:
   subscriptions:
-    self_hosted_alert: '%{product_name} no está disponible en modo autoalojado.'
     upgrade:
       already_contributing: Ya estás contribuyendo. ¡Gracias!
       page_title: Mejorar plan

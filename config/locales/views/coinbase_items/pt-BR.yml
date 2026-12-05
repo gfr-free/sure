@@ -52,9 +52,6 @@ pt-BR:
       setup_description: Selecione quais carteiras da Coinbase você quer acompanhar.
       setup_action: Importar carteiras
       import_wallets_menu: Importar carteiras
-      more_wallets_available:
-        one: Mais %{count} carteira disponível para importar
-        other: Mais %{count} carteiras disponíveis para importar
     select_existing_account:
       title: Vincular conta da Coinbase
       no_accounts_found: Nenhuma conta da Coinbase encontrada.

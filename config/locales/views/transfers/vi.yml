@@ -9,7 +9,6 @@ vi:
       amount: Số tiền
       date: Ngày
       destination_amount: Số tiền đích
-      destination_amount_display: "Số tiền đích: %{amount}"
       exchange_rate_display: "Tỷ giá: %{rate}"
       expense: Chi tiêu
       from: Từ

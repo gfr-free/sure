@@ -64,11 +64,6 @@ de:
         name_help: Wähle einen aussagekräftigen Namen, um den Zweck dieses Schlüssels leichter zu erkennen.
         permissions_label: Berechtigungen
         permissions_help: Wähle die Berechtigungen, die dein API-Schlüssel benötigt. Du kannst jederzeit einen neuen Schlüssel mit anderen Berechtigungen erstellen.
-        scope_details:
-          read_accounts: Zeigt Kontoinformationen, Kontostände und kontobezogene Daten an.
-          read_transactions: Zeigt Transaktionsdaten, Kategorien und Transaktionsdetails an.
-          read_balances: Zeigt historische Kontostände und Wertentwicklungen an.
-          write_transactions: Erstellt und aktualisiert Transaktionsdatensätze (demnächst verfügbar).
         security_warning_title: Wichtiger Sicherheitshinweis
         security_warning: Dein API-Schlüssel wird nur einmal nach der Erstellung angezeigt. Bewahre ihn sicher auf und teile ihn niemals öffentlich. Wenn du ihn verlierst, musst du einen neuen erstellen.
         create_key: API-Schlüssel erstellen

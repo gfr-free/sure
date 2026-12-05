@@ -16,7 +16,6 @@ nl:
       date_range:
         from: "Van"
         to: "Tot"
-      showing_period: "Gegevens weergegeven van %{start} tot %{end}"
       previous_period: "Vorige periode"
       next_period: "Volgende periode"
       shortcut_hint: "%{action} (%{key})"
@@ -69,17 +68,8 @@ nl:
       avg_monthly_expenses: "Gem. maandelijkse uitgaven"
       avg_monthly_savings: "Gem. maandelijkse besparingen"
       no_data: "Geen trendgegevens beschikbaar"
-      spending_patterns: "Bestedingspatronen"
-      weekday_spending: "Weekdagbestedingen"
-      weekend_spending: "Weekendbestedingen"
       total: "Totaal"
-      avg_per_transaction: "Gem. per transactie"
       transactions: "Transacties"
-      insight_title: "Inzicht"
-      insight_higher_weekend: "U geeft %{percent}% meer uit per transactie in het weekend dan doordeweeks"
-      insight_higher_weekday: "U geeft %{percent}% meer uit per transactie doordeweeks dan in het weekend"
-      insight_similar: "Uw uitgaven per transactie zijn vergelijkbaar op weekdagen en in het weekend"
-      no_spending_data: "Geen bestedingsgegevens beschikbaar voor deze periode"
     empty_state:
       title: "Geen gegevens beschikbaar"
       description: "Begin met het bijhouden van uw financiën door transacties toe te voegen of uw accounts te koppelen om uitgebreide rapporten te zien"
@@ -103,9 +93,6 @@ nl:
         clear: "Filters wissen"
       sort:
         label: "Sorteren op"
-        date_desc: "Datum (nieuwste)"
-        amount_desc: "Bedrag (hoog naar laag)"
-        amount_asc: "Bedrag (laag naar hoog)"
       export:
         label: "Exporteren"
         csv: "CSV"

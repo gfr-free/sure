@@ -1,6 +1,5 @@
 uk:
   subscriptions:
-    self_hosted_alert: "%{product_name} недоступний у режимі самостійного хостингу."
     upgrade:
       already_contributing: Ви вже робите внесок. Дякую!
       page_title: "Оновити"

@@ -114,6 +114,5 @@ nl:
         submit: "Gebruiker definitief verwijderen"
     families:
       destroy:
-        family_has_active_subscription: "Huishouden/groep heeft een actief abonnement en kan pas worden verwijderd nadat het abonnement is opgezegd."
         family_has_users: "Huishouden/groep heeft nog gebruikers en kan niet worden verwijderd."
         success: "Huishouden/groep succesvol verwijderd."

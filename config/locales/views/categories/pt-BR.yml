@@ -31,8 +31,6 @@ pt-BR:
     index:
       bootstrap: Usar padrões (recomendado)
       categories: Categorias
-      categories_expenses: Categorias de despesas
-      categories_incomes: Categorias de receitas
       delete_all: Excluir todas
       empty: Nenhuma categoria encontrada
       lock_categories: Bloquear a criação de categorias

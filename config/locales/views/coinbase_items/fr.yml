@@ -17,9 +17,6 @@ fr:
       delete: Supprimer
       deletion_in_progress: Suppression…
       import_wallets_menu: Importer les portefeuilles
-      more_wallets_available:
-        one: "%{count} portefeuille supplémentaire disponible à l'importation"
-        other: "%{count} portefeuilles supplémentaires disponibles à l'importation"
       no_accounts_message: Vos portefeuilles Coinbase apparaîtront ici après la synchronisation.
       no_accounts_title: Aucun compte trouvé
       provider_name: Coinbase

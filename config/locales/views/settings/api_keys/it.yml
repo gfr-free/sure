@@ -95,11 +95,6 @@ it:
         scope_read_only_description: "Visualizza conti, transazioni e saldi"
         scope_read_write: "Lettura/Scrittura"
         scope_read_write_description: "Visualizza i dati e crea nuove transazioni"
-        scope_details:
-          read_accounts: "Visualizza informazioni conto, saldi e dati a livello di conto"
-          read_transactions: "Visualizza dati transazioni, categorie e dettagli transazioni"
-          read_balances: "Visualizza dati saldo storici e tendenze valore conto"
-          write_transactions: "Crea e aggiorna registrazioni transazioni (prossimamente)"
         security_warning_title: "Avviso di sicurezza"
         security_warning_body: "La tua chiave API verrà mostrata solo una volta dopo la creazione. Assicurati di copiarla e conservarla in modo sicuro. Chiunque abbia accesso a questa chiave può accedere ai tuoi dati in base ai permessi che selezioni."
         security_warning: "La tua chiave API verrà mostrata solo una volta dopo la creazione. Conservala in modo sicuro e non condividerla mai pubblicamente. Se la perdi, dovrai crearne una nuova."

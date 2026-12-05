@@ -29,7 +29,6 @@ en:
       date_range:
         from: From
         to: To
-      showing_period: "Showing data from %{start} to %{end}"
       previous_period: "Previous period"
       next_period: "Next period"
       shortcut_hint: "%{action} (%{key})"
@@ -103,17 +102,8 @@ en:
       avg_monthly_expenses: Avg. Monthly Expenses
       avg_monthly_savings: Avg. Monthly Savings
       no_data: No trend data available
-      spending_patterns: Spending Patterns
-      weekday_spending: Weekday Spending
-      weekend_spending: Weekend Spending
       total: Total
-      avg_per_transaction: Avg. per transaction
       transactions: Transactions
-      insight_title: Insight
-      insight_higher_weekend: "You spend %{percent}% more per transaction on weekends than weekdays"
-      insight_higher_weekday: "You spend %{percent}% more per transaction on weekdays than weekends"
-      insight_similar: "Your spending per transaction is similar on weekdays and weekends"
-      no_spending_data: No spending data available for this period
     empty_state:
       title: No Data Available
       description: Start tracking your finances by adding transactions or connecting your accounts to see comprehensive reports
@@ -145,9 +135,6 @@ en:
         clear: Clear Filters
       sort:
         label: Sort by
-        date_desc: Date (Newest)
-        amount_desc: Amount (High to Low)
-        amount_asc: Amount (Low to High)
       export:
         label: Export
         csv: CSV

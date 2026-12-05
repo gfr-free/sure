@@ -57,7 +57,6 @@ pl:
       previous_period: Poprzedni okres
       previous_year: Poprzedni rok
       print_report: Drukuj raport
-      showing_period: Wyświetlanie danych od %{start} do %{end}
       subtitle: Kompleksowy wgląd w kondycję Twoich finansów
       title: Raporty
       today: Dziś
@@ -203,9 +202,6 @@ pl:
           one: Wyświetlono %{count} wpis
           other: Wyświetlono %{count} wpisu
       sort:
-        amount_asc: Kwota (rosnąco)
-        amount_desc: Kwota (malejąco)
-        date_desc: Data (od najnowszych)
         label: Sortuj według
       table:
         amount: Kwota
@@ -225,25 +221,14 @@ pl:
       avg_monthly_expenses: Śr. miesięczne wydatki
       avg_monthly_income: Śr. miesięczny przychód
       avg_monthly_savings: Śr. miesięczne oszczędności
-      avg_per_transaction: Śr. na transakcję
       current: bieżący
       expenses: Wydatki
       income: Przychody
-      insight_higher_weekday: W dni robocze wydajesz o %{percent}% więcej na transakcję
-        niż w weekendy
-      insight_higher_weekend: W weekendy wydajesz o %{percent}% więcej na transakcję
-        niż w dni robocze
-      insight_similar: Twoje wydatki na transakcję są podobne w dni robocze i weekendy
-      insight_title: Wniosek
       month: Miesiąc
       monthly_breakdown: Podział miesięczny
       net: Saldo
       no_data: Brak danych trendu
-      no_spending_data: Brak danych o wydatkach dla tego okresu
       savings_rate: Stopa oszczędzania
-      spending_patterns: Wzorce wydatków
       title: Trendy i wnioski
       total: Łącznie
       transactions: Transakcje
-      weekday_spending: Wydatki w dni robocze
-      weekend_spending: Wydatki w weekendy

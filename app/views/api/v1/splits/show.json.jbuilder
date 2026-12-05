@@ -13,7 +13,7 @@ json.amount_cents (amount_money.amount * amount_money.currency.minor_unit_conver
 
 json.currency @entry.currency
 # PATCH replaces every child, so a client editing one field has to send the
-# rest back unchanged. The transaction partial carries the exact
+# rest back unchanged, with each child's `id` so it keeps its merchant lock. The transaction partial carries the exact
 # `amount_decimal` and the `excluded` flag that needs.
 json.children @children do |child|
   json.partial! "api/v1/transactions/transaction", transaction: child, split_parent_ids: @split_parent_entry_ids

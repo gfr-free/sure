@@ -61,9 +61,11 @@ class Api::V1::SplitsController < Api::V1::BaseController
 
   # PATCH/PUT /api/v1/transactions/:transaction_id/split
   #
-  # Replaces the existing children. They are destroyed and recreated, exactly as
-  # the web UI does it, so anything set on a child afterwards -- a category, an
-  # exclusion -- is NOT carried over. Send the full set you want.
+  # Replaces the existing children. They are destroyed and recreated, so anything
+  # set on a child afterwards -- a category, an exclusion -- is NOT carried over.
+  # Send the full set you want. A child may name the part it replaces by its `id`
+  # (as GET returns it); that child then keeps the part's merchant lock while it
+  # keeps the part's merchant, as in the web split editor.
   def update
     return render_not_split unless @entry.split_parent?
 
@@ -166,6 +168,8 @@ class Api::V1::SplitsController < Api::V1::BaseController
         return nil
       end
 
+      claimed_part_ids = Set.new
+
       raw.map do |s|
         unless s.respond_to?(:permit)
           render_unprocessable("each split must be an object")
@@ -177,14 +181,28 @@ class Api::V1::SplitsController < Api::V1::BaseController
           return nil
         end
         # permit would silently drop a non-scalar id, storing the child without it.
-        %i[category_id merchant_id].each do |key|
+        %i[id category_id merchant_id].each do |key|
           next if s[key].nil? || s[key].is_a?(String)
 
           render_unprocessable("#{key} must be an id")
           return nil
         end
 
-        s = s.permit(:name, :amount, :category_id, :merchant_id, :excluded, tag_ids: [])
+        s = s.permit(:id, :name, :amount, :category_id, :merchant_id, :excluded, tag_ids: [])
+
+        part_id = nil
+        if s[:id].present?
+          part_id = split_part_entry_ids[s[:id].strip.downcase]
+          if part_id.nil?
+            render_unprocessable("Unknown split part: #{s[:id]}")
+            return nil
+          end
+          unless claimed_part_ids.add?(part_id)
+            render_unprocessable("Split part #{s[:id]} is named more than once")
+            return nil
+          end
+        end
+
         references = { category_id: s[:category_id], merchant_id: s[:merchant_id], tag_ids: s[:tag_ids] }
 
         unknown = split_references.unknown(**references)
@@ -209,6 +227,7 @@ class Api::V1::SplitsController < Api::V1::BaseController
         end
 
         {
+          part_id: part_id,
           # Documented as optional, defaulting to the parent's name; Entry
           # validates presence, so apply the default rather than 422 on it.
           name: s[:name].presence || @entry.name,
@@ -219,6 +238,14 @@ class Api::V1::SplitsController < Api::V1::BaseController
           **split_references.scope(**references)
         }
       end
+    end
+
+    # Transaction id (what GET returns as a child's `id`) => entry id of this split's
+    # current parts. resplit! matches part ids against the parts it finds under its
+    # lock, so an id whose part a concurrent edit removed just keeps no lock state.
+    def split_part_entry_ids
+      @split_part_entry_ids ||= @entry.child_entries.where(entryable_type: "Transaction")
+        .pluck(:entryable_id, :id).to_h
     end
 
     # Transaction's belongs_to :category and :merchant are unscoped, so a known UUID from another

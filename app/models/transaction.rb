@@ -1,5 +1,5 @@
 class Transaction < ApplicationRecord
-  include Entryable, Transferable, Ruleable, Splittable
+  include Entryable, Transferable, Ruleable, Splittable, ExchangeRateStorable
 
   belongs_to :category, optional: true
   belongs_to :merchant, optional: true
@@ -106,48 +106,6 @@ class Transaction < ApplicationRecord
     enrichments.where(source: "bayes").drop_metadata_flag!("locked_by_bayes")
   end
 
-  # Accessors for exchange_rate stored in extra jsonb field
-  def exchange_rate
-    extra&.dig("exchange_rate")
-  end
-
-  # The stored exchange rate as a number, read the way Money#exchange_to reads
-  # it (to_d), or nil when the app would not use it: none is stored, it is not
-  # a positive number that survives the conversion to Float, or the row is
-  # already in the account's currency. The API and the data export read this,
-  # so a malformed value written straight into extra, or an extra that is not
-  # a hash, cannot break them.
-  def numeric_exchange_rate
-    return nil unless extra.is_a?(Hash)
-
-    value = extra["exchange_rate"]
-    return nil unless value.is_a?(Numeric) || value.is_a?(String)
-
-    entry_currency = entry&.currency.to_s.upcase
-    account_currency = entry&.account&.currency.to_s.upcase
-    return nil if entry_currency.blank? || account_currency.blank? || entry_currency == account_currency
-
-    rate = value.to_d.to_f
-    rate if rate.finite? && rate.positive?
-  end
-
-  def exchange_rate=(value)
-    if value.blank?
-      self.extra = (extra || {}).merge("exchange_rate" => nil, "exchange_rate_invalid" => false)
-    else
-      begin
-        normalized_value = Float(value)
-        raise ArgumentError unless normalized_value.finite?
-
-        self.extra = (extra || {}).merge("exchange_rate" => normalized_value, "exchange_rate_invalid" => false)
-      rescue ArgumentError, TypeError
-        # Store the raw value for validation error reporting
-        self.extra = (extra || {}).merge("exchange_rate" => value, "exchange_rate_invalid" => true)
-      end
-    end
-  end
-
-  validate :exchange_rate_must_be_valid
 
   private
 
@@ -164,15 +122,11 @@ class Transaction < ApplicationRecord
       clear_attribute_changes([ :category_id, :locked_attributes ])
     end
 
-    def exchange_rate_must_be_valid
-      if extra&.dig("exchange_rate_invalid")
-        errors.add(:exchange_rate, "must be a number")
-      elsif exchange_rate.present?
-        numeric_rate = Float(exchange_rate) rescue nil
-        if numeric_rate.nil? || !numeric_rate.finite? || numeric_rate <= 0
-          errors.add(:exchange_rate, "must be greater than 0")
-        end
-      end
+    # The rate applies only when the row is not in the account's currency.
+    def exchange_rate_applies?
+      entry_currency = entry&.currency.to_s.upcase
+      account_currency = entry&.account&.currency.to_s.upcase
+      entry_currency.present? && account_currency.present? && entry_currency != account_currency
     end
 
   public

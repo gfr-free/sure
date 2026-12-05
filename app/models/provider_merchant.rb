@@ -57,9 +57,16 @@ class ProviderMerchant < Merchant
   # ever producing a website. Other families are not affected, since their
   # model may know the name. A failed lookup says nothing about the merchant,
   # so it stays due.
+  #
+  # NOT EXISTS instead of where.not(id:): callers merge this into a scope that
+  # already filters on merchants.id, and merge would replace that condition.
   scope :website_lookup_due_for, ->(family) {
-    where(website_url: [ nil, "" ])
-      .where.not(id: MerchantWebsiteLookup.not_found.where(family_id: family.id).select(:merchant_id))
+    lookups = MerchantWebsiteLookup.arel_table
+    known_misses = MerchantWebsiteLookup.not_found
+      .where(family_id: family.id)
+      .where(lookups[:merchant_id].eq(arel_table[:id]))
+
+    where(website_url: [ nil, "" ]).where.not(known_misses.arel.exists)
   }
 
   # Generates Brandfetch logos for merchants in the current scope that have a

@@ -18,8 +18,12 @@ class MerchantWebsiteLookup < ApplicationRecord
   def self.record!(family:, merchant_ids:, status:)
     return if merchant_ids.empty?
 
+    # A merchant deleted while the LLM call ran would fail the foreign key.
+    merchant_ids = Merchant.where(id: merchant_ids.uniq).pluck(:id)
+    return if merchant_ids.empty?
+
     now = Time.current
-    rows = merchant_ids.uniq.map do |merchant_id|
+    rows = merchant_ids.map do |merchant_id|
       { family_id: family.id, merchant_id: merchant_id, status: statuses.fetch(status.to_s), attempted_at: now }
     end
 

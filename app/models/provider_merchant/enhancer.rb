@@ -61,6 +61,9 @@ class ProviderMerchant::Enhancer
         Rails.logger.error("Failed to enhance merchant #{merchant.id}: #{e.message}")
       end
 
+      # An answer that also lists the merchant with a website wins over a null.
+      not_found_ids -= found_ids
+
       record_lookup(found_ids, :found)
       record_lookup(not_found_ids, :not_found)
       # Left out of the answer, or the website could not be saved.

@@ -244,6 +244,38 @@ class ProviderMerchant::EnhancerTest < ActiveSupport::TestCase
     assert_nil merchant.reload.website_url
   end
 
+  # Only the family's own merchants may go to its LLM, also with lookups stored.
+  test "batches hold only the family's own merchants" do
+    own = ProviderMerchant.create!(source: "lunchflow", name: "Own Shop", provider_merchant_id: "lf_own")
+    create_transaction(account: @account, name: "Own Shop", merchant: own)
+    foreign = ProviderMerchant.create!(source: "lunchflow", name: "Foreign Person", provider_merchant_id: "lf_foreign")
+    other_account = families(:empty).accounts.create!(name: "Other", balance: 100, currency: "USD", accountable: Depository.new)
+    create_transaction(account: other_account, name: "Foreign Person", merchant: foreign)
+    MerchantWebsiteLookup.record!(family: @family, merchant_ids: [ own.id ], status: :failed)
+
+    expected = @family.assigned_merchants.where(type: "ProviderMerchant", website_url: [ nil, "" ]).pluck(:id)
+    batches = ProviderMerchant::Enhancer.new(@family).batches.flatten
+
+    assert_equal expected.sort, batches.sort
+    assert_includes batches, own.id
+    assert_not_includes batches, foreign.id
+  end
+
+  # The same merchant listed twice, once with a website, counts as found.
+  test "a merchant answered with a website and with null counts as found" do
+    merchant = ProviderMerchant.create!(source: "lunchflow", name: "Twice Shop", provider_merchant_id: "lf_twice")
+    create_transaction(account: @account, name: "Twice Shop", merchant: merchant)
+
+    @llm_provider.expects(:enhance_provider_merchants).returns(provider_success_response([
+      EnhancedMerchant.new(merchant_id: merchant.id, business_url: "twice.com"),
+      EnhancedMerchant.new(merchant_id: merchant.id, business_url: nil)
+    ])).once
+
+    ProviderMerchant::Enhancer.new(@family).enhance
+
+    assert lookup_for(merchant).found?
+  end
+
   # Weaker models (e.g. local ones behind an OpenAI-compatible endpoint) may
   # answer only part of the batch; a merchant they skipped was never judged.
   test "records found, and keeps a merchant left out of the answer due" do
@@ -261,7 +293,8 @@ class ProviderMerchant::EnhancerTest < ActiveSupport::TestCase
     assert_equal "shop.com", answered.reload.website_url
     assert lookup_for(answered).found?
     assert lookup_for(omitted).failed?
-    assert_equal [ omitted.id ], ProviderMerchant::Enhancer.new(@family).batches.flatten & [ answered.id, omitted.id ]
+    assert_includes ProviderMerchant::Enhancer.new(@family).batches.flatten, omitted.id
+    assert_not_includes ProviderMerchant::Enhancer.new(@family).batches.flatten, answered.id
   end
 
   # A person never gets a website, so a not_found merchant is not sent again,

@@ -119,8 +119,8 @@ class TransactionsControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_select "input[data-money-field-target=amount][disabled]", count: 1
     assert_select "button[data-money-field-target=toggle][disabled]", count: 1
-    # "+", "−", "×", "÷" and "=": none may change the disabled amount.
-    assert_select "[data-money-field-target=operators] button", count: 5
+    # "+", "−", "×", "÷", "(", ")" and "=": none may change the disabled amount.
+    assert_select "[data-money-field-target=operators] button", count: 7
     assert_select "[data-money-field-target=operators] button:not([disabled])", count: 0
   end
 
@@ -2045,6 +2045,26 @@ end
     entry.reload
     assert_not entry.import_locked?
     assert_not entry.protected_from_sync?
+  end
+
+  test "a rejected transaction shows the exchange rate as it was entered" do
+    assert_no_difference "Entry.count" do
+      post transactions_url, params: {
+        entry: {
+          account_id: @entry.account_id,
+          name: "New transaction",
+          date: Date.current,
+          currency: "EUR",
+          amount: 100,
+          nature: "outflow",
+          entryable_type: "Transaction",
+          entryable_attributes: { exchange_rate: "abc" }
+        }
+      }
+    end
+
+    assert_response :unprocessable_entity
+    assert_select "[data-controller='money-field'] input[name='entry[entryable_attributes][exchange_rate]'][value='abc']"
   end
 
   test "exchange_rate endpoint returns rate for different currencies" do

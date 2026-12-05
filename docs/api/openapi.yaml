@@ -10639,7 +10639,7 @@ paths:
                       description: Quantity (required for buy/sell/sweep_in/sweep_out/reinvestment)
                     price:
                       type: number
-                      description: Price (required for buy/sell/sweep_in/sweep_out/reinvestment)
+                      description: Price per unit, 0 or more (required for buy/sell/sweep_in/sweep_out/reinvestment)
                     amount:
                       type: number
                       description: Amount (required for dividend, deposit, withdrawal,
@@ -10759,8 +10759,8 @@ paths:
               schema:
                 "$ref": "#/components/schemas/ErrorResponse"
         '422':
-          description: qty or price is not a positive number, or nature is not inflow
-            or outflow
+          description: qty is not a positive number, price is negative or not a number,
+            or nature is not inflow or outflow
           content:
             application/json:
               schema:
@@ -10785,7 +10785,8 @@ paths:
                         out is taken from the trade.
                     price:
                       type: number
-                      description: Positive price per unit
+                      description: Price per unit, 0 or more (0 records gifted or
+                        bonus shares)
                     type:
                       type: string
                       enum:

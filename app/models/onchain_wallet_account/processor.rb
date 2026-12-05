@@ -276,10 +276,15 @@ class OnchainWalletAccount::Processor
       # One transaction, because the two halves are one change: if writing the
       # trade fails after the display-only entry is gone, the transfer would
       # vanish from the account until a later sync happened to rewrite it.
-      Entry.transaction do
+      # Its own savepoint, so a refusal also rolls back inside the repair
+      # pass's transaction.
+      refused = false
+      trade_entry = Entry.transaction(requires_new: true) do
         discard_display_only_entry(external_id)
 
-        import_adapter.import_trade(
+        # A trade the rules refuse comes back nil; roll back so the
+        # display-only entry stays instead of the movement vanishing.
+        trade_entry = import_adapter.import_trade(
           security: security,
           quantity: quantity,
           price: price,
@@ -306,7 +311,29 @@ class OnchainWalletAccount::Processor
           # not a purchase, and nothing here knows whether they were ever bought.
           activity_label: TRANSFER_LABEL
         )
+        if trade_entry.nil?
+          refused = true
+          raise ActiveRecord::Rollback
+        end
+
+        trade_entry
       end
+
+      # The adapter's warning went with the rollback, so it is logged again here.
+      log_refused_movement(external_id, quantity: quantity, price: price) if refused
+      trade_entry
+    end
+
+    def log_refused_movement(external_id, quantity:, price:)
+      DebugLogEntry.capture(
+        category: "provider_sync",
+        level: "warn",
+        message: "Kept a wallet movement display-only: the trade rules refused its trade",
+        source: "OnchainWalletAccount::Processor#write_trade",
+        metadata: { external_id: external_id, qty: quantity.to_s, price: price.to_s },
+        account: account,
+        provider_key: SOURCE
+      )
     end
 
     def discard_display_only_entry(external_id)
@@ -405,6 +432,7 @@ class OnchainWalletAccount::Processor
       price = exact_price_on(security, entry.date)
       return false if price.nil?
 
+      # A refused trade leaves the display-only entry, so it is no upgrade.
       Entry.transaction do
         write_trade(
           security: security,
@@ -413,9 +441,7 @@ class OnchainWalletAccount::Processor
           quantity: amount,
           price: price
         )
-      end
-
-      true
+      end.present?
     end
 
     def movement_name(quantity)

@@ -78,6 +78,11 @@ class Entry < ApplicationRecord
 
   validate :cannot_unexclude_split_parent
   validate :split_child_date_matches_parent
+  validate :amount_fits_column
+
+  # amount is numeric(19,4): a larger value (a trade's qty times price, say)
+  # is a validation error instead of a database overflow.
+  MAX_AMOUNT = BigDecimal("1e15")
 
   # new_record? && import_id.blank? keeps this to genuinely new manual
   # entries -- excludes CSV imports (which have their own, separately
@@ -1122,6 +1127,16 @@ class Entry < ApplicationRecord
     # @return [Date]
     def track_earliest_saved_date
       @earliest_saved_date = [ @earliest_saved_date, date_before_last_save ].compact.min
+    end
+
+    def amount_fits_column
+      return if amount.nil? || amount.abs < MAX_AMOUNT
+
+      if amount.negative?
+        errors.add(:amount, :greater_than, count: -MAX_AMOUNT.to_i)
+      else
+        errors.add(:amount, :less_than, count: MAX_AMOUNT.to_i)
+      end
     end
 
     def cannot_unexclude_split_parent

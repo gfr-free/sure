@@ -464,19 +464,24 @@ class Api::V1::TradesController < Api::V1::BaseController
       value
     end
 
-    # Positive quantity and price, or nothing after rendering a 422.
+    # A positive quantity and a non-negative price, or nothing after rendering
+    # a 422. The side comes from type or nature, so qty is unsigned here. A
+    # price of 0 is valid (gifted or bonus shares), as on every other path;
+    # the remaining limits are the Trade model's and come back as its errors.
     def parse_qty_and_price!(qty_raw, price_raw)
       if qty_raw.to_s.strip.blank? || price_raw.to_s.strip.blank?
-        return render_validation_error("Quantity and price are required", [ "qty and price must be present and positive" ])
+        return render_validation_error("Quantity and price are required", [ "qty must be positive and price 0 or more" ])
       end
 
-      values = [ qty_raw, price_raw ].map { |raw| parse_decimal(raw) }
-      if values.any?(&:nil?)
-        return render_validation_error("Quantity and price must be valid numbers", [ "qty and price must be valid positive numbers" ])
+      qty, price = [ qty_raw, price_raw ].map { |raw| parse_decimal(raw) }
+      if qty.nil? || price.nil?
+        return render_validation_error("Quantity and price must be valid numbers", [ "qty must be a valid positive number and price a valid non-negative number" ])
       end
-      return render_validation_error("Quantity and price are required", [ "qty and price must be present and positive" ]) unless values.all?(&:positive?)
+      unless qty.positive? && !price.negative?
+        return render_validation_error("Quantity and price are required", [ "qty must be positive and price 0 or more" ])
+      end
 
-      values
+      [ qty, price ]
     end
 
     # A non-negative fee, zero when absent, or nothing after rendering a 422.

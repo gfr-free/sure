@@ -19,7 +19,16 @@ class Holding < ApplicationRecord
   belongs_to :provider_security, class_name: "Security", optional: true
 
   validates :qty, :currency, :date, :price, :amount, presence: true
+  # price, amount and cost_basis are numeric(19,4).
+  MAX_MONEY = BigDecimal("1e15")
+
   validates :qty, :price, :amount, numericality: { greater_than_or_equal_to: 0 }
+  validates :price, :amount, numericality: { less_than: MAX_MONEY }, allow_nil: true
+  # Checked when written: holdings are bulk-written without validations, so a
+  # stored row may predate the rule, and remapping or re-importing it must
+  # still save.
+  validates :cost_basis, numericality: { greater_than_or_equal_to: 0, less_than: MAX_MONEY }, allow_nil: true,
+                         if: :will_save_change_to_cost_basis?
   validates :external_id, uniqueness: { scope: :account_id }, allow_blank: true
   validates :cost_basis_source, inclusion: { in: COST_BASIS_SOURCES }, allow_nil: true
 
@@ -433,7 +442,10 @@ class Holding < ApplicationRecord
           merged_amount = existing.amount + holding.amount
 
           # Calculate weighted average cost basis if both holdings have cost_basis
-          merged_cost_basis = if existing.cost_basis.present? && holding.cost_basis.present? && merged_qty.positive?
+          # A negative cost basis stored before the rules is not averaged in:
+          # the result would be refused and fail the whole remap.
+          merged_cost_basis = if existing.cost_basis.present? && holding.cost_basis.present? && merged_qty.positive? &&
+                                 !existing.cost_basis.negative? && !holding.cost_basis.negative?
             ((existing.cost_basis * existing.qty) + (holding.cost_basis * holding.qty)) / merged_qty
           else
             existing.cost_basis # Keep existing if we can't calculate weighted average

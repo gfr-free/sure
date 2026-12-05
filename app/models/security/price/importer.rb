@@ -194,7 +194,7 @@ class Security::Price::Importer
 
         if response.success?
           Security.clear_plan_restriction(security.id, provider: security_provider.class.name.demodulize)
-          response.data.index_by(&:date)
+          without_oversized_prices(response.data).index_by(&:date)
         else
           error_message = response.error.message
           Rails.logger.warn("#{security_provider.class.name} could not fetch prices for #{security.ticker} between #{provider_fetch_start_date} and #{end_date}. Provider error: #{error_message}")
@@ -226,6 +226,24 @@ class Security::Price::Importer
           {}
         end
       end
+    end
+
+    # A quote the price column cannot hold would make upsert_all fail the
+    # whole batch. It is dropped and logged; its day is gap-filled like a
+    # missing one.
+    def without_oversized_prices(prices)
+      oversized, valid = prices.partition { |price| price.price.present? && price.price.to_d >= Security::Price::MAX_PRICE }
+      return prices if oversized.empty?
+
+      DebugLogEntry.capture(
+        category: "security_price_fetch",
+        level: "warn",
+        message: "Ignored provider prices the price column cannot hold",
+        source: self.class.name,
+        provider: security_provider,
+        metadata: { security_id: security.id, ticker: security.ticker, dates: oversized.map { |price| price.date.to_s } }
+      )
+      valid
     end
 
     def db_prices

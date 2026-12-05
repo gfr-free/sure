@@ -1,7 +1,1 @@
-<%= render DS::Dialog.new do |dialog| %>
-  <% dialog.with_header(title: t(".edit", account: @account.name)) %>
-
-  <% dialog.with_body do %>
-    <%= render "form", account: @account, url: credit_card_path(@account) %>
-  <% end %>
-<% end %>
+<%= render "accounts/form_dialog", title: t(".edit", account: @account.name), form: "credit_cards/form", url: credit_card_path(@account) %>

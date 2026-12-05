@@ -1,6 +1,1 @@
-<%= render DS::Dialog.new do |dialog| %>
-  <% dialog.with_header(title: t(".title")) %>
-  <% dialog.with_body do %>
-    <%= render "form", account: @account, url: other_liabilities_path %>
-  <% end %>
-<% end %>
+<%= render "accounts/form_dialog", title: t(".title"), form: "other_liabilities/form", url: other_liabilities_path %>

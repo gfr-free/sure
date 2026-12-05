@@ -296,26 +296,30 @@ class Api::V1::TradesController < Api::V1::BaseController
       end
     end
 
-    def build_investment_trade_params(account)
-      ticker_value = nil
-      manual_ticker_value = nil
-
+    # Checks the date and names the security the way Trade::CreateForm takes
+    # it: { ticker: } for security_id or ticker, { manual_ticker: } otherwise.
+    # Returns nil after rendering the validation error.
+    def dated_security_reference
       unless trade_params[:date].present?
         render_validation_error("Date is required", [ "date must be present" ])
         return nil
       end
 
       if trade_params[:security_id].present?
-        security = Security.find(trade_params[:security_id])
-        ticker_value = ticker_from_security(security)
+        { ticker: ticker_from_security(Security.find(trade_params[:security_id])) }
       elsif trade_params[:ticker].present?
-        ticker_value = trade_params[:ticker]
+        { ticker: trade_params[:ticker] }
       elsif trade_params[:manual_ticker].present?
-        manual_ticker_value = trade_params[:manual_ticker]
+        { manual_ticker: trade_params[:manual_ticker] }
       else
         render_validation_error("Security identifier required", [ "Provide security_id, ticker, or manual_ticker" ])
-        return nil
+        nil
       end
+    end
+
+    def build_investment_trade_params(account)
+      security_reference = dated_security_reference
+      return nil unless security_reference
 
       qty, price = parse_qty_and_price!(trade_params[:qty], trade_params[:price])
       return if performed?
@@ -331,31 +335,14 @@ class Api::V1::TradesController < Api::V1::BaseController
         fee: fee,
         currency: trade_params[:currency].presence || account.currency,
         type: trade_params[:type].to_s.downcase,
-        ticker: ticker_value,
-        manual_ticker: manual_ticker_value
+        ticker: security_reference[:ticker],
+        manual_ticker: security_reference[:manual_ticker]
       }.compact
     end
 
     def build_dividend_params(account)
-      ticker_value = nil
-      manual_ticker_value = nil
-
-      unless trade_params[:date].present?
-        render_validation_error("Date is required", [ "date must be present" ])
-        return nil
-      end
-
-      if trade_params[:security_id].present?
-        security = Security.find(trade_params[:security_id])
-        ticker_value = ticker_from_security(security)
-      elsif trade_params[:ticker].present?
-        ticker_value = trade_params[:ticker]
-      elsif trade_params[:manual_ticker].present?
-        manual_ticker_value = trade_params[:manual_ticker]
-      else
-        render_validation_error("Security identifier required", [ "Provide security_id, ticker, or manual_ticker" ])
-        return nil
-      end
+      security_reference = dated_security_reference
+      return nil unless security_reference
 
       unless trade_params[:amount].present?
         render_validation_error("Amount is required", [ "amount must be present for dividend" ])
@@ -368,8 +355,8 @@ class Api::V1::TradesController < Api::V1::BaseController
         amount: parse_positive_amount!(trade_params[:amount], context: "dividend"),
         currency: trade_params[:currency].presence || account.currency,
         type: "dividend",
-        ticker: ticker_value,
-        manual_ticker: manual_ticker_value
+        ticker: security_reference[:ticker],
+        manual_ticker: security_reference[:manual_ticker]
       }.compact
     end
 

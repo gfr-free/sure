@@ -1,4 +1,17 @@
 class Import < ApplicationRecord
+  include Encryptable
+
+  # Dropped by RemoveNormalizedCsvStrFromImports. Ignored so a process that
+  # loaded the columns before that migration ran does not write it on insert.
+  self.ignored_columns += %w[normalized_csv_str]
+
+  # The uploaded statement (CSV or QIF text) is a full copy of the user's
+  # transactions and is never queried by SQL, so it is stored encrypted and
+  # non-deterministically: nothing looks rows up by its value.
+  if encryption_ready?
+    encrypts :raw_file_str
+  end
+
   MaxRowCountExceededError = Class.new(StandardError)
   MappingError = Class.new(StandardError)
 
@@ -86,6 +99,7 @@ class Import < ApplicationRecord
   before_validation :set_default_number_format
   before_validation :ensure_utf8_encoding
   before_save :ensure_utf8_encoding
+  before_save :reject_null_bytes_in_raw_file
   normalizes :client_chunk_id, with: ->(value) { value.strip.presence }
 
   scope :ordered, -> { order(created_at: :desc) }
@@ -819,12 +833,10 @@ class Import < ApplicationRecord
     COMMON_ENCODINGS = [ "Windows-1250", "Windows-1252", "ISO-8859-1", "ISO-8859-2" ].freeze
 
     def ensure_utf8_encoding
-      # Handle nil or empty string first (before checking if changed)
-      return if raw_file_str.nil? || raw_file_str.bytesize == 0
-
-      # Only process if the attribute was changed
-      # Use will_save_change_to_attribute? which is safer for binary data
+      # Check for a change before reading the value: reading an unchanged,
+      # encrypted file would decrypt it on every save.
       return unless will_save_change_to_raw_file_str?
+      return if raw_file_str.nil? || raw_file_str.bytesize == 0
 
       # If already valid UTF-8, nothing to do
       begin
@@ -866,6 +878,14 @@ class Import < ApplicationRecord
         # Handle encoding errors by falling back to common encodings
         try_common_encodings
       end
+    end
+
+    # PostgreSQL refuses NUL in text columns. Ciphertext never contains one,
+    # so without this check such a file would be stored and fail only later,
+    # when its rows are written. Fail at upload instead, as before encryption.
+    def reject_null_bytes_in_raw_file
+      return unless will_save_change_to_raw_file_str?
+      raise ArgumentError, "string contains null byte" if raw_file_str&.include?("\0")
     end
 
     def try_common_encodings

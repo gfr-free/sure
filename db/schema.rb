@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_01_120000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_04_210000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -1403,7 +1403,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_01_120000) do
     t.uuid "family_id", null: false
     t.uuid "import_session_id"
     t.string "name_col_label"
-    t.string "normalized_csv_str"
     t.string "notes_col_label"
     t.string "number_format"
     t.string "price_col_label"

@@ -310,6 +310,23 @@ class ImportTest < ActiveSupport::TestCase
     assert_not Import.viewable_by(member).exists?(transaction_import.id)
   end
 
+  # A process that cached the imports columns before the migration dropped
+  # normalized_csv_str (Helm runs migrations after new pods start; the Compose
+  # worker does not wait for db:prepare) must still be able to create imports.
+  test "creating an import does not write the dropped normalized_csv_str column" do
+    connection = Import.connection
+    connection.add_column :imports, :normalized_csv_str, :string
+    Import.reset_column_information
+    Import.column_names
+    connection.remove_column :imports, :normalized_csv_str
+
+    assert_difference -> { Import.count }, 1 do
+      families(:dylan_family).imports.create!(type: "TransactionImport")
+    end
+  ensure
+    Import.reset_column_information
+  end
+
   private
     def statement_on(account)
       AccountStatement.create_from_upload!(

@@ -996,6 +996,18 @@ docker compose stop web worker
 docker compose run --rm backup restore 0.7.6/2026-10-27_111135-manual
 ```
 
+### Protecting the data Sure does not encrypt
+
+The keys above protect selected fields: credentials, personal details and the text of uploaded CSV and QIF import files. Everything Sure has to sort, filter and add up stays readable in the database, such as transactions, amounts, balances, account and merchant names, categories, notes and AI chats. So do the rows an import reads from its file, the columns you mapped. Files in `app-storage` are not encrypted either: attachments, statements, data exports and the files of PDF, Monarch and Sure imports. Anyone who can read the disk, the Docker volumes or a backup can read this data.
+
+Protect it outside the app:
+
+- **Encrypt the disk.** Put the Docker data directory (usually `/var/lib/docker`) and the backup folder on an encrypted disk or volume: LUKS (dm-crypt) on Linux, the encrypted volume or shared folder option on a NAS, or the volume encryption of your cloud provider. This protects a disk that is stolen, sent for repair or thrown away. It does not protect a running server, where the disk is unlocked.
+- **Encrypt backups that leave the machine.** Off-site copies should be encrypted before they are uploaded, for example with [rclone crypt](https://rclone.org/crypt/) for the [off-site copies](#off-site-copies) service, or with a backup tool that encrypts, such as [restic](https://restic.net/) or [BorgBackup](https://www.borgbackup.org/).
+- **Keep backups private.** A backup holds the whole database and `config/.env`, so whoever can read it can also decrypt the encrypted fields.
+
+When an update encrypts more fields, data stored before the update stays unencrypted until you run the conversion in [Encrypting data stored without encryption](#encrypting-data-stored-without-encryption); the boot log reminds you until it has run. Backups taken before that still contain the old, unencrypted data.
+
 ## Troubleshooting
 
 ### ActiveRecord::DatabaseConnectionError

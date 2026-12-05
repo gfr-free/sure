@@ -405,7 +405,8 @@ class SecurityBackfillTest < ActiveSupport::TestCase
     10 => "0bcaa72ed675acde5d5ae2ce72305bf73375c0faa5580fe80e3985e88aa4f9e4",
     11 => "e706a4aba7b25ef1ec3d9dacbd6ca489e4abe577b54875ac377a48138890b450",
     12 => "4122d5a8520c242fb5bad505511319806da13ed45996b47df2cb2ee34a4c041f",
-    13 => "72593348d2ae17c23317f826de2e65b983356766c09fa3bcf92af01c26d54aa0"
+    13 => "72593348d2ae17c23317f826de2e65b983356766c09fa3bcf92af01c26d54aa0",
+    14 => "5404c44e1f5858340d78bd714e4991caaf2dd87a8739ffd4407d13e962259862"
   }.freeze
 
   test "backfill manifest changes come with a CURRENT_BACKFILL_VERSION bump" do
@@ -413,6 +414,17 @@ class SecurityBackfillTest < ActiveSupport::TestCase
 
     assert_equal BACKFILL_MANIFEST_DIGESTS[ActiveRecordEncryptionConfig::CURRENT_BACKFILL_VERSION], digest,
       "BACKFILL_MANIFEST changed - bump CURRENT_BACKFILL_VERSION and record the new digest (#{digest})"
+  end
+
+  test "batch size limits only name tables the manifest covers" do
+    assert_empty ActiveRecordEncryptionConfig::BACKFILL_BATCH_SIZE_LIMITS.keys - ActiveRecordEncryptionConfig::BACKFILL_MANIFEST.keys
+  end
+
+  test "imports are backfilled in small batches whatever batch size is passed" do
+    output = run_backfill(dry_run: true)
+
+    assert_equal 10, output["results"]["imports"]["batch_size"]
+    assert_nil output["results"]["users"]["batch_size"]
   end
 
   test "covers every provider item and account model, not just the original subset" do

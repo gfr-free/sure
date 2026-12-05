@@ -30,12 +30,6 @@ class InvestmentStatement
     )
   end
 
-  # Net contributions (contributions - withdrawals)
-  def net_contributions(period: Period.current_month)
-    t = totals(period: period)
-    t.contributions - t.withdrawals
-  end
-
   # Total portfolio value across all investment accounts
   def portfolio_value
     investment_accounts.sum { |a| convert_to_family_currency(a.balance, a.currency) }

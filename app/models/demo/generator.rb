@@ -166,8 +166,6 @@ class Demo::Generator
       @rng.rand(*args)
     end
 
-
-
     def clear_all_data!
       family_count = Family.count
       if family_count > 50
@@ -499,11 +497,6 @@ class Demo::Generator
     def weighted_random_date
       # Focus on last 3 years for transaction generation
       rand(3.years.ago.to_date..Date.current)
-    end
-
-    # Helper method to get random accounts for transactions
-    def random_checking_account
-      [ @chase_checking, @ally_checking ].sample
     end
 
     # ---------------------------------------------------------------------------

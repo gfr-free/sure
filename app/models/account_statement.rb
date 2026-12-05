@@ -93,11 +93,6 @@ class AccountStatement < ApplicationRecord
   scope :unmatched, -> { where(account_id: nil).where(review_status: "unmatched") }
   # Rejecting a suggestion leaves the statement accountless, so it stays in the inbox where it can be found and deleted.
   scope :inbox, -> { where(account_id: nil).where(review_status: %w[unmatched rejected]) }
-  scope :for_month, ->(month) {
-    month_start = month.to_date.beginning_of_month
-    month_end = month_start.end_of_month
-    where("period_start_on <= ? AND period_end_on >= ?", month_end, month_start)
-  }
 
   class << self
     def statement_manager?(user)
@@ -307,25 +302,6 @@ class AccountStatement < ApplicationRecord
     self.suggested_account = match&.account
     self.match_confidence = match&.confidence
     clear_invalid_suggested_account
-  end
-
-  def covered_months
-    return [] unless period_start_on.present? && period_end_on.present?
-
-    current = period_start_on.beginning_of_month
-    last = period_end_on.beginning_of_month
-    months = []
-
-    while current <= last
-      months << current
-      current = current.next_month
-    end
-
-    months
-  end
-
-  def covers_month?(month)
-    covered_months.include?(month.to_date.beginning_of_month)
   end
 
   def reconciliation_status(balance_lookup: nil)

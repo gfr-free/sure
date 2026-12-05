@@ -60,7 +60,6 @@ pl:
       success: Kategoria została pomyślnie zaktualizowana
     virtual:
       payment: Płatność
-      trade: Transakcja
       transfer: Przelew
   category:
     dropdowns:

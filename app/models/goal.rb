@@ -174,9 +174,6 @@ class Goal < ApplicationRecord
   ACTIVE_DISPLAY_STATUS_RANK = { behind: 0, depleted: 0, on_track: 1, no_target_date: 2, pace_unknown: 2, funded: 3 }.freeze
 
   scope :alphabetically, -> { order(Arel.sql("LOWER(name) ASC")) }
-  scope :active_first, lambda {
-    order(Arel.sql("CASE state WHEN 'active' THEN 0 WHEN 'paused' THEN 1 WHEN 'completed' THEN 2 ELSE 3 END"))
-  }
 
   # Family-wide map of live goal earmarks, grouped by account_id:
   # { account_id => [{ goal_id:, allocated_amount: }, ...] }. The controller

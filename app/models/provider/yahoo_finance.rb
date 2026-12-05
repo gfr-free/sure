@@ -10,7 +10,6 @@ class Provider::YahooFinance < Provider
   RateLimitError = Class.new(Error)
   AuthenticationError = Class.new(Error)
   InvalidSymbolError = Class.new(Error)
-  MarketClosedError = Class.new(Error)
 
   # Cache duration for repeated requests (5 minutes)
   CACHE_DURATION = 5.minutes

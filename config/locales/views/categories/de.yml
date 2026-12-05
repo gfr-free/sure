@@ -58,7 +58,6 @@ de:
       target_selected_as_source: Wähl unterschiedliche Kategorien für Ziel und Quellen.
     virtual:
       payment: Zahlung
-      trade: Trade
       transfer: Überweisung
     locked: "Kategorien sind gesperrt. Entsperre sie, um eine neue Kategorie hinzuzufügen."
     toggle_lock:

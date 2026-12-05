@@ -1,0 +1,29 @@
+# Known duplicate fragments: digest, copies, locations (see duplicate_code_test.rb).
+0df5710107c942a5 2 app/models/provider/trade_republic_client.rb app/models/trade_republic_item/importer.rb
+1913c0b94f77cca4 4 app/models/akahu_item/syncer.rb app/models/fio_item/syncer.rb app/models/monobank_item/syncer.rb app/models/up_item/syncer.rb
+2265e80770d31d36 2 app/views/imports/_nav.html.erb app/views/onboardings/_onboarding_nav.html.erb
+28541c0e27842550 2 app/controllers/reports_controller.rb
+2f849bbc7060028c 2 app/views/imports/new.html.erb
+39e10ae5f56614a5 2 app/views/wise_items/select_accounts.html.erb app/views/wise_items/select_existing_account.html.erb
+3faf185fd662831a 3 app/views/sharesight_items/setup_accounts.html.erb app/views/trade_republic_items/setup_accounts.html.erb app/views/trading212_items/setup_accounts.html.erb
+4df79eba86d10ef9 2 app/models/coinspot_item/syncer.rb app/models/kraken_item/syncer.rb
+54e9b98184b43ac6 2 app/controllers/reports_controller.rb
+5f3f439382a19aec 2 app/models/family/auto_transfer_matchable.rb app/models/portfolio/flow_classifier.rb
+68f7ad98bfd9b028 2 app/views/transaction_attachments/create.turbo_stream.erb app/views/transaction_attachments/destroy.turbo_stream.erb
+74e1d4aa0ce848f0 2 app/views/pages/dashboard/_spending_trend.html.erb app/views/settings/classifiers/_category_training.html.erb
+75f25597970d31ae 6 app/models/balance/chart_series_builder.rb app/models/income_statement/category_stats.rb app/models/income_statement/daily_expense_totals.rb app/models/income_statement/family_stats.rb app/models/income_statement/totals.rb
+775c9899a2619893 2 app/views/fio_items/select_accounts.html.erb app/views/fio_items/select_existing_account.html.erb
+82a8127b5ddc4e25 2 app/views/sharesight_items/setup_accounts.html.erb app/views/trading212_items/setup_accounts.html.erb
+9466bf7c9856e83e 2 app/views/family_merchants/merge.html.erb app/views/transactions/merchant_filters/show.html.erb
+947df54f2efe1ada 2 app/models/coinstats_item/importer.rb
+97bec1c60e639ca6 2 app/views/splits/edit.html.erb app/views/splits/new.html.erb
+9864d35e8358c173 3 app/views/settings/hostings/_eodhd_settings.html.erb app/views/settings/hostings/_tiingo_settings.html.erb app/views/settings/hostings/_twelve_data_settings.html.erb
+abafcfdd85f2e742 2 app/models/plaid_account/transactions/category_matcher.rb
+b1a6784d2576dc1d 2 app/views/imports/_import_option.html.erb
+b51c4cc1cf8ba8c5 2 app/models/provider/anthropic/bill_setup_suggester.rb app/models/provider/openai/bill_setup_suggester.rb
+b63827faa163674d 3 app/views/imports/new.html.erb
+c4c46d7909c89dbd 2 app/views/lunchflow_items/_loading.html.erb app/views/sophtron_items/_loading.html.erb
+cdba475ef5371c33 2 app/controllers/transactions_controller.rb
+ce68a8e635ff9f80 2 app/views/trades/_trade.html.erb app/views/transactions/_transaction.html.erb
+d010dcef62680100 2 app/views/questrade_items/_setup_required.html.erb app/views/redbark_items/_setup_required.html.erb
+ee5aadfd80c6ee0a 2 app/models/actual_import.rb app/models/ynab_import.rb

@@ -921,7 +921,7 @@ ACTIVE_RECORD_ENCRYPTION_KEY_DERIVATION_SALT="third value"
 
 ### Keeping the keys out of `.env` (Docker secrets)
 
-Sure can read `SECRET_KEY_BASE` and the three `ACTIVE_RECORD_ENCRYPTION_*` keys from files instead of variables: set `<NAME>_FILE` to the path of a file that holds the value, for example `ACTIVE_RECORD_ENCRYPTION_PRIMARY_KEY_FILE=/run/secrets/ar_primary_key`. This works with Docker and Compose secrets, Kubernetes secrets mounted as files, or any other file. Line breaks at the end of the file and a byte order mark at its start are ignored. Sure refuses to start if the file is missing, unreadable, empty or holds only spaces, if it holds more than one line or the value in quotes or as `NAME=value`, or if `<NAME>` is also set to a different value, so it never falls back to other keys by mistake.
+Sure can read `SECRET_KEY_BASE` and the three `ACTIVE_RECORD_ENCRYPTION_*` keys (and [other secrets](#keeping-passwords-and-api-keys-out-of-env)) from files instead of variables: set `<NAME>_FILE` to the path of a file that holds the value, for example `ACTIVE_RECORD_ENCRYPTION_PRIMARY_KEY_FILE=/run/secrets/ar_primary_key`. This works with Docker and Compose secrets, Kubernetes secrets mounted as files, or any other file. Line breaks at the end of the file and a byte order mark at its start are ignored. Sure refuses to start if the file is missing, unreadable, empty or holds only spaces, if it holds more than one line or the value in quotes or as `NAME=value`, or if `<NAME>` is also set to a different value, so it never falls back to other keys by mistake.
 
 > [!WARNING]
 > Sure versions from before this feature ignore `<NAME>_FILE`. With the plain variables gone from `.env`, they start with keys derived from `SECRET_KEY_BASE` and encrypt new data with them, without an error. Update Sure first, and put the keys back into `.env` before you [roll back](#roll-back-an-upgrade) to such a version.
@@ -987,12 +987,114 @@ With Docker Compose:
 > [!IMPORTANT]
 > Compose reads `compose.override.yml` only when you run `docker compose` without `-f`. Commands with `-f`, such as `docker compose -f compose.ai.yml ...` for the [AI compose file](#using-the-ai-compose-file), leave it out, and the app starts with derived keys. With the AI compose file, add `COMPOSE_FILE=compose.ai.yml:compose.override.yml` to `.env` and run plain `docker compose` commands instead. If `.env` already sets `COMPOSE_FILE` (for example in a folder that `recover` created, with `compose.restore.yml`), add `:compose.override.yml` to that list instead; otherwise step 4 prints `false`.
 
-The variables for a key rotation (`ACTIVE_RECORD_ENCRYPTION_PREVIOUS_*`, `OLD_SECRET_KEY_BASE`) have no `_FILE` variant. They are only passed to single commands, as the rotation steps show.
+The variables for a key rotation (`ACTIVE_RECORD_ENCRYPTION_PREVIOUS_*`, `OLD_SECRET_KEY_BASE`) have a `_FILE` variant too, but they belong only to single commands, as the rotation steps show, never to `compose.override.yml`. To pass an old key from a file instead of the shell, mount the file into that command:
+
+```bash
+docker compose run --rm \
+  -v ./secrets/old_secret_key_base:/run/secrets/old_secret_key_base:ro \
+  -e ACTIVE_RECORD_ENCRYPTION_PREVIOUS_SECRET_KEY_BASE_FILE=/run/secrets/old_secret_key_base \
+  web bin/rails "security:backfill_encryption[100,1]"
+```
 
 `SECRET_KEY_BASE_FILE` works the same way, but `compose.yml` requires `SECRET_KEY_BASE` in `.env`; to use the file, replace the `SECRET_KEY_BASE` line in the `x-rails-env` block of your `compose.yml` with `SECRET_KEY_BASE_FILE`, and repeat that after updating `compose.yml`. With your own encryption keys, `SECRET_KEY_BASE` no longer protects the encrypted data in the database, so leaving it in `.env` is usually fine.
 
 > [!IMPORTANT]
 > Backups don't include the `secrets` folder, and without the keys the encrypted data can't be read. Keep a copy of the files in a safe place apart from the backups, such as a password manager. See [Keeping the keys apart from backups](#keeping-the-keys-apart-from-backups).
+
+### Keeping passwords and API keys out of `.env`
+
+The same `<NAME>_FILE` variables work for the other secrets Sure reads:
+
+| Area | Variables |
+|---|---|
+| Database, Redis, Rails | `POSTGRES_PASSWORD`, `DATABASE_URL`, `REDIS_URL`, `REDIS_PASSWORD`, `RAILS_MASTER_KEY`, `SIDEKIQ_WEB_PASSWORD` |
+| Email and sign-in | `SMTP_PASSWORD`, `OIDC_CLIENT_SECRET`, `GOOGLE_OAUTH_CLIENT_SECRET`, `GITHUB_CLIENT_SECRET`, `SNAPTRADE_OAUTH_CLIENT_SECRET` |
+| AI | `OPENAI_ACCESS_TOKEN`, `ANTHROPIC_ACCESS_TOKEN`, `ANTHROPIC_API_KEY`, `EMBEDDING_ACCESS_TOKEN`, `EXTERNAL_ASSISTANT_TOKEN`, `MCP_API_TOKEN`, `LANGFUSE_SECRET_KEY`, `QDRANT_API_KEY` |
+| Market data and bank providers | `ALPHA_VANTAGE_API_KEY`, `CHIMNIE_API_KEY`, `EODHD_API_KEY`, `JEV_API_KEY`, `MANSA_API_KEY`, `REALIE_API_KEY`, `RENTCAST_API_KEY`, `TERRASCOUTX_API_KEY`, `TIINGO_API_KEY`, `TINKOFF_INVEST_API_KEY`, `TWELVE_DATA_API_KEY`, `INDEXA_API_TOKEN`, `TRADE_REPUBLIC_WAF_TOKEN`, `PLAID_SECRET`, `PLAID_EU_SECRET` |
+| File storage | `S3_SECRET_ACCESS_KEY`, `GENERIC_S3_SECRET_ACCESS_KEY`, `CLOUDFLARE_SECRET_ACCESS_KEY` |
+| Push, monitoring, billing | `APNS_PRIVATE_KEY_BASE64`, `WEB_PUSH_VAPID_PRIVATE_KEY`, `SENTRY_DSN`, `LOGTAIL_API_KEY`, `SKYLIGHT_AUTHENTICATION`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` |
+
+The rules from [Keeping the keys out of `.env`](#keeping-the-keys-out-of-env-docker-secrets) apply to each of them: Sure refuses to start if a file is missing or unreadable, is empty, holds more than one line, the value in quotes or as `NAME=value`, or if the plain variable is also set to a different value. A missing password would otherwise leave email, sign-in or a provider broken without an error. Variables that are not secret, such as user names, client IDs, host names and URLs without a password, have no `_FILE` variant. For Google Cloud Storage, `GCS_KEYFILE` already takes the path of the key file; use it instead of `GCS_KEYFILE_JSON`.
+
+Create the files as in step 1 above, for example `printf '%s' 'your-smtp-password' > secrets/smtp_password` (with a space in front of the command, many shells leave it out of their history), and add them to `compose.override.yml` for `web` and `worker`, next to the encryption keys if you have them there:
+
+```yaml
+services:
+  web:
+    environment: &secret_files
+      SMTP_PASSWORD_FILE: /run/secrets/smtp_password
+      OPENAI_ACCESS_TOKEN_FILE: /run/secrets/openai_access_token
+    secrets: &secret_names
+      - smtp_password
+      - openai_access_token
+  worker:
+    environment: *secret_files
+    secrets: *secret_names
+
+secrets:
+  smtp_password:
+    file: ./secrets/smtp_password
+  openai_access_token:
+    file: ./secrets/openai_access_token
+```
+
+Then remove those lines from `.env` and run `docker compose up -d`. A variable that `compose.yml` passes with a default value can't be left out this way; set it to `""` in the override as shown for the database below.
+
+As with the keys, commands with `-f` (such as the AI compose file) skip `compose.override.yml` and start without these secrets, and Sure versions from before this feature ignore `<NAME>_FILE`. Use `COMPOSE_FILE` in `.env` as described above, and put the values back into `.env` before you roll back to such a version.
+
+#### The database password
+
+Four services use it: `db`, `web`, `worker` and `backup`. The PostgreSQL image reads `POSTGRES_PASSWORD_FILE` itself, and so does `bin/sure-backup`. `compose.yml` gives `POSTGRES_PASSWORD` the default `sure_password`, so the override has to empty it in each service; otherwise the database and Sure refuse to start because both are set:
+
+```yaml
+services:
+  db:
+    environment: &postgres_password_file
+      POSTGRES_PASSWORD: ""
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
+    secrets: &postgres_password_secret
+      - postgres_password
+  web:
+    environment: *postgres_password_file
+    secrets: *postgres_password_secret
+  worker:
+    environment: *postgres_password_file
+    secrets: *postgres_password_secret
+  backup:
+    environment: *postgres_password_file
+    secrets: *postgres_password_secret
+
+secrets:
+  postgres_password:
+    file: ./secrets/postgres_password
+```
+
+If `web` and `worker` already have an `environment` block in the override, add the two lines there instead of a second block.
+
+- PostgreSQL sets the password only when it creates the database. On an existing instance, the file must hold exactly the password the database already uses; to change it, change it in the database first (`ALTER USER`) and then in the file.
+- Write the file with `printf '%s'` or `openssl rand -hex 32 > secrets/postgres_password`, not with an editor that adds a Windows line ending or a byte order mark. The PostgreSQL image keeps those as part of the password, Sure removes them, so on a new instance the two would not match and Sure could not connect.
+- Backups and restores work with the file: the `backup` service reads it, `restore` and `upgrade-postgres` started on the host use the file the `web` container uses, and `recover` gives its restore step the same secret as `db`, once you have copied the `secrets` folder into the new folder.
+
+#### Off-site backups
+
+rclone has no `_FILE` variables. To keep the storage credentials out of `.env`, give `backup-offsite` an rclone configuration file as a secret instead of the `RCLONE_CONFIG_*` variables. This suits remotes with fixed credentials, such as S3, R2, B2 or SFTP. Remotes that sign in with OAuth (Google Drive, OneDrive, Dropbox) write refreshed tokens back into the file, which a secret doesn't allow; keep those as they are. Name the remote in it differently from `s3` (for example `[offsite]`), set `BACKUP_DESTINATION=offsite:my-bucket` in `.env`, and remove the `RCLONE_CONFIG_*` lines from `.env`:
+
+```yaml
+services:
+  backup-offsite:
+    environment:
+      RCLONE_CONFIG: /run/secrets/rclone_conf
+    secrets:
+      - rclone_conf
+
+secrets:
+  rclone_conf:
+    file: ./secrets/rclone.conf
+```
+
+#### What files protect against, and what not
+
+With secrets in files, they are no longer in `.env`, in backups, in the output of `docker inspect` and `docker compose config` (which is often pasted into bug reports), or in the environment of every container. They are still plain text in the `secrets` folder on the host, so keep its permissions as in step 1 and the disk encrypted where you can. Inside the `web` and `worker` containers, Sure copies each value into its process environment at start, like a plain variable: processes in the container that run as the same user, and commands Sure starts, can read them. A secret manager such as Vault, SOPS or a cloud key service can provide the same files and is a step further; Sure needs nothing else for it.
 
 ### Encrypting data stored without encryption
 

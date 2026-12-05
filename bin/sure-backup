@@ -53,6 +53,10 @@ BACKUP_SCHEDULE=${BACKUP_SCHEDULE:-0 2 * * *}
 BACKUP_KEEP_DAYS=${BACKUP_KEEP_DAYS:-7}
 INSTANCE_ID=${INSTANCE_ID:-default}
 POSTGRES_PORT=${POSTGRES_PORT:-5432}
+# As set when the script started. load_password_file replaces
+# POSTGRES_PASSWORD, and the daemon's later runs must compare the file
+# with this, not with the file's content from an earlier run.
+POSTGRES_PASSWORD_SET=${POSTGRES_PASSWORD:-}
 
 log() { echo "[sure-backup] $*"; }
 warn() { echo "[sure-backup] WARNING: $*" >&2; }
@@ -112,7 +116,58 @@ ensure_deps() {
   fi
 }
 
+# POSTGRES_PASSWORD_FILE (a Docker secret) with the checks the app makes in
+# lib/secret_file_env.rb, so the app, this script and the PostgreSQL image
+# read the same value from the same file.
+load_password_file() {
+  pw_path=${POSTGRES_PASSWORD_FILE:-}
+  case "$pw_path" in *[![:space:]]*) ;; *) return 0 ;; esac
+
+  [ -e "$pw_path" ] || die "POSTGRES_PASSWORD_FILE could not be read (no such file: ${pw_path})"
+  [ -f "$pw_path" ] || die "POSTGRES_PASSWORD_FILE is not a regular file: ${pw_path}"
+  [ -r "$pw_path" ] || die "POSTGRES_PASSWORD_FILE could not be read (permission denied): ${pw_path}"
+  pw_size=$(wc -c < "$pw_path" | tr -d ' ')
+  [ "$pw_size" -le 4096 ] || die "POSTGRES_PASSWORD_FILE is larger than 4096 bytes: ${pw_path}"
+  [ "$(tr -d '\000' < "$pw_path" | wc -c | tr -d ' ')" = "$pw_size" ] \
+    || die "POSTGRES_PASSWORD_FILE must contain text: ${pw_path}"
+
+  if command -v iconv >/dev/null 2>&1 && ! iconv -f UTF-8 -t UTF-8 "$pw_path" >/dev/null 2>&1; then
+    die "POSTGRES_PASSWORD_FILE must contain text (UTF-8): ${pw_path}"
+  fi
+
+  # Line breaks at the end go, in any mix of CR and LF.
+  pw_value=$(cat "$pw_path")
+  pw_value=${pw_value#"$(printf '\357\273\277')"}
+  pw_cr=$(printf '\r')
+  pw_lf='
+'
+  while :; do
+    case "$pw_value" in
+      *"$pw_cr") pw_value=${pw_value%"$pw_cr"} ;;
+      *"$pw_lf") pw_value=${pw_value%"$pw_lf"} ;;
+      *) break ;;
+    esac
+  done
+
+  case "$pw_value" in *[![:space:]]*) ;; *) die "POSTGRES_PASSWORD_FILE points to an empty file: ${pw_path}" ;; esac
+  case "$pw_value" in
+    *"$pw_cr"* | *"
+"*) die "POSTGRES_PASSWORD_FILE must hold the value on a single line: ${pw_path}" ;;
+    POSTGRES_PASSWORD=* | export[[:space:]]*POSTGRES_PASSWORD=*) die "POSTGRES_PASSWORD_FILE must hold only the value, without POSTGRES_PASSWORD=: ${pw_path}" ;;
+    \"*\" | \'*\') [ "${#pw_value}" -lt 2 ] || die "POSTGRES_PASSWORD_FILE must hold the value without quotes: ${pw_path}" ;;
+  esac
+
+  case "$POSTGRES_PASSWORD_SET" in
+    *[![:space:]]*)
+      [ "$POSTGRES_PASSWORD_SET" = "$pw_value" ] \
+        || die "Both POSTGRES_PASSWORD and POSTGRES_PASSWORD_FILE are set. Set only one of them."
+      ;;
+  esac
+  POSTGRES_PASSWORD=$pw_value
+}
+
 check_db_env() {
+  load_password_file
   if [ -z "$POSTGRES_DB" ] || [ -z "$POSTGRES_USER" ] || [ -z "$POSTGRES_PASSWORD" ] || [ -z "$POSTGRES_HOST" ]; then
     die "database connection variables are not fully set"
   fi
@@ -760,6 +815,42 @@ EOF
   for f in compose.override.yml compose.override.yaml docker-compose.override.yml docker-compose.override.yaml; do
     [ -f "${target}/${f}" ] && compose_files="${compose_files}:${f}"
   done
+
+  # The new database takes its password from where the backed-up compose
+  # files say. If that is a file (POSTGRES_PASSWORD_FILE with a Docker
+  # secret), the sure-backup service below must read the same file.
+  restore_pw="      POSTGRES_PASSWORD: \${POSTGRES_PASSWORD:-sure_password}"
+  restore_secrets=""
+  copied=$(cd "$target" && COMPOSE_FILE="$compose_files" COMPOSE_PROJECT_NAME="$project" docker compose config 2>&1) \
+    || die "docker compose cannot read the copied configuration in ${target}: ${copied}"
+  db_pw_file=$(printf '%s\n' "$copied" | awk '
+    /^  db:$/ { f = 1; next } /^  [^ ]/ { f = 0 }
+    f && $1 == "POSTGRES_PASSWORD_FILE:" { print $2; exit }')
+  if [ -n "$db_pw_file" ]; then
+    case "$db_pw_file" in
+      /*) ;;
+      *) die "cannot use POSTGRES_PASSWORD_FILE '${db_pw_file}' of the 'db' service in the backed-up compose files; use an absolute path such as /run/secrets/postgres_password" ;;
+    esac
+    case "$db_pw_file" in *[!A-Za-z0-9_./-]*) die "cannot use POSTGRES_PASSWORD_FILE '${db_pw_file}' of the 'db' service; use a path of letters, digits, '.', '_', '-' and '/'" ;; esac
+    restore_pw="      POSTGRES_PASSWORD: \"\"
+      POSTGRES_PASSWORD_FILE: ${db_pw_file}"
+    # The db secret mounted at that path, as "source target".
+    db_pw_secret=$(printf '%s\n' "$copied" | awk -v p="$db_pw_file" '
+      function check() { if (src != "" && tgt == p) { print src " " tgt; found = 1; exit } }
+      /^  db:$/ { f = 1; next }
+      /^  [^ ]/ { if (s) check(); f = 0; s = 0 }
+      f && /^    secrets:$/ { s = 1; next }
+      f && s && !/^      / { check(); s = 0; src = "" }
+      f && s && $1 == "-" && $2 == "source:" { check(); src = $3; tgt = "/run/secrets/" $3 }
+      f && s && $1 == "target:" { tgt = $2 }
+      END { if (!found && s) check() }')
+    [ -n "$db_pw_secret" ] \
+      || die "the 'db' service reads POSTGRES_PASSWORD_FILE ${db_pw_file}, but no secret of it is mounted there. Give the database its password file as a Compose secret, as in docs/hosting/docker.md, or restore by hand."
+    case "$db_pw_secret" in *[!A-Za-z0-9_./\ -]*) die "cannot use the secret '${db_pw_secret%% *}' of the 'db' service; use a name of letters, digits, '.', '_' and '-'" ;; esac
+    restore_secrets="    secrets:
+      - source: ${db_pw_secret%% *}
+        target: ${db_pw_secret#* }"
+  fi
   compose_files="${compose_files}:compose.restore.yml"
 
   cat > "${target}/compose.restore.yml" <<EOF
@@ -786,8 +877,9 @@ services:
     environment:
       POSTGRES_HOST: db
       POSTGRES_USER: \${POSTGRES_USER:-sure_user}
-      POSTGRES_PASSWORD: \${POSTGRES_PASSWORD:-sure_password}
+${restore_pw}
       POSTGRES_DB: \${POSTGRES_DB:-sure_production}
+${restore_secrets}
     depends_on:
       db:
         condition: service_healthy
@@ -995,6 +1087,18 @@ host_run() {
   storage=$(inspect '{{range .Mounts}}{{if eq .Destination "/rails/storage"}}{{if eq .Type "volume"}}{{.Name}}{{else}}{{.Source}}{{end}}{{end}}{{end}}')
   container_env=$(inspect '{{range .Config.Env}}{{println .}}{{end}}')
   env_of() { printf '%s\n' "$container_env" | sed -n "s/^$1=//p" | tail -n 1; }
+  # A password from a file (Docker secret): give the run below the same file
+  # at the same path, from the mount that holds it in the web container.
+  pw_file=$(env_of POSTGRES_PASSWORD_FILE)
+  pw_mount=""
+  if [ -n "$pw_file" ]; then
+    # Go template for docker inspect, not shell expansion.
+    # shellcheck disable=SC2016
+    pw_mount=$(inspect '{{range .Mounts}}{{.Destination}}{{"\t"}}{{if eq .Type "volume"}}{{.Name}}{{else}}{{.Source}}{{end}}{{"\n"}}{{end}}' \
+      | awk -F '\t' -v p="$pw_file" '
+        (p == $1 || index(p, $1 "/") == 1) && length($1) > best { best = length($1); m = $2 ":" $1 }
+        END { if (best) print m }')
+  fi
 
   backups=$(backups_dir_for "$workdir")
   mkdir -p "$backups"
@@ -1015,6 +1119,7 @@ host_run() {
     echo "POSTGRES_PORT=${SURE_HOST_PORT:-$(env_of DB_PORT)}"
     echo "POSTGRES_USER=$(env_of POSTGRES_USER)"
     echo "POSTGRES_PASSWORD=$(env_of POSTGRES_PASSWORD)"
+    [ -z "$pw_file" ] || echo "POSTGRES_PASSWORD_FILE=${pw_file}"
     echo "POSTGRES_DB=$(env_of POSTGRES_DB)"
     echo "BUILD_COMMIT_SHA=$(env_of BUILD_COMMIT_SHA)"
     for v in BACKUP_KEEP_DAYS INSTANCE_ID; do
@@ -1034,6 +1139,7 @@ host_run() {
     warn "the web container has no /rails/storage mount; uploaded files are not included"
   fi
   [ -n "$network" ] && set -- --network "$network" "$@"
+  [ -z "$pw_mount" ] || set -- -v "${pw_mount}:ro" "$@"
   [ -t 0 ] && set -- -t "$@"
   # create writes the bundle it made here, read back into host_result.
   mkdir "${host_tmp}/result"

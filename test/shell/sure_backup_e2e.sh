@@ -19,6 +19,8 @@ WORK=$(mktemp -d)
 SEED="${RUN}-seed"
 SCHEMA=20260101000000
 failures=0
+RECOVER_IMAGE=ghcr.io/we-promise/sure:0.0.0-test
+tagged_image=""
 
 cleanup() {
   for dir in "$WORK"/*/; do
@@ -27,6 +29,7 @@ cleanup() {
   docker ps -aq --filter "name=${RUN}" | xargs -r docker rm -f >/dev/null 2>&1
   docker network ls -q --filter "name=${RUN}" | xargs -r docker network rm >/dev/null 2>&1
   docker volume rm "$SEED" >/dev/null 2>&1
+  [ -z "$tagged_image" ] || docker rmi "$RECOVER_IMAGE" >/dev/null 2>&1
   rm -rf "$WORK"
 }
 trap cleanup EXIT
@@ -358,6 +361,83 @@ check_has "a network it can't recreate is named" "cannot create the network ${pr
 check_has "and the run says Sure is stopped and how to go on" "Sure is stopped" "$out"
 docker rm -f "${RUN}-netbusy" >/dev/null 2>&1
 docker network rm "${project}_pg-upgrade" >/dev/null 2>&1
+
+# --- 7. the database password in a file (Docker secret) -----------------------
+
+section "7. POSTGRES_PASSWORD_FILE: backup, restore and recover"
+dir="${WORK}/secret"
+project="${RUN}-secret"
+mkdir -p "${dir}/secrets"
+cp "${REPO}/compose.example.yml" "${dir}/compose.yml"
+printf 'COMPOSE_PROJECT_NAME=%s\nSECRET_KEY_BASE=test\nOPENAI_ACCESS_TOKEN=\n' "$project" > "${dir}/.env"
+printf '%s' 'password-from-file' > "${dir}/secrets/postgres_password"
+chmod 444 "${dir}/secrets/postgres_password"
+# As docs/hosting/docker.md "The database password" describes it.
+cat > "${dir}/compose.override.yml" <<'EOF'
+services:
+  web:
+    image: postgres:18
+    entrypoint: ["sleep", "infinity"]
+    ports: !reset []
+    environment: &password_file
+      POSTGRES_PASSWORD: ""
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
+    secrets: &password_secret
+      - postgres_password
+  worker:
+    image: postgres:18
+    entrypoint: ["sleep", "infinity"]
+    environment: *password_file
+    secrets: *password_secret
+  db:
+    environment: *password_file
+    secrets: *password_secret
+
+secrets:
+  postgres_password:
+    file: ./secrets/postgres_password
+EOF
+cd "$dir" || exit 1
+docker compose up -d --wait db >/dev/null 2>&1 || fail "start the database"
+docker compose up -d web worker >/dev/null 2>&1 || fail "start the stand-in web and worker"
+vol "${project}_app-storage" "printf 'SURE_VERSION=0.0.0-test\nSURE_SCHEMA_VERSION=${SCHEMA}\n' > /v/.sure-runtime"
+db_sql "CREATE TABLE schema_migrations (version varchar PRIMARY KEY);
+  INSERT INTO schema_migrations VALUES ('${SCHEMA}');
+  CREATE TABLE e2e_canary (v text);
+  INSERT INTO e2e_canary VALUES ('from-file')" >/dev/null
+# Over the network: the image trusts connections from inside its own container.
+check "the database took its password from the file" \
+  docker compose exec -T -e PGPASSWORD=password-from-file web psql -X -h db -U sure_user -d sure_production -c "SELECT 1"
+check "and not the default" \
+  sh -c '! docker compose exec -T -e PGPASSWORD=sure_password web psql -X -h db -U sure_user -d sure_production -c "SELECT 1"'
+
+out=$(sh "$SB" create 2>&1)
+check_has "create on the host reads the password file" "Done:" "$out"
+bundle=$(find backups -mindepth 2 -maxdepth 2 -type d | head -n 1)
+
+db_sql "INSERT INTO e2e_canary VALUES ('later')" >/dev/null
+docker compose stop web worker >/dev/null 2>&1
+out=$(sh "$SB" restore "${bundle#backups/}" --yes 2>&1)
+check_has "restore on the host reads the password file" "Restored Sure" "$out"
+check_eq "the database is the backup's again" "from-file" "$(canary)"
+
+target="${WORK}/secret-recover"
+# Backups are written as root with mode 700; a host user other than root
+# (as on CI) needs sudo, or read access, to recover from one.
+docker run --rm -v "${dir}/backups:/b" alpine chmod -R a+rX /b
+out=$(sh "$SB" recover "$bundle" --target "$target" --without-worker --yes 2>&1)
+check_has "recover names the missing secret file" "./secrets/postgres_password" "$out"
+restore_yml=$(cat "${target}/compose.restore.yml" 2>&1)
+check_has "recover's restore service reads the same file" "POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password" "$restore_yml"
+check_has "and gets the same secret" "source: postgres_password" "$restore_yml"
+cp -a "${dir}/secrets" "${target}/"
+cd "$target" || exit 1
+# recover pins the image the backup names; the stand-in plays it here.
+docker image inspect "$RECOVER_IMAGE" >/dev/null 2>&1 || { docker tag postgres:18 "$RECOVER_IMAGE" && tagged_image=yes; }
+docker compose up -d --wait db >/dev/null 2>&1 || fail "start the recovered database"
+out=$(docker compose run --rm -e SURE_RECOVER=1 sure-backup restore "${bundle#backups/}" --yes 2>&1)
+check_has "the recovered instance restores with the password file" "Restored Sure" "$out"
+check_eq "the recovered database has the data" "from-file" "$(canary)"
 
 # -----------------------------------------------------------------------------
 

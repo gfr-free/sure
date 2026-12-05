@@ -3,10 +3,12 @@
     what Budget::SaveUpAllocator writes into the category's budget line. %>
 <%= render DS::Note.new(title: t("bills.save_up.title")) do %>
   <p class="privacy-sensitive">
-    <%= t("bills.save_up.due", date: l(status.due_on, format: :long), amount: format_money(status.target)) %>
+    <%= t(status.overdue ? "bills.save_up.overdue" : "bills.save_up.due", date: l(status.due_on, format: :long), amount: format_money(status.target)) %>
   </p>
   <p class="privacy-sensitive">
-    <% if status.share&.positive? %>
+    <% if status.share.nil? %>
+      <%= t("bills.save_up.not_in_budget") %>
+    <% elsif status.share.positive? %>
       <%= t("bills.save_up.share", amount: format_money(status.share), count: status.months_left) %>
     <% else %>
       <%= t("bills.save_up.funded") %>

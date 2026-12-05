@@ -93,13 +93,56 @@ class Budget::SaveUpAllocatorTest < ActiveSupport::TestCase
     assert_equal 0, line_for(december).save_up_amount
   end
 
-  test "a bill on an account the user cannot see does not reach their budget" do
+  test "the household month holds the same share whichever member opens it" do
     save_up_bill(amount: "1200", due: Date.new(2027, 9, 15), account: accounts(:investment))
     member = users(:family_member)
 
     december = Budget.find_or_bootstrap(@family, start_date: Date.new(2026, 12, 1), user: member, household: true)
 
-    assert_equal 0, line_for(december).save_up_amount
+    assert_equal 120, line_for(december).save_up_amount
+    assert_equal BigDecimal("120"), Budget::SaveUpAllocator.new(december, user: @user).share_for_series(@family.recurring_transactions.find_by(name: "Car insurance"))
+  end
+
+  test "a bill on an account left out of reports stays out of the household month" do
+    accounts(:investment).update!(exclude_from_reports: true)
+    save_up_bill(amount: "1200", due: Date.new(2027, 9, 15), account: accounts(:investment))
+
+    assert_equal 0, line_for(budget_for(Date.new(2026, 12, 1))).save_up_amount
+  end
+
+  test "a personal budget counts only bills on its owner's accounts" do
+    series = save_up_bill(amount: "1200", due: Date.new(2027, 9, 15))
+    member = users(:family_member)
+    personal = @family.budgets.create!(start_date: Date.new(2026, 12, 1), end_date: Date.new(2026, 12, 31), currency: "USD", user: member)
+    personal.sync_budget_categories
+
+    assert_not Budget::SaveUpAllocator.new(personal, user: member).apply!
+    assert_equal 0, line_for(personal).save_up_amount
+    assert_nil Budget::SaveUpAllocator.new(personal, user: member).share_for_series(series)
+  end
+
+  test "rollover the user turned off after the share landed stays off" do
+    series = save_up_bill(amount: "1200", due: Date.new(2027, 9, 15))
+    december = budget_for(Date.new(2026, 12, 1))
+    line_for(december).update!(rollover_enabled: false)
+
+    series.update!(amount: 2400)
+    Budget::SaveUpAllocator.refresh_for!(@family, user: @user)
+
+    line = line_for(december)
+    assert_equal 240, line.save_up_amount
+    assert_not line.rollover_enabled?
+  end
+
+  test "a bill without an exchange rate keeps the share it had" do
+    series = save_up_bill(amount: "1200", due: Date.new(2027, 9, 15))
+    december = budget_for(Date.new(2026, 12, 1))
+
+    series.update_columns(currency: "EUR")
+    ExchangeRate.stubs(:find_or_fetch_rate).returns(nil)
+    Budget::SaveUpAllocator.refresh_for!(@family, user: @user)
+
+    assert_equal 120, line_for(december).save_up_amount
   end
 
   test "two bills on one category share what is saved by due date" do

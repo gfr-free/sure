@@ -729,7 +729,11 @@ class Family::DataImporter
         # Written past validation: whether a bill qualifies for saving up reads
         # its schedule, and the recurrence rules land after the series. A bill
         # that turns out not to qualify is skipped by Budget::SaveUpAllocator.
-        recurring_transaction.update_column(:save_up, boolean_import_value(data, "save_up", default: false) == true)
+        # An archive from before the setting existed leaves a matched bill's
+        # choice as it is.
+        if data.key?("save_up")
+          recurring_transaction.update_column(:save_up, boolean_import_value(data, "save_up", default: false) == true)
+        end
         map_source!(:recurring_transactions, old_id, recurring_transaction)
         # A replacement points at another series that may not exist yet, so it
         # is resolved once every series has landed.

@@ -1,6 +1,8 @@
 require "test_helper"
 
 class RecurringTransaction::SaveUpTest < ActiveSupport::TestCase
+  DECEMBER = Date.new(2026, 12, 1)
+
   setup do
     travel_to Date.new(2026, 12, 10)
     @user = users(:family_admin)
@@ -14,6 +16,16 @@ class RecurringTransaction::SaveUpTest < ActiveSupport::TestCase
     assert save_up_for(frequency: "annual").eligible?
     assert save_up_for(frequency: "once").eligible?
     assert save_up_for(frequency: "quarterly").eligible?
+    assert save_up_for(frequency: "interval", frequency_interval: "2", frequency_interval_unit: "monthly").eligible?
+    assert save_up_for(frequency: "interval", frequency_interval: "2", frequency_interval_unit: "yearly").eligible?
+    assert_not save_up_for(frequency: "interval", frequency_interval: "3", frequency_interval_unit: "weekly").eligible?
+  end
+
+  test "a cadence changed in the same edit is the one that counts" do
+    series = create_bill(frequency: "annual")
+    RecurringTransaction::FrequencyPreset.apply(series, preset: "monthly", day_of_month: 15)
+
+    assert_not RecurringTransaction::SaveUp.new(series).eligible?, "the yearly rule about to be removed no longer counts"
   end
 
   test "a monthly bill, a bill without category, income and a paused bill do not qualify" do
@@ -32,37 +44,66 @@ class RecurringTransaction::SaveUpTest < ActiveSupport::TestCase
     # settled; the next one is then read from the schedule.
     series.recurring_occurrences.delete_all
 
-    assert_equal Date.new(2027, 9, 15), RecurringTransaction::SaveUp.new(series).due_on
+    assert_equal Date.new(2027, 9, 15), RecurringTransaction::SaveUp.new(series).due_on_for(DECEMBER)
+  end
+
+  test "a payment made in its due month stays that month's target" do
+    series = create_bill(frequency: "annual", amount: "1200", due: Date.new(2026, 12, 5))
+    series.recurring_occurrences.find_by(due_on: Date.new(2026, 12, 5)).update!(status: "paid", closed_at: Time.current, closed_source: "user")
+    plan = RecurringTransaction::SaveUp.new(series.reload)
+
+    assert_equal Date.new(2026, 12, 5), plan.due_on_for(DECEMBER)
+    assert_equal 1, plan.months_left_from(DECEMBER, family: @family)
+    assert_equal 1200, share(plan, saved: 0), "the month's budget is where that payment's spending lands"
+    assert_equal Date.new(2027, 12, 5), RecurringTransaction::SaveUp.new(series).due_on_for(Date.new(2027, 1, 1))
+  end
+
+  test "an overdue payment is funded in the current month" do
+    series = create_bill(frequency: "annual", amount: "600", due: Date.new(2026, 11, 20))
+    plan = RecurringTransaction::SaveUp.new(series)
+
+    assert plan.overdue_for?(DECEMBER)
+    assert_equal Date.new(2026, 11, 20), plan.due_on_for(DECEMBER)
+    assert_equal 600, share(plan, saved: 0)
+  end
+
+  test "a later payment that is already paid is skipped for the one after it" do
+    series = create_bill(frequency: "annual", amount: "1200", due: Date.new(2027, 2, 15))
+    series.recurring_occurrences.find_by(due_on: Date.new(2027, 2, 15)).update!(status: "paid", closed_at: Time.current, closed_source: "user")
+
+    assert_equal Date.new(2028, 2, 15), RecurringTransaction::SaveUp.new(series.reload).due_on_for(DECEMBER)
   end
 
   test "the share spreads what is missing over the months left, the due month included" do
     plan = RecurringTransaction::SaveUp.new(create_bill(frequency: "annual", amount: "1200", due: Date.new(2027, 9, 15)))
-    december = budget_for(Date.new(2026, 12, 1))
 
-    assert_equal 10, plan.months_left_from(december.start_date, family: @family)
-    assert_equal 120, plan.monthly_share(december, saved: 0)
-    assert_equal 80, plan.monthly_share(december, saved: 400)
-    assert_equal 0, plan.monthly_share(december, saved: 1500), "saved more than the bill costs asks for nothing"
+    assert_equal 10, plan.months_left_from(DECEMBER, family: @family)
+    assert_equal 120, share(plan, saved: 0)
+    assert_equal 80, share(plan, saved: 400)
+    assert_equal 0, share(plan, saved: 1500), "saved more than the bill costs asks for nothing"
   end
 
   test "an uneven split rounds up so the bill is fully funded" do
     plan = RecurringTransaction::SaveUp.new(create_bill(frequency: "annual", amount: "1000", due: Date.new(2027, 2, 15)))
 
-    assert_equal BigDecimal("333.34"), plan.monthly_share(budget_for(Date.new(2026, 12, 1)), saved: 0)
+    assert_equal BigDecimal("333.34"), share(plan, saved: 0)
   end
 
-  test "a month after the due month has nothing to fund" do
-    plan = RecurringTransaction::SaveUp.new(create_bill(frequency: "once", amount: "500", due: Date.new(2026, 12, 20)))
+  test "a one-off bill has nothing to fund once its month is over" do
+    series = create_bill(frequency: "once", amount: "500", due: Date.new(2026, 12, 20))
+    series.recurring_occurrences.update_all(status: "paid", closed_at: Time.current, closed_source: "user")
+    plan = RecurringTransaction::SaveUp.new(series.reload)
 
+    assert_equal 500, share(plan, saved: 0)
+    assert_nil plan.due_on_for(Date.new(2027, 1, 1))
     assert_equal 0, plan.months_left_from(Date.new(2027, 1, 1), family: @family)
-    assert_equal 500, plan.monthly_share(budget_for(Date.new(2026, 12, 1)), saved: 0)
   end
 
   test "a bill in a currency without a rate into the budget has no share" do
     plan = RecurringTransaction::SaveUp.new(create_bill(frequency: "annual", amount: "1200", currency: "EUR"))
     ExchangeRate.stubs(:find_or_fetch_rate).returns(nil)
 
-    assert_nil plan.monthly_share(budget_for(Date.new(2026, 12, 1)), saved: 0)
+    assert_nil share(plan, saved: 0)
     assert_nil plan.status_for(@user)
   end
 
@@ -70,9 +111,12 @@ class RecurringTransaction::SaveUpTest < ActiveSupport::TestCase
     series = create_bill(frequency: "annual", amount: "1200", due: Date.new(2027, 9, 15))
     series.update!(save_up: true)
 
+    december = budget_for(Date.new(2026, 12, 1))
     status = RecurringTransaction::SaveUp.new(series).status_for(@user)
 
+    assert_equal december.budget_categories.find_by(category: @category).save_up_amount, status.share.amount
     assert_equal Date.new(2027, 9, 15), status.due_on
+    assert_not status.overdue
     assert_equal 10, status.months_left
     assert_equal Money.new(120, "USD"), status.share
   end
@@ -119,6 +163,10 @@ class RecurringTransaction::SaveUpTest < ActiveSupport::TestCase
           category_id: category_id
         }.merge(attrs)
       ).build
+    end
+
+    def share(plan, saved:)
+      plan.share_for(currency: "USD", period_start: DECEMBER, family: @family, saved: saved)
     end
 
     def budget_for(date)

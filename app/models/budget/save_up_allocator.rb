@@ -23,6 +23,7 @@ class Budget::SaveUpAllocator
       .where(user_id: Budget.visible_owner_ids(user))
       .where("start_date >= ?", current_start)
       .order(:start_date)
+      .select { |budget| budget.editable_by?(user) }
       .each do |budget|
         budget.current_user = user
         # A category created since the month was last opened has no line yet,
@@ -47,12 +48,24 @@ class Budget::SaveUpAllocator
     # Reloaded: the caller usually just recomputed the rollover chain, which
     # writes the carry with upsert_all behind any loaded association.
     all_lines = budget.budget_categories.reload.to_a
-    shares = shares_by_category(all_lines)
+    plan = plan_for(all_lines)
     lines = all_lines.select do |line|
-      line.save_up_amount.to_d.nonzero? || shares.key?(line.category_id)
+      line.save_up_amount.to_d.nonzero? || plan.shares.key?(line.category_id)
     end
+    # A category whose bill has no exchange rate keeps the share it had: a
+    # missing rate is no reason to stop saving.
+    lines.reject! { |line| plan.unpriced.include?(line.category_id) }
 
-    lines.count { |line| write_share!(line, shares.fetch(line.category_id, 0).to_d) }.positive?
+    lines.count { |line| write_share!(line, plan.shares.fetch(line.category_id, 0).to_d) }.positive?
+  end
+
+  # The share this budget month holds for one bill, computed the way apply!
+  # writes it, without writing anything. nil when the bill is not funded
+  # through this budget.
+  def share_for_series(series)
+    return nil if budget.start_date < current_period_start
+
+    plan_for(budget.budget_categories.to_a).by_series[series.id]
   end
 
   private
@@ -67,42 +80,66 @@ class Budget::SaveUpAllocator
       Budget.period_for(Date.current, family: budget.family).first
     end
 
-    # category_id => this month's share. Several save-up bills on one category
-    # split what it already saved by due date: the bill due first counts the
-    # saved money first, the next one only what is left of it.
-    def shares_by_category(all_lines)
-      lines = all_lines.index_by(&:category_id)
+    Plan = Data.define(:shares, :by_series, :unpriced)
 
-      save_up_plans.group_by { |plan| plan.series.category_id }.each_with_object({}) do |(category_id, plans), shares|
+    # shares: category_id => this month's share; by_series: the part of it
+    # each bill accounts for; unpriced: categories with a bill that has no
+    # exchange rate into the budget currency.
+    #
+    # Several save-up bills on one category split what it already saved by
+    # due date: the bill due first counts the saved money first, the next one
+    # only what is left of it.
+    def plan_for(all_lines)
+      lines = all_lines.index_by(&:category_id)
+      shares = {}
+      by_series = {}
+      unpriced = Set.new
+      period_start = budget.start_date
+
+      save_up_plans.group_by { |plan| plan.series.category_id }.each do |category_id, plans|
         line = lines[category_id]
         next if line.nil?
 
         saved = line.rolled_over_amount.to_d
-        total = plans.sort_by(&:due_on).sum do |plan|
-          target = plan.target_in(budget.currency)
-          next 0 if target.nil?
+        due_plans = plans.select { |plan| plan.due_on_for(period_start) }
+        total = due_plans.sort_by { |plan| plan.due_on_for(period_start) }.sum do |plan|
+          target = plan.target_for(period_start, budget.currency)
+          if target.nil?
+            unpriced << category_id
+            next 0
+          end
 
           counted = [ saved, target.amount ].min
           saved -= counted
-          plan.monthly_share(budget, saved: counted) || 0
+          share = plan.share_for(currency: budget.currency, period_start: period_start, family: budget.family, saved: counted) || 0
+          by_series[plan.series.id] = share
+          share
         end
 
         shares[category_id] = total if total.positive?
       end
+
+      Plan.new(shares: shares, by_series: by_series, unpriced: unpriced)
     end
 
-    # Bills the person can see. A personal budget only counts bills paid from
-    # its owner's accounts, the same accounts its spending is measured on.
+    # The bills this budget measures. A household budget counts the
+    # family's reported accounts, a personal one its owner's accounts, the
+    # same accounts its spending is measured on, so every member who opens
+    # the month sees the same shares. Bills without an account count for the
+    # household only.
     def save_up_plans
+      accounts = if budget.user_id.present?
+        budget.family.accounts.where(owner_id: budget.user_id)
+      else
+        budget.family.accounts.included_in_reports
+      end
+
       scope = budget.family.recurring_transactions
         .active
         .where(save_up: true)
-        .accessible_by(user)
-        .includes(:recurrence_rules, :recurring_occurrences)
-
-      if budget.user_id.present?
-        scope = scope.where(account_id: budget.family.accounts.where(owner_id: budget.user_id).select(:id))
-      end
+        .within_accounts(accounts)
+        .includes(:recurrence_rules, :recurring_occurrences, :recurring_price_changes)
+      scope = scope.where.not(account_id: nil) if budget.user_id.present?
 
       scope.map { |series| RecurringTransaction::SaveUp.new(series) }.select(&:eligible?)
     end
@@ -113,7 +150,9 @@ class Budget::SaveUpAllocator
       BudgetCategory.transaction do
         line.lock!
         old_share = line.save_up_amount.to_d
-        turn_on_rollover = new_share.positive? && !line.rollover_enabled?
+        # Only when the share first lands: a user who turns rollover off
+        # afterwards keeps that choice.
+        turn_on_rollover = new_share.positive? && old_share.zero? && !line.rollover_enabled?
         next if old_share == new_share && !turn_on_rollover
 
         allocation = [ (line[:budgeted_spending] || 0).to_d - old_share + new_share, 0 ].max

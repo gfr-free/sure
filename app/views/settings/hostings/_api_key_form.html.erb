@@ -1,0 +1,19 @@
+<%# locals: (setting:, env_var:, label:, placeholder:, container_class: nil) %>
+<%# Masked key field that saves on blur; a key set in the environment wins and locks the field. %>
+<%= styled_form_with model: Setting.new,
+                     url: settings_hosting_path,
+                     method: :patch,
+                     data: {
+                       controller: "auto-submit-form",
+                       "auto-submit-form-trigger-event-value": "blur"
+                     } do |form| %>
+  <% has_key = ENV[env_var].present? || Setting.public_send(setting).present? %>
+  <%= form.text_field setting,
+                      label: label,
+                      type: "password",
+                      placeholder: placeholder,
+                      value: has_key ? "********" : "",
+                      disabled: ENV[env_var].present?,
+                      **{ container_class: container_class }.compact,
+                      data: { "auto-submit-form-target": "auto" } %>
+<% end %>

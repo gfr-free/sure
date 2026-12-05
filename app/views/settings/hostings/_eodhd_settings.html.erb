@@ -18,22 +18,11 @@
     <% end %>
   </div>
 
-  <%= styled_form_with model: Setting.new,
-                       url: settings_hosting_path,
-                       method: :patch,
-                       data: {
-                         controller: "auto-submit-form",
-                         "auto-submit-form-trigger-event-value": "blur"
-                       } do |form| %>
-    <% has_key = ENV["EODHD_API_KEY"].present? || Setting.eodhd_api_key.present? %>
-    <%= form.text_field :eodhd_api_key,
-                        label: t(".label"),
-                        type: "password",
-                        placeholder: t(".placeholder"),
-                        value: has_key ? "********" : "",
-                        disabled: ENV["EODHD_API_KEY"].present?,
-                        data: { "auto-submit-form-target": "auto" } %>
-  <% end %>
+  <%= render "settings/hostings/api_key_form",
+             setting: :eodhd_api_key,
+             env_var: "EODHD_API_KEY",
+             label: t(".label"),
+             placeholder: t(".placeholder") %>
 
   <%= render DS::Alert.new(message: t(".rate_limit_warning"), variant: :warning) %>
 </div>

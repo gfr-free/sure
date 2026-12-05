@@ -3,7 +3,7 @@ class InviteCodesController < ApplicationController
   before_action :ensure_super_admin
 
   def index
-    @invite_codes = InviteCode.order(expires_at: :desc)
+    @invite_codes = InviteCode.order(expires_at: :desc, id: :desc)
   end
 
   def create

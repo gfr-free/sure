@@ -153,7 +153,7 @@ load_password_file() {
   case "$pw_value" in
     *"$pw_cr"* | *"
 "*) die "POSTGRES_PASSWORD_FILE must hold the value on a single line: ${pw_path}" ;;
-    POSTGRES_PASSWORD=*) die "POSTGRES_PASSWORD_FILE must hold only the value, without POSTGRES_PASSWORD=: ${pw_path}" ;;
+    POSTGRES_PASSWORD=* | export[[:space:]]*POSTGRES_PASSWORD=*) die "POSTGRES_PASSWORD_FILE must hold only the value, without POSTGRES_PASSWORD=: ${pw_path}" ;;
     \"*\" | \'*\') [ "${#pw_value}" -lt 2 ] || die "POSTGRES_PASSWORD_FILE must hold the value without quotes: ${pw_path}" ;;
   esac
 

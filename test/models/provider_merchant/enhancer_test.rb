@@ -216,12 +216,32 @@ class ProviderMerchant::EnhancerTest < ActiveSupport::TestCase
 
     freeze_time do
       ProviderMerchant::Enhancer.new(@family).enhance
-      assert merchant.reload.website_lookup_not_found?
-      assert_equal Time.current, merchant.website_lookup_attempted_at
+      assert lookup_for(merchant).not_found?
+      assert_equal Time.current, lookup_for(merchant).attempted_at
     end
 
     assert_empty ProviderMerchant::Enhancer.new(@family).batches
     ProviderMerchant::Enhancer.new(@family).enhance # the expectation above allows only one call
+  end
+
+  # ProviderMerchants are shared by all families, but the answer came from one
+  # family's model. A miss there must not hold the merchant back for the others.
+  test "a not_found answer only holds the merchant back for the family that asked" do
+    merchant = ProviderMerchant.create!(source: "lunchflow", name: "Corner Bakery", provider_merchant_id: "lf_bakery")
+    create_transaction(account: @account, name: "Corner Bakery", merchant: merchant)
+    other_family = families(:empty)
+    other_account = other_family.accounts.create!(name: "Other", balance: 100, currency: "USD", accountable: Depository.new)
+    create_transaction(account: other_account, name: "Corner Bakery", merchant: merchant)
+
+    @llm_provider.expects(:enhance_provider_merchants)
+      .returns(provider_success_response([ EnhancedMerchant.new(merchant_id: merchant.id, business_url: nil) ])).once
+
+    ProviderMerchant::Enhancer.new(@family).enhance
+
+    assert_not_includes ProviderMerchant::Enhancer.new(@family).batches.flatten, merchant.id
+    assert_includes ProviderMerchant::Enhancer.new(other_family).batches.flatten, merchant.id
+    assert_nil lookup_for(merchant, other_family)
+    assert_nil merchant.reload.website_url
   end
 
   # Weaker models (e.g. local ones behind an OpenAI-compatible endpoint) may
@@ -239,9 +259,8 @@ class ProviderMerchant::EnhancerTest < ActiveSupport::TestCase
     ProviderMerchant::Enhancer.new(@family).enhance
 
     assert_equal "shop.com", answered.reload.website_url
-    assert answered.website_lookup_found?
-    assert_not_nil answered.website_lookup_attempted_at
-    assert omitted.reload.website_lookup_failed?
+    assert lookup_for(answered).found?
+    assert lookup_for(omitted).failed?
     assert_equal [ omitted.id ], ProviderMerchant::Enhancer.new(@family).batches.flatten & [ answered.id, omitted.id ]
   end
 
@@ -250,7 +269,7 @@ class ProviderMerchant::EnhancerTest < ActiveSupport::TestCase
   test "never asks again about a not_found merchant" do
     merchant = ProviderMerchant.create!(source: "lunchflow", name: "John Doe", provider_merchant_id: "lf_john")
     create_transaction(account: @account, name: "Transfer from John Doe", merchant: merchant)
-    merchant.update_columns(website_lookup_status: "not_found", website_lookup_attempted_at: 5.years.ago)
+    MerchantWebsiteLookup.create!(family: @family, merchant: merchant, status: :not_found, attempted_at: 5.years.ago)
 
     @llm_provider.expects(:enhance_provider_merchants).never
 
@@ -262,14 +281,15 @@ class ProviderMerchant::EnhancerTest < ActiveSupport::TestCase
   test "asks again about a failed merchant" do
     merchant = ProviderMerchant.create!(source: "lunchflow", name: "New Cafe", provider_merchant_id: "lf_cafe")
     create_transaction(account: @account, name: "New Cafe", merchant: merchant)
-    merchant.update_columns(website_lookup_status: "failed", website_lookup_attempted_at: 1.minute.ago)
+    MerchantWebsiteLookup.create!(family: @family, merchant: merchant, status: :failed, attempted_at: 1.minute.ago)
 
     @llm_provider.expects(:enhance_provider_merchants)
       .returns(provider_success_response([ EnhancedMerchant.new(merchant_id: merchant.id, business_url: "newcafe.com") ])).once
 
     assert_equal 1, ProviderMerchant::Enhancer.new(@family).enhance[:enhanced]
     assert_equal "newcafe.com", merchant.reload.website_url
-    assert merchant.website_lookup_found?
+    assert lookup_for(merchant).found?
+    assert_equal 1, MerchantWebsiteLookup.where(family: @family, merchant: merchant).count
   end
 
   # A failed call (e.g. an expired API key) says nothing about the merchants,
@@ -282,11 +302,14 @@ class ProviderMerchant::EnhancerTest < ActiveSupport::TestCase
 
     ProviderMerchant::Enhancer.new(@family).enhance
 
-    assert merchant.reload.website_lookup_failed?
-    assert_not_nil merchant.website_lookup_attempted_at
+    assert lookup_for(merchant).failed?
     assert_includes ProviderMerchant::Enhancer.new(@family).batches.flatten, merchant.id
   end
 
   private
     EnhancedMerchant = Provider::LlmConcept::EnhancedMerchant
+
+    def lookup_for(merchant, family = @family)
+      MerchantWebsiteLookup.find_by(family: family, merchant: merchant)
+    end
 end

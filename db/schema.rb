@@ -1677,6 +1677,17 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_03_120000) do
     t.index ["status"], name: "index_lunchflow_items_on_status"
   end
 
+  create_table "merchant_website_lookups", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.datetime "attempted_at", null: false
+    t.datetime "created_at", null: false
+    t.uuid "family_id", null: false
+    t.uuid "merchant_id", null: false
+    t.string "status", null: false
+    t.datetime "updated_at", null: false
+    t.index ["family_id", "merchant_id"], name: "index_merchant_website_lookups_on_family_id_and_merchant_id", unique: true
+    t.index ["merchant_id"], name: "index_merchant_website_lookups_on_merchant_id"
+  end
+
   create_table "merchants", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
     t.string "color"
     t.datetime "created_at", null: false
@@ -1687,8 +1698,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_03_120000) do
     t.string "source"
     t.string "type", null: false
     t.datetime "updated_at", null: false
-    t.datetime "website_lookup_attempted_at"
-    t.string "website_lookup_status"
     t.string "website_url"
     t.index ["family_id", "name"], name: "index_merchants_on_family_id_and_name", unique: true, where: "((type)::text = 'FamilyMerchant'::text)"
     t.index ["family_id"], name: "index_merchants_on_family_id"
@@ -3290,6 +3299,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_03_120000) do
   add_foreign_key "llm_usages", "families"
   add_foreign_key "lunchflow_accounts", "lunchflow_items"
   add_foreign_key "lunchflow_items", "families"
+  add_foreign_key "merchant_website_lookups", "families", on_delete: :cascade
+  add_foreign_key "merchant_website_lookups", "merchants", on_delete: :cascade
   add_foreign_key "merchants", "families"
   add_foreign_key "mercury_accounts", "mercury_items"
   add_foreign_key "mercury_items", "families"

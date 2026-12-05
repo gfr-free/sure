@@ -235,17 +235,19 @@ class FamilyMerchantsControllerTest < ActionDispatch::IntegrationTest
   end
 
   # The button would otherwise offer a run that sends nothing, because the
-  # enhancer skips not_found merchants.
+  # enhancer skips merchants this family's lookup found no website for.
   test "the Enhance button ignores merchants the LLM found no website for" do
     use_ai_routes
     merchant = ProviderMerchant.create!(name: "Jane Doe", source: "plaid")
     transactions(:one).update_columns(merchant_id: merchant.id)
-    ProviderMerchant.where(website_url: [ nil, "" ]).update_all(website_lookup_status: "not_found", website_lookup_attempted_at: 1.day.ago)
+    family = @user.family
+    due = family.assigned_merchants_for(@user).where(type: "ProviderMerchant", website_url: [ nil, "" ]).pluck(:id)
+    MerchantWebsiteLookup.record!(family: family, merchant_ids: due, status: :not_found)
 
     get family_merchants_path
     assert_not_includes response.body, enhance_family_merchants_path
 
-    merchant.update_column(:website_lookup_status, "failed")
+    MerchantWebsiteLookup.record!(family: family, merchant_ids: [ merchant.id ], status: :failed)
     get family_merchants_path
     assert_includes response.body, enhance_family_merchants_path
   end

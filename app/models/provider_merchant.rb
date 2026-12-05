@@ -50,22 +50,16 @@ class ProviderMerchant < Merchant
   # from a provider or the LLM before Brandfetch was configured.
   scope :missing_logo, -> { where.not(website_url: [ nil, "" ]).where(logo_url: [ nil, "" ]) }
 
-  # Outcome of the last LLM website lookup, whichever LLM provider ran it:
-  #   found     - the LLM returned a website
-  #   not_found - the LLM answered that it knows no website for this name
-  #   failed    - the call failed, or the answer left this merchant out
-  # nil means the LLM was never asked, e.g. because the provider supplied the website.
-  enum :website_lookup_status, { found: "found", not_found: "not_found", failed: "failed" }, prefix: :website_lookup
-
-  # Merchants without a website that the LLM may still be asked about. A
-  # not_found merchant is never sent again: most of these are people (bank
+  # Merchants without a website that the LLM may still be asked about on
+  # behalf of this family. A merchant this family's lookup answered with
+  # not_found is never sent again for it: most of these are people (bank
   # transfers), whose names would otherwise go to the LLM on every run without
-  # ever producing a website. If the LLM wrongly missed a real business, the
-  # user can enter the website by hand. A failed lookup says nothing about the
-  # merchant, so it stays due.
-  scope :website_lookup_due, -> {
+  # ever producing a website. Other families are not affected, since their
+  # model may know the name. A failed lookup says nothing about the merchant,
+  # so it stays due.
+  scope :website_lookup_due_for, ->(family) {
     where(website_url: [ nil, "" ])
-      .where("merchants.website_lookup_status IS DISTINCT FROM 'not_found'")
+      .where.not(id: MerchantWebsiteLookup.not_found.where(family_id: family.id).select(:merchant_id))
   }
 
   # Generates Brandfetch logos for merchants in the current scope that have a

@@ -21,6 +21,9 @@ class Entry < ApplicationRecord
   class SplitPartTransferredError < StandardError; end
 
   attr_accessor :unsplitting
+  # What a new split part took from its parent rather than from the person's input
+  # (set by split!), so finish_user_created! doesn't lock it as their choice.
+  attr_accessor :split_inherited_attributes
 
   monetize :amount
 
@@ -462,9 +465,9 @@ class Entry < ApplicationRecord
     amount.negative? ? "income" : "expense"
   end
 
-  def lock_saved_attributes!
+  def lock_saved_attributes!(except: [])
     super
-    entryable.lock_saved_attributes!
+    entryable.lock_saved_attributes!(except: except)
   end
 
   # Columns no rule condition or action reads: how an entry was edited, and
@@ -498,6 +501,36 @@ class Entry < ApplicationRecord
     return if changed_from && changed_from == rule_input_snapshot
 
     Rule.apply_immediately_later(account.family, entryable_id)
+  end
+
+  # The steps after a person created a transaction, in one place for every way
+  # they can: the form, the API, the assistant, and each part of a split they
+  # entered. Locks what the create saved (and the tags), so rules and syncs
+  # keep the values the person chose, marks the entry user-modified and runs
+  # the "apply immediately" rules. Rule-made splits and imports are not a
+  # person's input and don't call this.
+  #
+  # Call it right after the create, before any other save: the locks come from
+  # saved_changes.
+  #
+  # @param entries [Array<Entry>] transactions just created in one request, all of one family
+  # @param user_modified [Boolean] false where the caller leaves that flag to the request (API, assistant)
+  # @return [void]
+  def self.finish_user_created!(entries, user_modified: true)
+    entries = Array(entries).select(&:transaction?)
+    return if entries.empty?
+
+    entries.each do |entry|
+      entry.lock_saved_attributes!(except: entry.split_inherited_attributes || [])
+      entry.transaction.lock_attr!(:tag_ids) if entry.transaction.tags.any?
+      entry.mark_user_modified! if user_modified
+    end
+
+    Rule.apply_immediately_later(entries.first.account.family, entries.map(&:entryable_id))
+  end
+
+  def finish_user_created!(user_modified: true)
+    self.class.finish_user_created!([ self ], user_modified: user_modified)
   end
 
   # Enqueues an account sync whose window starts at the earliest date this
@@ -700,6 +733,19 @@ class Entry < ApplicationRecord
     end
   end
 
+  # Columns (entries and transactions) that finish_user_created! never locks
+  # on a new split part. Most come from the parent whatever the person
+  # entered. The merchant is here because split! already decided its lock
+  # (a merchant picked for the part is locked, a kept one follows the parent).
+  # Kept in step with the "inherited" groups of Entry::SplitInheritance where
+  # that lands; listing a column split! doesn't copy yet is harmless, since
+  # only saved changes are locked.
+  SPLIT_INHERITED_ATTRIBUTES = %w[
+    account_id currency date import_id import_locked
+    reconciled_at reconciled_by_statement_id reconciled_status
+    extra investment_activity_label kind merchant_id
+  ].freeze
+
   def split_parent?
     child_entries.exists?
   end
@@ -708,28 +754,39 @@ class Entry < ApplicationRecord
   # split rules, a rule and an API request) can both pass a splittable? check before either
   # inserts children, and split! only validates its own amounts, so without the lock both sets
   # of children would land and the amount would count twice. A provider sync can also mark the
-  # transaction pending or a transfer in between, so those are re-checked too. Returns true
-  # when it split.
+  # transaction pending or a transfer in between, so those are re-checked too. Returns the
+  # new parts when it split, false otherwise.
+  #
+  # A block gets the parts inside the lock, so whatever it writes on them commits with the split.
   def split_once!(splits, lock_attributes: false)
     with_split_lock do |txn|
       next false if split_parent? || excluded? || txn&.transfer? || txn&.pending?
 
-      split!(splits, lock_attributes: lock_attributes)
-      true
+      parts = split!(splits, lock_attributes: lock_attributes)
+      yield parts if block_given?
+      parts
     end
   end
 
   # Replaces the children of a split under the same lock, so a concurrent unsplit can't be undone
-  # and two edits can't both insert children. Returns false when the entry is no longer a split
-  # parent. Editing an existing split doesn't re-check whether the parent is pending or a transfer:
-  # it creates no new split. Raises SplitPartTransferredError while a part is a leg of a confirmed transfer.
+  # and two edits can't both insert children. Returns the new parts, or false when the entry is
+  # no longer a split parent. Editing an existing split doesn't re-check whether the parent is
+  # pending or a transfer: it creates no new split. Raises SplitPartTransferredError while a part
+  # is a leg of a confirmed transfer. A block gets the new parts inside the lock, as in split_once!.
   def resplit!(splits)
     with_split_lock do
       next false unless split_parent?
 
+      # Each part being replaced, by id, with its merchant and that merchant's lock state. A split
+      # naming one of them as its part_id (the edit dialog sends it per row) keeps that part's state.
+      replaced_parts = child_entries.includes(:entryable).to_h do |child|
+        [ child.id.to_s, { merchant_id: child.entryable.try(:merchant_id), merchant_locked: child.entryable.try(:locked?, :merchant_id) } ]
+      end
+
       unsplit!
-      split!(splits)
-      true
+      parts = split!(splits, replaced_parts: replaced_parts)
+      yield parts if block_given?
+      parts
     end
   end
 
@@ -771,10 +828,14 @@ class Entry < ApplicationRecord
   #
   # @param splits [Array<Hash>] array of { name:, amount:, category_id:, merchant_id:, tag_ids:, excluded: } hashes.
   #   merchant_id and tag_ids are optional per split and fall back to the parent's merchant / no tags.
-  # @param lock_attributes [Boolean] locks the category and merchant each split sets on its child, so
-  #   rules further down (or a later run) don't overwrite them. Tags are only ever added by rules.
+  # @param lock_attributes [Boolean] locks the category each split sets on its child, so rules further
+  #   down (or a later run) don't overwrite it. The merchant lock doesn't depend on it (see below).
+  #   Tags are only ever added by rules.
+  # @param replaced_parts [Hash{String => Hash}] part id => { merchant_id:, merchant_locked: } of the parts
+  #   being replaced (see resplit!). A split whose :part_id names one of them and that still has that
+  #   part's merchant keeps that part's lock state, so the lock is decided per part, not per merchant.
   # @return [Array<Entry>] the created child entries
-  def split!(splits, lock_attributes: false)
+  def split!(splits, lock_attributes: false, replaced_parts: {})
     total = splits.sum { |s| s[:amount].to_d }
     unless total == amount
       raise ActiveRecord::RecordInvalid.new(self), "Split amounts must sum to parent amount (expected #{amount}, got #{total})"
@@ -788,9 +849,24 @@ class Entry < ApplicationRecord
           tag_ids: split_attrs[:tag_ids] || [],
           kind: entryable.try(:kind)
         )
-        if lock_attributes
+        locked_keys = lock_attributes ? split_attrs.slice(:category_id).compact_blank.keys.map(&:to_s) : []
+        # A merchant picked for the part itself is always locked, like on a new transaction. A part
+        # that keeps the parent's merchant keeps the parent's lock on it instead: locked only if the
+        # parent's merchant was chosen by hand, so an unchanged prefill never counts as a choice.
+        # A part that keeps the merchant it had before an edit keeps its own lock state instead.
+        if child_transaction.merchant_id.present?
+          keeps_parent_merchant = child_transaction.merchant_id == entryable.try(:merchant_id)
+          replaced_part = replaced_parts[split_attrs[:part_id].to_s]
+          locked = if replaced_part && replaced_part[:merchant_id] == child_transaction.merchant_id
+            replaced_part[:merchant_locked]
+          else
+            !keeps_parent_merchant || entryable.locked?(:merchant_id)
+          end
+          locked_keys << "merchant_id" if locked
+        end
+        if locked_keys.any?
           locked_at = Time.current
-          child_transaction.locked_attributes = split_attrs.slice(:category_id, :merchant_id).compact_blank.keys.index_with { locked_at }
+          child_transaction.locked_attributes = locked_keys.index_with { locked_at }
         end
 
         child_entries.create!(
@@ -804,7 +880,7 @@ class Entry < ApplicationRecord
           import_locked: import_locked,
           excluded: TRUTHY_VALUES.include?(split_attrs[:excluded]),
           entryable: child_transaction
-        )
+        ).tap { |child| child.split_inherited_attributes = SPLIT_INHERITED_ATTRIBUTES }
       end
 
       update!(excluded: true)

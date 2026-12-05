@@ -162,10 +162,15 @@ module Enrichable
     update!(locked_attributes: locked_attributes.except(attr.to_s))
   end
 
-  def lock_saved_attributes!
-    saved_changes.keys.reject { |attr| ignored_enrichable_attributes.include?(attr) }.each do |attr|
-      lock_attr!(attr)
-    end
+  # Locks every attribute the last save changed, in one write. except: names
+  # attributes the save set that the person didn't choose. The lock list
+  # itself is never one: a record can be created with locks already set.
+  def lock_saved_attributes!(except: [])
+    attrs = saved_changes.keys - ignored_enrichable_attributes - %w[locked_attributes] - except.map(&:to_s)
+    return if attrs.empty?
+
+    locked_at = Time.current
+    update!(locked_attributes: locked_attributes.merge(attrs.index_with { locked_at }))
   end
 
   # Returns the number of AI cache entries removed from this record.

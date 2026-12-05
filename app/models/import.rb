@@ -1,6 +1,10 @@
 class Import < ApplicationRecord
   include Encryptable
 
+  # Dropped by RemoveNormalizedCsvStrFromImports. Ignored so a process that
+  # loaded the columns before that migration ran does not write it on insert.
+  self.ignored_columns += %w[normalized_csv_str]
+
   # The uploaded statement (CSV or QIF text) is a full copy of the user's
   # transactions and is never queried by SQL, so it is stored encrypted and
   # non-deterministically: nothing looks rows up by its value.

@@ -1,6 +1,8 @@
 require "test_helper"
 
 class Assistant::Function::CreateCategoryTest < ActiveSupport::TestCase
+  include AssistantCreateFunctionInterfaceTest
+
   setup do
     @user = users(:family_admin)
     @family = @user.family
@@ -59,13 +61,6 @@ class Assistant::Function::CreateCategoryTest < ActiveSupport::TestCase
     assert_equal parent.reload.color, result[:category][:color]
   end
 
-  test "soft error when name is whitespace only" do
-    result = @fn.call("name" => "   ")
-
-    assert_equal false, result[:success]
-    assert_equal "name_required", result[:error]
-  end
-
   test "empty string parent_id is treated as absent, creates top-level category" do
     assert_difference "@family.categories.count" do
       result = @fn.call("name" => "No Parent", "parent_id" => "")
@@ -75,26 +70,12 @@ class Assistant::Function::CreateCategoryTest < ActiveSupport::TestCase
     end
   end
 
-  test "soft error when color format is invalid" do
-    result = @fn.call("name" => "Bad Color Cat", "color" => "not-a-color")
-
-    assert_equal false, result[:success]
-    assert_equal "validation_failed", result[:error]
-  end
-
   test "soft error when nesting a subcategory under another subcategory" do
     sub = categories(:subcategory)
     result = @fn.call("name" => "Too Deep", "parent_id" => sub.id)
 
     assert_equal false, result[:success]
     assert_equal "validation_failed", result[:error]
-  end
-
-  test "soft error when name is blank" do
-    result = @fn.call("name" => "")
-
-    assert_equal false, result[:success]
-    assert_equal "name_required", result[:error]
   end
 
   test "soft error when parent_id does not exist" do

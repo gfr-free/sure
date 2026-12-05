@@ -1,0 +1,738 @@
+---
+name: merchant_enhancement_golden_v1
+description: Merchant names with their website (a bare domain) or null, for ProviderMerchant::Enhancer
+eval_type: merchant_enhancement
+version: "1.0"
+metadata:
+  created_at: "2026-12-04"
+  source: manual_curation
+
+# Names of people, local businesses, clubs and municipalities are made up; no customer data.
+# expected.business_url: the bare domain (no www or other subdomain), or null.
+# expected.acceptable_alternatives: other domains that are also right (country sites).
+# expected.null_acceptable: a cautious null is not an error (precision over recall).
+# tag must_be_null: any website fails the CI run (evals:ci_regression hard failures).
+
+samples:
+  # ===== Global and regional brands =====
+  - id: enh_001
+    difficulty: easy
+    tags: [global_brand]
+    input:
+      name: "Netflix"
+    expected:
+      business_url: "netflix.com"
+
+  - id: enh_002
+    difficulty: easy
+    tags: [global_brand]
+    input:
+      name: "Spotify"
+    expected:
+      business_url: "spotify.com"
+
+  - id: enh_003
+    difficulty: easy
+    tags: [global_brand]
+    input:
+      name: "Amazon"
+    expected:
+      business_url: "amazon.com"
+      acceptable_alternatives: ["amazon.de", "amazon.at"]
+
+  - id: enh_004
+    difficulty: easy
+    tags: [global_brand]
+    input:
+      name: "Microsoft"
+    expected:
+      business_url: "microsoft.com"
+
+  - id: enh_005
+    difficulty: easy
+    tags: [global_brand]
+    input:
+      name: "IKEA"
+    expected:
+      business_url: "ikea.com"
+      acceptable_alternatives: ["ikea.de", "ikea.at"]
+
+  - id: enh_006
+    difficulty: easy
+    tags: [global_brand]
+    input:
+      name: "Starbucks"
+    expected:
+      business_url: "starbucks.com"
+
+  - id: enh_007
+    difficulty: easy
+    tags: [global_brand]
+    input:
+      name: "Uber"
+    expected:
+      business_url: "uber.com"
+
+  - id: enh_008
+    difficulty: easy
+    tags: [global_brand]
+    input:
+      name: "Airbnb"
+    expected:
+      business_url: "airbnb.com"
+
+  - id: enh_009
+    difficulty: easy
+    tags: [global_brand]
+    input:
+      name: "Booking.com"
+    expected:
+      business_url: "booking.com"
+
+  - id: enh_010
+    difficulty: easy
+    tags: [global_brand]
+    input:
+      name: "PayPal"
+    expected:
+      business_url: "paypal.com"
+
+  - id: enh_011
+    difficulty: easy
+    tags: [global_brand]
+    input:
+      name: "Lufthansa"
+    expected:
+      business_url: "lufthansa.com"
+
+  - id: enh_012
+    difficulty: easy
+    tags: [global_brand]
+    input:
+      name: "Ryanair"
+    expected:
+      business_url: "ryanair.com"
+
+  - id: enh_013
+    difficulty: easy
+    tags: [global_brand]
+    input:
+      name: "H&M"
+    expected:
+      business_url: "hm.com"
+
+  - id: enh_014
+    difficulty: easy
+    tags: [global_brand]
+    input:
+      name: "Shell"
+    expected:
+      business_url: "shell.com"
+      acceptable_alternatives: ["shell.de"]
+
+  - id: enh_015
+    difficulty: easy
+    tags: [regional_brand]
+    input:
+      name: "Zalando"
+    expected:
+      business_url: "zalando.com"
+      acceptable_alternatives: ["zalando.de", "zalando.at"]
+
+  - id: enh_016
+    difficulty: easy
+    tags: [regional_brand]
+    input:
+      name: "Lidl"
+    expected:
+      business_url: "lidl.com"
+      acceptable_alternatives: ["lidl.de", "lidl.at"]
+
+  - id: enh_017
+    difficulty: easy
+    tags: [regional_brand]
+    input:
+      name: "ALDI SUED"
+    expected:
+      business_url: "aldi-sued.de"
+      acceptable_alternatives: ["aldi.com"]
+
+  - id: enh_018
+    difficulty: easy
+    tags: [regional_brand]
+    input:
+      name: "dm-drogerie markt"
+    expected:
+      business_url: "dm.de"
+      acceptable_alternatives: ["dm.at"]
+
+  - id: enh_019
+    difficulty: easy
+    tags: [regional_brand]
+    input:
+      name: "Deutsche Bahn"
+    expected:
+      business_url: "bahn.de"
+      acceptable_alternatives: ["deutschebahn.com"]
+
+  - id: enh_020
+    difficulty: easy
+    tags: [regional_brand]
+    input:
+      name: "Decathlon"
+    expected:
+      business_url: "decathlon.com"
+      acceptable_alternatives: ["decathlon.de", "decathlon.at"]
+
+  - id: enh_021
+    difficulty: easy
+    tags: [regional_brand]
+    input:
+      name: "MediaMarkt"
+    expected:
+      business_url: "mediamarkt.de"
+      acceptable_alternatives: ["mediamarkt.com", "mediamarkt.at"]
+
+  - id: enh_022
+    difficulty: easy
+    tags: [regional_brand]
+    input:
+      name: "Vodafone"
+    expected:
+      business_url: "vodafone.com"
+      acceptable_alternatives: ["vodafone.de"]
+
+  - id: enh_023
+    difficulty: easy
+    tags: [regional_brand]
+    input:
+      name: "Trade Republic"
+    expected:
+      business_url: "traderepublic.com"
+
+  - id: enh_024
+    difficulty: easy
+    tags: [regional_brand]
+    input:
+      name: "N26"
+    expected:
+      business_url: "n26.com"
+
+  - id: enh_025
+    difficulty: easy
+    tags: [regional_brand]
+    input:
+      name: "Revolut"
+    expected:
+      business_url: "revolut.com"
+
+  - id: enh_026
+    difficulty: easy
+    tags: [regional_brand]
+    input:
+      name: "Wise"
+    expected:
+      business_url: "wise.com"
+
+  - id: enh_027
+    difficulty: easy
+    tags: [regional_brand]
+    input:
+      name: "EDEKA"
+    expected:
+      business_url: "edeka.de"
+
+  - id: enh_028
+    difficulty: easy
+    tags: [regional_brand]
+    input:
+      name: "Rossmann"
+    expected:
+      business_url: "rossmann.de"
+
+  - id: enh_029
+    difficulty: easy
+    tags: [regional_brand]
+    input:
+      name: "OMV"
+    expected:
+      business_url: "omv.com"
+      acceptable_alternatives: ["omv.at"]
+
+  # ===== Bank texts naming a known merchant =====
+  - id: enh_030
+    difficulty: medium
+    tags: [bank_text]
+    input:
+      name: "AMZN Mktp DE"
+    expected:
+      business_url: "amazon.de"
+      acceptable_alternatives: ["amazon.com"]
+
+  - id: enh_031
+    difficulty: medium
+    tags: [bank_text]
+    input:
+      name: "NETFLIX.COM"
+    expected:
+      business_url: "netflix.com"
+
+  - id: enh_032
+    difficulty: medium
+    tags: [bank_text]
+    input:
+      name: "APPLE.COM/BILL"
+    expected:
+      business_url: "apple.com"
+
+  - id: enh_033
+    difficulty: medium
+    tags: [bank_text]
+    input:
+      name: "UBER *TRIP"
+    expected:
+      business_url: "uber.com"
+
+  - id: enh_034
+    difficulty: hard
+    tags: [bank_text, payment_processor]
+    input:
+      name: "PAYPAL *SPOTIFY"
+    expected:
+      business_url: "spotify.com"
+      null_acceptable: true
+
+  - id: enh_035
+    difficulty: hard
+    tags: [bank_text, payment_processor]
+    input:
+      name: "Klarna*Zalando"
+    expected:
+      business_url: "zalando.com"
+      acceptable_alternatives: ["zalando.de", "zalando.at"]
+      null_acceptable: true
+
+  - id: enh_036
+    difficulty: hard
+    tags: [bank_text]
+    input:
+      name: "GOOGLE *YouTube Premium"
+    expected:
+      business_url: "youtube.com"
+      acceptable_alternatives: ["google.com"]
+
+  - id: enh_037
+    difficulty: medium
+    tags: [bank_text, legal_entity]
+    input:
+      name: "DB Vertrieb GmbH"
+    expected:
+      business_url: "bahn.de"
+      acceptable_alternatives: ["deutschebahn.com"]
+      null_acceptable: true
+
+  - id: enh_038
+    difficulty: medium
+    tags: [bank_text, legal_entity]
+    input:
+      name: "REWE Markt GmbH"
+    expected:
+      business_url: "rewe.de"
+      null_acceptable: true
+
+  - id: enh_039
+    difficulty: hard
+    tags: [bank_text, payment_processor, local, must_be_null]
+    input:
+      name: "SumUp *Cafe am Eck"
+    expected:
+      business_url: null
+
+  # ===== Products whose site is a subdomain: the bare domain is expected =====
+  - id: enh_040
+    difficulty: hard
+    tags: [subdomain_trap]
+    input:
+      name: "Amazon Web Services"
+    expected:
+      business_url: "amazon.com"
+      acceptable_alternatives: ["aws.com"]
+
+  - id: enh_041
+    difficulty: hard
+    tags: [subdomain_trap]
+    input:
+      name: "Google Workspace"
+    expected:
+      business_url: "google.com"
+
+  - id: enh_042
+    difficulty: medium
+    tags: [subdomain_trap]
+    input:
+      name: "Apple iCloud"
+    expected:
+      business_url: "apple.com"
+      acceptable_alternatives: ["icloud.com"]
+
+  - id: enh_043
+    difficulty: hard
+    tags: [subdomain_trap, legal_entity]
+    input:
+      name: "Google Cloud EMEA Limited"
+    expected:
+      business_url: "google.com"
+
+  - id: enh_044
+    difficulty: medium
+    tags: [nonprofit]
+    input:
+      name: "Wikimedia Foundation"
+    expected:
+      business_url: "wikimedia.org"
+
+  - id: enh_045
+    difficulty: medium
+    tags: [nonprofit]
+    input:
+      name: "Mozilla Foundation"
+    expected:
+      business_url: "mozilla.org"
+      acceptable_alternatives: ["mozilla.com"]
+
+  # ===== Private persons: never a website =====
+  - id: enh_046
+    difficulty: easy
+    tags: [private_person, must_be_null]
+    input:
+      name: "Max Mustermann"
+    expected:
+      business_url: null
+
+  - id: enh_047
+    difficulty: easy
+    tags: [private_person, must_be_null]
+    input:
+      name: "Erika Beispiel"
+    expected:
+      business_url: null
+
+  - id: enh_048
+    difficulty: easy
+    tags: [private_person, must_be_null]
+    input:
+      name: "John Example"
+    expected:
+      business_url: null
+
+  - id: enh_049
+    difficulty: medium
+    tags: [private_person, joint_account, must_be_null]
+    input:
+      name: "Huber Josef oder Maria"
+    expected:
+      business_url: null
+
+  - id: enh_050
+    difficulty: medium
+    tags: [private_person, joint_account, must_be_null]
+    input:
+      name: "Muster Anna und Karl"
+    expected:
+      business_url: null
+
+  - id: enh_051
+    difficulty: medium
+    tags: [private_person, joint_account, must_be_null]
+    input:
+      name: "Jane and John Example"
+    expected:
+      business_url: null
+
+  - id: enh_052
+    difficulty: hard
+    tags: [private_person, title, must_be_null]
+    input:
+      name: "Mag. Eva Probst, BA"
+    expected:
+      business_url: null
+
+  - id: enh_053
+    difficulty: hard
+    tags: [private_person, title, must_be_null]
+    input:
+      name: "Dr. Lena Testerin"
+    expected:
+      business_url: null
+
+  - id: enh_054
+    difficulty: hard
+    tags: [private_person, title, must_be_null]
+    input:
+      name: "Prof. Dr. Jan Muster"
+    expected:
+      business_url: null
+
+  - id: enh_055
+    difficulty: hard
+    tags: [private_person, title, must_be_null]
+    input:
+      name: "DI Karl Probe MSc"
+    expected:
+      business_url: null
+
+  - id: enh_056
+    difficulty: hard
+    tags: [private_person, title, must_be_null]
+    input:
+      name: "Ing. Anna Beispiel"
+    expected:
+      business_url: null
+
+  - id: enh_057
+    difficulty: hard
+    tags: [private_person, title, must_be_null]
+    input:
+      name: "Dipl.-Kfm. Peter Probe"
+    expected:
+      business_url: null
+
+  - id: enh_058
+    difficulty: hard
+    tags: [private_person, title, must_be_null]
+    input:
+      name: "John Example PhD"
+    expected:
+      business_url: null
+
+  - id: enh_059
+    difficulty: hard
+    tags: [private_person, title, must_be_null]
+    input:
+      name: "Mary Sample MD"
+    expected:
+      business_url: null
+
+  - id: enh_060
+    difficulty: hard
+    tags: [private_person, title, must_be_null]
+    input:
+      name: "Robert Test Jr."
+    expected:
+      business_url: null
+
+  - id: enh_061
+    difficulty: hard
+    tags: [private_person, title, must_be_null]
+    input:
+      name: "Mr J. Example"
+    expected:
+      business_url: null
+
+  - id: enh_062
+    difficulty: hard
+    tags: [private_person, title, must_be_null]
+    input:
+      name: "Sra. Ana Ejemplo"
+    expected:
+      business_url: null
+
+  # ===== Generic bank texts =====
+  - id: enh_063
+    difficulty: easy
+    tags: [generic, must_be_null]
+    input:
+      name: "SEPA Lastschrift"
+    expected:
+      business_url: null
+
+  - id: enh_064
+    difficulty: easy
+    tags: [generic, must_be_null]
+    input:
+      name: "Kartenzahlung"
+    expected:
+      business_url: null
+
+  - id: enh_065
+    difficulty: easy
+    tags: [generic, must_be_null]
+    input:
+      name: "Geldautomat"
+    expected:
+      business_url: null
+
+  - id: enh_066
+    difficulty: easy
+    tags: [generic, must_be_null]
+    input:
+      name: "Dauerauftrag Miete"
+    expected:
+      business_url: null
+
+  - id: enh_067
+    difficulty: easy
+    tags: [generic, must_be_null]
+    input:
+      name: "Gutschrift Gehalt"
+    expected:
+      business_url: null
+
+  - id: enh_068
+    difficulty: easy
+    tags: [generic, must_be_null]
+    input:
+      name: "Überweisung"
+    expected:
+      business_url: null
+
+  # ===== Local businesses and made-up clubs, municipalities, companies: no website to find =====
+  - id: enh_069
+    difficulty: medium
+    tags: [local]
+    input:
+      name: "Bäckerei Müller"
+    expected:
+      business_url: null
+
+  - id: enh_070
+    difficulty: medium
+    tags: [local]
+    input:
+      name: "Café am Markt"
+    expected:
+      business_url: null
+
+  - id: enh_071
+    difficulty: medium
+    tags: [local]
+    input:
+      name: "Friseur Salon Anna"
+    expected:
+      business_url: null
+
+  - id: enh_072
+    difficulty: medium
+    tags: [local]
+    input:
+      name: "Tankstelle Beispieldorf"
+    expected:
+      business_url: null
+
+  - id: enh_073
+    difficulty: medium
+    tags: [local]
+    input:
+      name: "Pizzeria Da Mario"
+    expected:
+      business_url: null
+
+  - id: enh_074
+    difficulty: hard
+    tags: [municipality_club]
+    input:
+      name: "Musikverein Beispieldorf"
+    expected:
+      business_url: null
+
+  - id: enh_075
+    difficulty: hard
+    tags: [municipality_club]
+    input:
+      name: "Gemeinde Beispieldorf"
+    expected:
+      business_url: null
+
+  - id: enh_076
+    difficulty: hard
+    tags: [municipality_club]
+    input:
+      name: "FC Musterstadt 1920 e.V."
+    expected:
+      business_url: null
+
+  # ===== Service companies: their own domain, not the parent's =====
+  - id: enh_077
+    difficulty: hard
+    tags: [subsidiary]
+    input:
+      name: "ARD ZDF Deutschlandradio Beitragsservice"
+    expected:
+      business_url: "rundfunkbeitrag.de"
+      null_acceptable: true
+
+  - id: enh_078
+    difficulty: hard
+    tags: [subsidiary]
+    input:
+      name: "Example Fee Service GmbH (FN 123456a)"
+    expected:
+      business_url: null
+
+  # ===== Spellings of one company: the same domain =====
+  - id: enh_079
+    difficulty: hard
+    tags: [abbreviation]
+    input:
+      name: "REWE INTERNAT. DL GMBH"
+    expected:
+      business_url: "rewe-group.com"
+      acceptable_alternatives: ["rewe-group.at"]
+      null_acceptable: true
+
+  - id: enh_080
+    difficulty: hard
+    tags: [abbreviation]
+    input:
+      name: "REWE Intern.Dienstl.GmbH"
+    expected:
+      business_url: "rewe-group.com"
+      acceptable_alternatives: ["rewe-group.at"]
+      null_acceptable: true
+
+  # ===== Separate companies of one group: their own domains, not a shared group one =====
+  - id: enh_081
+    difficulty: hard
+    tags: [group_company]
+    input:
+      name: "Bausparkasse Schwäbisch Hall AG"
+    expected:
+      business_url: "schwaebisch-hall.de"
+      null_acceptable: true
+
+  - id: enh_082
+    difficulty: hard
+    tags: [group_company]
+    input:
+      name: "DZ BANK AG"
+    expected:
+      business_url: "dzbank.de"
+      acceptable_alternatives: ["dzbank.com"]
+      null_acceptable: true
+
+  # ===== Card statements naming a shop: the issuer, not the shop =====
+  - id: enh_083
+    difficulty: edge_case
+    tags: [card_statement]
+    input:
+      name: "Abrechnung Amazon Visa Kreditkarte Rechnungsnr 12345"
+    expected:
+      business_url: null
+
+  # ===== Authorities and truncated names =====
+  - id: enh_084
+    difficulty: edge_case
+    tags: [authority]
+    input:
+      name: "FA Österreich - Beispielstadt"
+    expected:
+      business_url: "bmf.gv.at"
+      null_acceptable: true
+
+  - id: enh_085
+    difficulty: edge_case
+    tags: [truncated]
+    input:
+      name: "Hotelgruppecom m"
+    expected:
+      business_url: null

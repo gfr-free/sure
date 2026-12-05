@@ -27,8 +27,6 @@ ca:
     index:
       bootstrap: Utilitza les predeterminades (recomanat)
       categories: Categories
-      categories_expenses: Categories de despesa
-      categories_incomes: Categories d'ingressos
       delete_all: Elimina-les totes
       empty: No s'han trobat categories
       new: Nova categoria

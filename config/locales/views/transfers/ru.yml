@@ -12,7 +12,6 @@ ru:
       amount: Сумма
       date: Дата
       destination_amount: Сумма на счёт назначения
-      destination_amount_display: 'Сумма на счёт назначения: %{amount}'
       exchange_rate_display: 'Курс валют: %{rate}'
       expense: Расход
       from: Откуда

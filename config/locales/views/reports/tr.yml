@@ -58,7 +58,6 @@ tr:
       previous_period: Önceki dönem
       previous_year: Önceki yıl
       print_report: Raporu Yazdır
-      showing_period: "%{start} - %{end} tarihleri arasındaki veriler gösteriliyor"
       subtitle: Finansal sağlığınıza dair kapsamlı içgörüler
       title: Raporlar
       today: Bugün
@@ -199,9 +198,6 @@ tr:
           one: "%{count} kayıt gösteriliyor"
           other: "%{count} kayıt gösteriliyor"
       sort:
-        amount_asc: Tutar (Düşükten Yükseğe)
-        amount_desc: Tutar (Yüksekten Düşüğe)
-        date_desc: Tarih (En Yeni)
         label: Sırala
       table:
         amount: Tutar
@@ -219,25 +215,14 @@ tr:
       avg_monthly_expenses: Ort. Aylık Gider
       avg_monthly_income: Ort. Aylık Gelir
       avg_monthly_savings: Ort. Aylık Tasarruf
-      avg_per_transaction: İşlem başına ort.
       current: güncel
       expenses: Giderler
       income: Gelir
-      insight_higher_weekday: "Hafta içi işlem başına hafta sonundan %{percent}% daha
-        fazla harcıyorsunuz"
-      insight_higher_weekend: "Hafta sonu işlem başına hafta içinden %{percent}% daha
-        fazla harcıyorsunuz"
-      insight_similar: İşlem başına harcamanız hafta içi ve hafta sonu benzer
-      insight_title: İçgörü
       month: Ay
       monthly_breakdown: Aylık Döküm
       net: Net
       no_data: Kullanılabilir eğilim verisi yok
-      no_spending_data: Bu dönem için harcama verisi yok
       savings_rate: Tasarruf Oranı
-      spending_patterns: Harcama Kalıpları
       title: Eğilimler ve İçgörüler
       total: Toplam
       transactions: İşlemler
-      weekday_spending: Hafta İçi Harcama
-      weekend_spending: Hafta Sonu Harcama

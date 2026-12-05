@@ -48,9 +48,6 @@ nb:
       setup_description: Velg hvilke Coinbase-lommebøker du vil følge.
       setup_action: Importer lommebøker
       import_wallets_menu: Importer lommebøker
-      more_wallets_available:
-        one: '%{count} lommebok til er tilgjengelig for import'
-        other: '%{count} lommebøker til er tilgjengelige for import'
     select_existing_account:
       title: Koble til Coinbase-konto
       no_accounts_found: Fant ingen Coinbase-kontoer.

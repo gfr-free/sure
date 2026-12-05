@@ -27,8 +27,6 @@ fr:
     index:
       bootstrap: Utiliser les valeurs par défaut (recommandé)
       categories: Catégories
-      categories_expenses: Catégories de dépenses
-      categories_incomes: Catégories de revenus
       delete_all: Supprimer tout
       empty: Aucune catégorie trouvée
       lock_categories: Verrouiller la création de catégories

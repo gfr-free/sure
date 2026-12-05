@@ -80,8 +80,6 @@ tr:
         previous: Önceki
       import_accounts: Hesapları içe aktar
       method_selector:
-        connected_entry: Hesabı bağla
-        connected_entry_eu: AB hesabı bağla
         link_with_provider: "%{provider} ile bağla"
         lunchflow_entry: Lunch Flow hesabı bağla
         manual_entry: Hesap bakiyesi gir

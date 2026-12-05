@@ -349,17 +349,9 @@ tr:
     type: tür
     update:
       errors:
-        access_key_compromised: Erişim Anahtarı ele geçirilmiş, süresi dolmuş veya
-          zaten kullanılmış olabilir. Lütfen yeni bir tane oluşturun.
-        blank_access_key: Lütfen bir Sophtron Erişim Anahtarı girin.
-        blank_user_id: Lütfen bir Sophtron Kullanıcı Kimliği girin.
         invalid_access_key: Geçersiz Erişim Anahtarı. Sophtron'dan tam Erişim Anahtarını
-          kopyaladığınızdan emin olun.
-        invalid_user_id: Geçersiz Kullanıcı Kimliği. Sophtron'dan tam Kullanıcı Kimliğini
           kopyaladığınızdan emin olun.
         unexpected: Beklenmeyen bir hata oluştu. Lütfen tekrar deneyin veya destek
           ekibiyle iletişime geçin.
         update_failed: 'Bağlantı güncellenemedi: %{message}'
-        user_id_compromised: Kullanıcı Kimliği ele geçirilmiş, süresi dolmuş veya
-          zaten kullanılmış olabilir. Lütfen yeni bir tane oluşturun.
       success: Sophtron bağlantısı başarıyla güncellendi! Hesaplarınız yeniden bağlanıyor.

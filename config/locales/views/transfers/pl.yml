@@ -14,7 +14,6 @@ pl:
       bank_charges: Opłaty bankowe
       date: Data
       destination_amount: Kwota docelowa
-      destination_amount_display: 'Kwota docelowa: %{amount}'
       exchange_rate_display: 'Kurs wymiany: %{rate}'
       expense: Wydatek
       from: Z

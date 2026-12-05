@@ -113,6 +113,5 @@ id:
         submit: "Hapus pengguna secara permanen"
     families:
       destroy:
-        family_has_active_subscription: "Keluarga/grup memiliki langganan aktif dan tidak dapat dihapus hingga langganan dibatalkan."
         family_has_users: "Keluarga/grup masih memiliki pengguna dan tidak dapat dihapus."
         success: "Keluarga/grup berhasil dihapus."

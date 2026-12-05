@@ -114,6 +114,5 @@ es:
         submit: Eliminar usuario definitivamente
     families:
       destroy:
-        family_has_active_subscription: La familia/grupo tiene una suscripción activa y no se puede eliminar hasta que se cancele.
         family_has_users: La familia/grupo todavía tiene usuarios y no se puede eliminar.
         success: Familia/grupo eliminada correctamente.

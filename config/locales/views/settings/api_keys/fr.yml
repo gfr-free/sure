@@ -57,11 +57,6 @@ fr:
         permissions_help: Sélectionnez les autorisations nécessaires pour votre clé API. Vous pouvez toujours créer une nouvelle clé avec des autorisations différentes.
         permissions_label: Autorisations
         save_api_key: Enregistrer la clé API
-        scope_details:
-          read_accounts: Afficher les informations du compte, les soldes et les données au niveau du compte
-          read_balances: Afficher les données historiques des soldes et les tendances des valeurs des comptes
-          read_transactions: Afficher les données de transaction, les catégories et les détails des transactions
-          write_transactions: Créer et mettre à jour des enregistrements de transaction (prochainement disponible)
         scope_read_only: Lecture seule
         scope_read_only_description: Consultez vos comptes, transactions et soldes
         scope_read_write: Lire/écrire

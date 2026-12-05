@@ -62,8 +62,6 @@ hu:
         navigate: Navigálás
         close: Bezárás
       method_selector:
-        connected_entry: Számla összekapcsolása
-        connected_entry_eu: EU-s számla összekapcsolása
         link_with_provider: "Összekapcsolás: %{provider}"
         lunchflow_entry: Lunch Flow számla összekapcsolása
         manual_entry: Egyenleg manuális megadása

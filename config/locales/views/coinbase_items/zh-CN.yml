@@ -52,9 +52,6 @@ zh-CN:
       setup_description: 选择您想跟踪的 Coinbase 钱包。
       setup_action: 导入钱包
       import_wallets_menu: 导入钱包
-      more_wallets_available:
-        one: 还有 %{count} 个钱包可导入
-        other: 还有 %{count} 个钱包可导入
     select_existing_account:
       title: 关联 Coinbase 账户
       no_accounts_found: 未找到 Coinbase 账户。

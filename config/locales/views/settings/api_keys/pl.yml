@@ -54,12 +54,6 @@ pl:
           utworzyć nowy klucz z innymi uprawnieniami.
         permissions_label: Uprawnienia
         save_api_key: Zapisz klucz API
-        scope_details:
-          read_accounts: Podgląd informacji o kontach, sald i danych na poziomie konta
-          read_balances: Podgląd historycznych danych salda i trendów wartości kont
-          read_transactions: Podgląd danych transakcyjnych, kategorii i szczegółów
-            transakcji
-          write_transactions: Tworzenie i aktualizacja rekordów transakcji (wkrótce)
         scope_read_only: Tylko odczyt
         scope_read_only_description: Przeglądaj konta, transakcje i salda
         scope_read_write: Odczyt/zapis

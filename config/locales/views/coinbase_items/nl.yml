@@ -52,9 +52,6 @@ nl:
       setup_description: "Selecteer welke Coinbase-wallets u wilt volgen."
       setup_action: "Wallets importeren"
       import_wallets_menu: "Wallets importeren"
-      more_wallets_available:
-        one: "Nog %{count} wallet beschikbaar om te importeren"
-        other: "Nog %{count} wallets beschikbaar om te importeren"
     select_existing_account:
       title: "Coinbase-account koppelen"
       no_accounts_found: "Geen Coinbase-accounts gevonden."

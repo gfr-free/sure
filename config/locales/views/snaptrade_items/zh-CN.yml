@@ -206,10 +206,8 @@ zh-CN:
         one: "%{count} 个券商"
         other: "%{count} 个券商"
     syncer:
-      discovering: "正在发现账户..."
       importing: "正在从 SnapTrade 导入账户..."
       processing: "正在处理持仓和活动..."
       calculating: "正在计算余额..."
-      checking_config: "正在检查账户配置..."
       needs_setup: "%{count} 个账户需要设置..."
       activities_fetching_async: "活动正在后台获取中。对于新的券商连接，这可能需要最多一分钟。"

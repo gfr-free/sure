@@ -6,21 +6,12 @@ vi:
     form:
       address_line1: Địa chỉ đường phố
       address_line1_placeholder: 123 Main St
-      area: Diện tích sử dụng
-      area_placeholder: '2000'
-      area_unit: Đơn vị đo lường
-      country: Quốc gia
-      country_placeholder: US
       locality: Thành phố
       locality_placeholder: San Francisco
-      none: Không có
       postal_code: Mã bưu điện
       postal_code_placeholder: '94105'
       region: Tỉnh/Bang
       region_placeholder: CA
-      subtype_prompt: Chọn loại bất động sản
-      year_built: Năm xây dựng
-      year_built_placeholder: '2000'
     new:
       title: Nhập bất động sản thủ công
       next: "Tiếp theo"

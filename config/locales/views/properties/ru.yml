@@ -28,21 +28,12 @@ ru:
     form:
       address_line1: Улица
       address_line1_placeholder: ул. Ленина, 123
-      area: Жилая площадь
-      area_placeholder: '2000'
-      area_unit: Единица измерения
-      country: Страна
-      country_placeholder: РФ
       locality: Город
       locality_placeholder: Москва
-      none: Нет
       postal_code: Почтовый индекс
       postal_code_placeholder: '101000'
       region: Область/Регион
       region_placeholder: МО
-      subtype_prompt: Выберите тип недвижимости
-      year_built: Год постройки
-      year_built_placeholder: '2000'
     new:
       next: Далее
       title: Ввести данные вручную

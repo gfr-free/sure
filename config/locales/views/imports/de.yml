@@ -566,8 +566,6 @@ de:
       transactions: Transaktionen
       transfers: Überweisungen
       valuations: Saldostände
-    empty:
-      message: Keine Importe vorhanden.
     failure:
       description: Prüf das Dateiformat auf Fehler und ob alle Pflichtfelder gefüllt sind, dann versuch es noch einmal.
       title: Import fehlgeschlagen

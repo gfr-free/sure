@@ -354,8 +354,6 @@ uk:
       select: "Вибрати"
       progress: "Крок %{step} з %{total}"
       label: Крок %{step}
-    empty:
-      message: "Імпорту не знайдено."
     index:
       title: "Імпорт"
       new: "Новий імпорт"

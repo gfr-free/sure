@@ -370,8 +370,6 @@ pt-PT:
       confirm: Confirmar
       select: Selecionar
       progress: "Passo %{step} de %{total}"
-    empty:
-      message: Não foram encontradas importações.
     index:
       title: Importações
       new: Nova Importação

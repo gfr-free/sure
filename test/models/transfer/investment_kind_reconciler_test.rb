@@ -102,6 +102,24 @@ class Transfer::InvestmentKindReconcilerTest < ActiveSupport::TestCase
     assert_equal "investment_contribution", transfer.outflow_transaction.reload.kind
   end
 
+  test "makes unlocked contributions into an account whose transfers don't count as contributions plain transfers" do
+    category = @family.investment_contributions_category
+    transfer = create_transfer(from: accounts(:depository), to: accounts(:investment), outflow_kind: "investment_contribution")
+    transfer.outflow_transaction.update_columns(category_id: category.id)
+    chosen = create_transfer(from: accounts(:depository), to: accounts(:investment), outflow_kind: "investment_contribution")
+    chosen.outflow_transaction.update_columns(category_id: category.id)
+    chosen.outflow_transaction.lock_attr!(:kind)
+    accounts(:investment).update_columns(transfers_count_as_contribution: false)
+
+    result = Transfer::InvestmentKindReconciler.new.run
+
+    assert_equal({ "investment_contribution->funds_movement" => 1 }, result.changed)
+    assert_equal "funds_movement", transfer.outflow_transaction.reload.kind
+    assert_nil transfer.outflow_transaction.category_id
+    assert_equal "investment_contribution", chosen.outflow_transaction.reload.kind
+    assert_equal category.id, chosen.outflow_transaction.category_id
+  end
+
   private
     def create_transfer(from:, to:, outflow_kind:, inflow_kind: "funds_movement", amount: 100)
       inflow = to.entries.create!(

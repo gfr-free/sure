@@ -3,7 +3,6 @@ tr:
   reports:
     budget_performance:
       budgeted: Bütçelenen
-      no_budgets: Bu ay için ayarlanmış bütçe kategorisi yok
       over_by: Aşım
       remaining: Kalan
       shared: paylaşılan
@@ -13,7 +12,6 @@ tr:
         over: Bütçe Aşıldı
         warning: Limite Yakın
       suggested_daily: Kalan %{days} gün için günlük %{amount} önerilir
-      title: Bütçe Performansı
     empty_state:
       add_account: Hesap Ekle
       add_transaction: İşlem Ekle

@@ -59,14 +59,12 @@ id:
       of_budget_used: dari anggaran terpakai
       no_budget_data: Tidak ada data anggaran untuk periode ini
     budget_performance:
-      title: Kinerja Anggaran
       spent: Terpakai
       budgeted: Dianggarkan
       remaining: Tersisa
       over_by: Melebihi sebesar
       shared: bersama
       suggested_daily: "disarankan %{amount} per hari untuk %{days} hari tersisa"
-      no_budgets: Belum ada kategori anggaran yang diatur untuk bulan ini
       status:
         good: Sesuai Rencana
         warning: Mendekati Batas

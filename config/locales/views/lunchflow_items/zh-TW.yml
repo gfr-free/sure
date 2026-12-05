@@ -32,9 +32,6 @@ zh-TW:
       success: Lunch Flow 連線已移除
     index:
       title: Lunch Flow 連線
-    loading:
-      loading_message: 正在載入 Lunch Flow 帳戶...
-      loading_title: 載入中
     link_accounts:
       all_already_linked:
         one: 所選的帳戶 (%{names}) 已經連結

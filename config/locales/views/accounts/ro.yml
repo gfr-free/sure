@@ -48,10 +48,7 @@ ro:
     show:
       activity:
         amount: Sumă
-        balance: Sold
         date: Dată
-        entries: înregistrări
-        entry: înregistrare
         new: Nou
         new_balance: Sold nou
         new_transaction: Tranzacție nouă

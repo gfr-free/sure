@@ -145,23 +145,18 @@ ru:
     show:
       activity:
         amount: Сумма
-        balance: Баланс
         confirmed: Подтверждено
         date: Дата
-        entries: записи
-        entry: запись
         filter: Фильтр
         new: Новая
         new_activity: Новая активность
         new_balance: Новый баланс
-        new_trade: Новая сделка
         new_transaction: Новая операция
         new_transfer: Новый перевод
         no_entries: Записи не найдены
         pending: В ожидании
         search:
           placeholder: Поиск записей по названию
-        search_placeholder: Поиск записей по названию
         status: Статус
         title: Активность
       chart:

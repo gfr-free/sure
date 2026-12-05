@@ -32,9 +32,6 @@ hu:
       success: Lunch Flow kapcsolat eltávolítva
     index:
       title: Lunch Flow kapcsolatok
-    loading:
-      loading_message: Lunch Flow számlák betöltése...
-      loading_title: Betöltés
     link_accounts:
       all_already_linked:
         one: "A kiválasztott számla (%{names}) már össze van kapcsolva"

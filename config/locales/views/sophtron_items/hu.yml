@@ -37,9 +37,6 @@ hu:
         help_text: "A hozzáférési kulcsnak betűkkel és számokkal kezdődő hosszú karaktersorozatnak kell lennie"
     index:
       title: Sophtron kapcsolatok
-    loading:
-      loading_message: Sophtron számlák betöltése...
-      loading_title: Betöltés
     link_accounts:
       all_already_linked:
         one: "A kiválasztott számla (%{names}) már össze van kapcsolva"

@@ -96,23 +96,18 @@ zh-TW:
         statements: 對帳單
       activity:
         amount: 金額
-        balance: 餘額
         confirmed: 已確認
         date: 日期
-        entries: 筆紀錄
-        entry: 筆紀錄
         filter: 篩選
         new: 新增
         new_activity: 新增活動
         new_balance: 新增餘額
-        new_trade: 新增證券交易
         new_transaction: 新增交易
         new_transfer: 新增轉帳
         no_entries: 找不到任何紀錄
         pending: 待處理
         search:
           placeholder: 以名稱搜尋紀錄
-        search_placeholder: 以名稱搜尋紀錄
         status: 狀態
         title: 活動紀錄
       chart:

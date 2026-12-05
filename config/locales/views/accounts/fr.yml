@@ -162,23 +162,18 @@ fr:
     show:
       activity:
         amount: Montant
-        balance: Solde
         confirmed: Confirmé
         date: Date
-        entries: entrées
-        entry: entrée
         filter: Filtrer
         new: Nouveau
         new_activity: Nouvelle activité
         new_balance: Nouveau solde
-        new_trade: Nouvelle transaction boursière
         new_transaction: Nouvelle transaction
         new_transfer: Nouveau virement
         no_entries: Aucune entrée trouvée
         pending: En attente
         search:
           placeholder: Rechercher des entrées par nom
-        search_placeholder: Rechercher des entrées par nom
         status: Statut
         title: Activité
       chart:

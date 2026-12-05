@@ -32,9 +32,6 @@ it:
       success: Connessione Lunch Flow rimossa
     index:
       title: Connessioni Lunch Flow
-    loading:
-      loading_message: Caricamento conti Lunch Flow...
-      loading_title: Caricamento
     link_accounts:
       all_already_linked:
         one: "Il conto selezionato (%{names}) è già collegato"

@@ -115,9 +115,6 @@ fr:
       sophtron_account_not_found: Compte Sophtron introuvable
       success: Liaison réussie de %{account_name} avec Sophtron
       unexpected_error: Une erreur inattendue s'est produite
-    loading:
-      loading_message: Chargement des comptes Sophtron...
-      loading_title: Chargement
     manual_sync_complete:
       close: Fermer
       description: Les soldes des comptes finiront de se mettre à jour en arrière-plan.

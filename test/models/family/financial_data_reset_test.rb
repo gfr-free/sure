@@ -52,6 +52,17 @@ class Family::FinancialDataResetTest < ActiveSupport::TestCase
     assert_equal Sync.for_family(@family).count, result.before_counts[:syncs]
   end
 
+  test "reset forgets the family's merchant website lookups only" do
+    merchant = ProviderMerchant.create!(name: "Reset Lookup Merchant", source: "plaid")
+    MerchantWebsiteLookup.record!(family: @family, merchant_ids: [ merchant.id ], status: :not_found)
+    MerchantWebsiteLookup.record!(family: @other_family, merchant_ids: [ merchant.id ], status: :not_found)
+
+    Family::FinancialDataReset.new(user: @user, dry_run: false, confirmed: true).call
+
+    assert_not MerchantWebsiteLookup.exists?(family: @family)
+    assert MerchantWebsiteLookup.exists?(family: @other_family, merchant: merchant)
+  end
+
   test "destructive reset requires explicit confirmation" do
     assert_raises Family::FinancialDataReset::ConfirmationRequiredError do
       Family::FinancialDataReset.new(user: @user, dry_run: false).call

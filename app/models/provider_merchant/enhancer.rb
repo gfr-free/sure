@@ -30,7 +30,16 @@ class ProviderMerchant::Enhancer
         family: @family
       )
 
-      next unless result.success?
+      batch_ids = batch.map(&:id)
+
+      unless result.success?
+        record_lookup(batch_ids, :failed)
+        next
+      end
+
+      # Only an explicit null answer means the LLM knows no website for the name.
+      not_found_ids = result.data.select { |e| e.business_url.blank? }.map(&:merchant_id) & batch_ids
+      found_ids = []
 
       result.data.each do |enhancement|
         next unless enhancement.business_url.present?
@@ -42,6 +51,7 @@ class ProviderMerchant::Enhancer
         # Step 1: Update the provider merchant's website. ProviderMerchant generates
         # the Brandfetch logo itself, keeping a logo the provider already supplied.
         merchant.update!(website_url: enhancement.business_url)
+        found_ids << merchant.id
         enhanced_count += 1
 
         # Step 2: Deduplicate — find other merchants with the same website_url
@@ -50,6 +60,14 @@ class ProviderMerchant::Enhancer
       rescue ActiveRecord::RecordInvalid => e
         Rails.logger.error("Failed to enhance merchant #{merchant.id}: #{e.message}")
       end
+
+      # An answer that also lists the merchant with a website wins over a null.
+      not_found_ids -= found_ids
+
+      record_lookup(found_ids, :found)
+      record_lookup(not_found_ids, :not_found)
+      # Left out of the answer, or the website could not be saved.
+      record_lookup(batch_ids - found_ids - not_found_ids, :failed)
     end
 
     Rails.logger.info("Enhanced #{enhanced_count} merchants, deduplicated #{deduplicated_count} for family #{@family.id}")
@@ -58,6 +76,11 @@ class ProviderMerchant::Enhancer
   end
 
   private
+
+    # Stores the lookup outcome for this family only (see MerchantWebsiteLookup).
+    def record_lookup(merchant_ids, status)
+      MerchantWebsiteLookup.record!(family: @family, merchant_ids: merchant_ids, status: status)
+    end
 
     def deduplicate_by_website(target_merchant, website_url)
       # Find duplicate provider merchants assigned to this family with the same website_url.
@@ -92,7 +115,7 @@ class ProviderMerchant::Enhancer
 
     def unenhanced_merchants
       @unenhanced_merchants ||= begin
-        scope = @family.assigned_merchants.where(type: "ProviderMerchant").where(website_url: [ nil, "" ])
+        scope = @family.assigned_merchants.where(type: "ProviderMerchant").merge(ProviderMerchant.website_lookup_due_for(@family))
         scope = scope.where(id: @merchant_ids) if @merchant_ids
         scope.to_a
       end

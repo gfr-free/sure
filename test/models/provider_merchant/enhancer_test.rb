@@ -205,6 +205,144 @@ class ProviderMerchant::EnhancerTest < ActiveSupport::TestCase
     assert_equal "https://coinstats.app/binance.png", merchant.logo_url
   end
 
+  # Most merchants without a website are people from bank transfers. Their names
+  # must not go to the LLM again on every run when it never finds a website.
+  test "does not ask again about a merchant the LLM found no website for" do
+    merchant = ProviderMerchant.create!(source: "lunchflow", name: "Jane Doe", provider_merchant_id: "lf_jane")
+    create_transaction(account: @account, name: "Transfer from Jane Doe", merchant: merchant)
+
+    @llm_provider.expects(:enhance_provider_merchants)
+      .returns(provider_success_response([ EnhancedMerchant.new(merchant_id: merchant.id, business_url: nil) ])).once
+
+    freeze_time do
+      ProviderMerchant::Enhancer.new(@family).enhance
+      assert lookup_for(merchant).not_found?
+      assert_equal Time.current, lookup_for(merchant).attempted_at
+    end
+
+    assert_empty ProviderMerchant::Enhancer.new(@family).batches
+    ProviderMerchant::Enhancer.new(@family).enhance # the expectation above allows only one call
+  end
+
+  # ProviderMerchants are shared by all families, but the answer came from one
+  # family's model. A miss there must not hold the merchant back for the others.
+  test "a not_found answer only holds the merchant back for the family that asked" do
+    merchant = ProviderMerchant.create!(source: "lunchflow", name: "Corner Bakery", provider_merchant_id: "lf_bakery")
+    create_transaction(account: @account, name: "Corner Bakery", merchant: merchant)
+    other_family = families(:empty)
+    other_account = other_family.accounts.create!(name: "Other", balance: 100, currency: "USD", accountable: Depository.new)
+    create_transaction(account: other_account, name: "Corner Bakery", merchant: merchant)
+
+    @llm_provider.expects(:enhance_provider_merchants)
+      .returns(provider_success_response([ EnhancedMerchant.new(merchant_id: merchant.id, business_url: nil) ])).once
+
+    ProviderMerchant::Enhancer.new(@family).enhance
+
+    assert_not_includes ProviderMerchant::Enhancer.new(@family).batches.flatten, merchant.id
+    assert_includes ProviderMerchant::Enhancer.new(other_family).batches.flatten, merchant.id
+    assert_nil lookup_for(merchant, other_family)
+    assert_nil merchant.reload.website_url
+  end
+
+  # Only the family's own merchants may go to its LLM, also with lookups stored.
+  test "batches hold only the family's own merchants" do
+    own = ProviderMerchant.create!(source: "lunchflow", name: "Own Shop", provider_merchant_id: "lf_own")
+    create_transaction(account: @account, name: "Own Shop", merchant: own)
+    foreign = ProviderMerchant.create!(source: "lunchflow", name: "Foreign Person", provider_merchant_id: "lf_foreign")
+    other_account = families(:empty).accounts.create!(name: "Other", balance: 100, currency: "USD", accountable: Depository.new)
+    create_transaction(account: other_account, name: "Foreign Person", merchant: foreign)
+    MerchantWebsiteLookup.record!(family: @family, merchant_ids: [ own.id ], status: :failed)
+
+    expected = @family.assigned_merchants.where(type: "ProviderMerchant", website_url: [ nil, "" ]).pluck(:id)
+    batches = ProviderMerchant::Enhancer.new(@family).batches.flatten
+
+    assert_equal expected.sort, batches.sort
+    assert_includes batches, own.id
+    assert_not_includes batches, foreign.id
+  end
+
+  # The same merchant listed twice, once with a website, counts as found.
+  test "a merchant answered with a website and with null counts as found" do
+    merchant = ProviderMerchant.create!(source: "lunchflow", name: "Twice Shop", provider_merchant_id: "lf_twice")
+    create_transaction(account: @account, name: "Twice Shop", merchant: merchant)
+
+    @llm_provider.expects(:enhance_provider_merchants).returns(provider_success_response([
+      EnhancedMerchant.new(merchant_id: merchant.id, business_url: "twice.com"),
+      EnhancedMerchant.new(merchant_id: merchant.id, business_url: nil)
+    ])).once
+
+    ProviderMerchant::Enhancer.new(@family).enhance
+
+    assert lookup_for(merchant).found?
+  end
+
+  # Weaker models (e.g. local ones behind an OpenAI-compatible endpoint) may
+  # answer only part of the batch; a merchant they skipped was never judged.
+  test "records found, and keeps a merchant left out of the answer due" do
+    answered, omitted = %w[Shop Other].map do |name|
+      ProviderMerchant.create!(source: "lunchflow", name: name, provider_merchant_id: "lf_#{name}").tap do |merchant|
+        create_transaction(account: @account, name: name, merchant: merchant)
+      end
+    end
+
+    @llm_provider.expects(:enhance_provider_merchants)
+      .returns(provider_success_response([ EnhancedMerchant.new(merchant_id: answered.id, business_url: "shop.com") ])).once
+
+    ProviderMerchant::Enhancer.new(@family).enhance
+
+    assert_equal "shop.com", answered.reload.website_url
+    assert lookup_for(answered).found?
+    assert lookup_for(omitted).failed?
+    assert_includes ProviderMerchant::Enhancer.new(@family).batches.flatten, omitted.id
+    assert_not_includes ProviderMerchant::Enhancer.new(@family).batches.flatten, answered.id
+  end
+
+  # A person never gets a website, so a not_found merchant is not sent again,
+  # however long ago it was asked.
+  test "never asks again about a not_found merchant" do
+    merchant = ProviderMerchant.create!(source: "lunchflow", name: "John Doe", provider_merchant_id: "lf_john")
+    create_transaction(account: @account, name: "Transfer from John Doe", merchant: merchant)
+    MerchantWebsiteLookup.create!(family: @family, merchant: merchant, status: :not_found, attempted_at: 5.years.ago)
+
+    @llm_provider.expects(:enhance_provider_merchants).never
+
+    assert_empty ProviderMerchant::Enhancer.new(@family).batches
+    assert_equal 0, ProviderMerchant::Enhancer.new(@family).enhance[:enhanced]
+  end
+
+  # A failed lookup is retried, and a later answer replaces the status.
+  test "asks again about a failed merchant" do
+    merchant = ProviderMerchant.create!(source: "lunchflow", name: "New Cafe", provider_merchant_id: "lf_cafe")
+    create_transaction(account: @account, name: "New Cafe", merchant: merchant)
+    MerchantWebsiteLookup.create!(family: @family, merchant: merchant, status: :failed, attempted_at: 1.minute.ago)
+
+    @llm_provider.expects(:enhance_provider_merchants)
+      .returns(provider_success_response([ EnhancedMerchant.new(merchant_id: merchant.id, business_url: "newcafe.com") ])).once
+
+    assert_equal 1, ProviderMerchant::Enhancer.new(@family).enhance[:enhanced]
+    assert_equal "newcafe.com", merchant.reload.website_url
+    assert lookup_for(merchant).found?
+    assert_equal 1, MerchantWebsiteLookup.where(family: @family, merchant: merchant).count
+  end
+
+  # A failed call (e.g. an expired API key) says nothing about the merchants,
+  # so they are recorded as failed but stay due.
+  test "a failed LLM call records failed and keeps merchants due" do
+    merchant = ProviderMerchant.create!(source: "lunchflow", name: "Walmart", provider_merchant_id: "lf_walmart")
+    create_transaction(account: @account, name: "Walmart purchase", merchant: merchant)
+
+    @llm_provider.expects(:enhance_provider_merchants).returns(provider_error_response(StandardError.new("expired key"))).once
+
+    ProviderMerchant::Enhancer.new(@family).enhance
+
+    assert lookup_for(merchant).failed?
+    assert_includes ProviderMerchant::Enhancer.new(@family).batches.flatten, merchant.id
+  end
+
   private
     EnhancedMerchant = Provider::LlmConcept::EnhancedMerchant
+
+    def lookup_for(merchant, family = @family)
+      MerchantWebsiteLookup.find_by(family: family, merchant: merchant)
+    end
 end

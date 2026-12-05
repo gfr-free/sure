@@ -671,6 +671,26 @@ class Import < ApplicationRecord
       account&.currency || family.currency
     end
 
+    # Resolves a ticker once per import; the resolver may call a market data
+    # provider, and import files repeat the same security on many rows.
+    def find_or_create_security(ticker: nil, exchange_operating_mic: nil)
+      return nil unless ticker.present?
+
+      @security_cache ||= {}
+
+      cache_key = [ ticker, exchange_operating_mic ].compact.join(":")
+      security = @security_cache[cache_key]
+      return security if security.present?
+
+      security = Security::Resolver.new(
+        ticker,
+        exchange_operating_mic: exchange_operating_mic.presence
+      ).resolve
+
+      @security_cache[cache_key] = security
+      security
+    end
+
     # Headers tried when a mapped column's cell is blank. Subclasses can narrow them.
     def csv_fallback_headers(_field, *headers)
       headers

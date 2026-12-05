@@ -919,12 +919,19 @@ EOF
   for f in $(echo "$compose_files" | tr ':' ' '); do
     # The pattern stops at whitespace, so word splitting is safe here.
     # shellcheck disable=SC2013
-    for src in $(sed -n -e 's/^[[:space:]]*-[[:space:]]*\(\.\/[^:[:space:]]*\):.*/\1/p' \
-      -e "s/^[[:space:]]*file:[[:space:]]*[\"']\{0,1\}\([^/[:space:]#\"'][^[:space:]#\"']*\).*/\1/p" "${target}/${f}"); do
+    for src in $(sed -n 's/^[[:space:]]*-[[:space:]]*\(\.\/[^:[:space:]]*\):.*/\1/p' "${target}/${f}"); do
       case "$src" in ./backups | ./backups/* | ./bin/sure-backup) continue ;; esac
       [ -e "${target}/${src}" ] || missing_mounts="${missing_mounts} ${src}"
     done
   done
+  # Secret and config files from the resolved configuration, so paths with
+  # variables (file: ${KEY_DIR}/...) are checked where Compose looks for them.
+  while IFS= read -r src; do
+    case "$src" in "${target}"/*) ;; *) continue ;; esac
+    [ -e "$src" ] || missing_mounts="${missing_mounts} ./${src#"${target}"/}"
+  done <<EOF_FILES
+$(printf '%s\n' "$resolved" | sed -n 's/^[[:space:]]*file:[[:space:]]*//p')
+EOF_FILES
   if [ -n "$missing_mounts" ]; then
     warn "the compose files mount local paths that are not in the backup:${missing_mounts}"
     warn "copy them into ${target} from the original install before starting."

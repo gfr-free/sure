@@ -985,7 +985,7 @@ With Docker Compose:
 5. Start the app with `docker compose up -d`.
 
 > [!IMPORTANT]
-> Compose reads `compose.override.yml` only when you run `docker compose` without `-f`. Commands with `-f`, such as `docker compose -f compose.ai.yml ...` for the [AI compose file](#using-the-ai-compose-file), leave it out, and the app starts with derived keys. With the AI compose file, add `COMPOSE_FILE=compose.ai.yml:compose.override.yml` to `.env` and run plain `docker compose` commands instead.
+> Compose reads `compose.override.yml` only when you run `docker compose` without `-f`. Commands with `-f`, such as `docker compose -f compose.ai.yml ...` for the [AI compose file](#using-the-ai-compose-file), leave it out, and the app starts with derived keys. With the AI compose file, add `COMPOSE_FILE=compose.ai.yml:compose.override.yml` to `.env` and run plain `docker compose` commands instead. If `.env` already sets `COMPOSE_FILE` (for example in a folder that `recover` created, with `compose.restore.yml`), add `:compose.override.yml` to that list instead; otherwise step 4 prints `false`.
 
 The variables for a key rotation (`ACTIVE_RECORD_ENCRYPTION_PREVIOUS_*`, `OLD_SECRET_KEY_BASE`) have a `_FILE` variant too, but they belong only to single commands, as the rotation steps show, never to `compose.override.yml`. To pass an old key from a file instead of the shell, mount the file into that command:
 

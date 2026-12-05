@@ -18,6 +18,24 @@ class ImportsControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "index shows the import type in the user's language" do
+    @user.update!(locale: "de")
+
+    get imports_url
+
+    assert_response :success
+    assert_select "##{dom_id(imports(:transaction))} a", text: /Transaktion/
+    assert_select "##{dom_id(imports(:transaction))} a", text: /Transaction/, count: 0
+    assert_select "##{dom_id(imports(:account))} a", text: /Konto/
+  end
+
+  test "index labels every import type" do
+    Import::TYPES.each do |type|
+      assert I18n.exists?("imports.table.row.type_labels.#{type.underscore}", :en), "missing row type label for #{type}"
+      assert I18n.exists?("imports.type_labels.#{type.underscore}", :en), "missing type label for #{type}"
+    end
+  end
+
   test "gets new" do
     adapter = mock("vector_store_adapter")
     adapter.stubs(:supported_extensions).returns(%w[.pdf .txt])

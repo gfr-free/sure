@@ -30,14 +30,6 @@ nb:
       sophtron_balance_sign_label: "Betydning av Sophtron-saldo"
     new:
       title: Angi kredittkortdetaljer
-    due:
-      in_days:
-        zero: "Forfaller i dag"
-        one: "Forfaller i morgen"
-        other: "Forfaller om %{count} dager"
-      overdue:
-        one: "Forfalt i går"
-        other: "%{count} dager over forfall"
     tabs:
       overview:
         above_minimum: "Denne kontoutskriften kom på %{balance}, over minimumsbeløpet på %{minimum}. Betaler du bare minimumsbeløpet, blir resten stående på kortet med denne effektive renten."

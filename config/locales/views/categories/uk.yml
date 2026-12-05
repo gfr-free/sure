@@ -58,7 +58,6 @@ uk:
     virtual:
       transfer: "Переказ"
       payment: "Погашення"
-      trade: "Угода"
   category:
     dropdowns:
       show:

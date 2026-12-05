@@ -2,16 +2,6 @@ class Balance::LinkedInvestmentSeriesNormalizer
   attr_reader :account, :series, :view
 
   class << self
-    def aggregate_accounts(accounts:, currency:, period:, favorable_direction:, interval: "1 day")
-      aggregate_account_ids(
-        account_ids: Array(accounts).map(&:id),
-        currency: currency,
-        period: period,
-        favorable_direction: favorable_direction,
-        interval: interval
-      )
-    end
-
     def aggregate_account_ids(account_ids:, currency:, period:, favorable_direction:, interval: "1 day")
       account_ids = Array(account_ids).compact
       series = Balance::ChartSeriesBuilder.new(

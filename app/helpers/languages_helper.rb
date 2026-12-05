@@ -139,21 +139,6 @@ module LanguagesHelper
     wo: "Wolof"
   }.freeze
 
-  EXCLUDED_LOCALES = [
-    # Test locales
-    "en-BORK",
-    "en-au-ocker",
-    # Duplicate locales
-    "fr-FR",
-    "de-DE",
-    "hi-IN",
-    "sv-SE",
-    "ca-CAT",
-    "en-US",
-    "fi-FI",
-    "en-IND"
-  ].freeze
-
   # Locales with complete/extensive translations
   SUPPORTED_LOCALES = [
     "en",   # English

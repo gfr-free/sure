@@ -653,20 +653,12 @@ class Transaction < ApplicationRecord
     Entry.find_by(id: potential_posted_match_data["entry_id"])
   end
 
-  def potential_duplicate_reason
-    potential_posted_match_data&.dig("reason")
-  end
-
   def potential_duplicate_confidence
     potential_posted_match_data&.dig("confidence") || "medium"
   end
 
   def low_confidence_duplicate?
     potential_duplicate_confidence == "low"
-  end
-
-  def potential_duplicate_posted_amount
-    potential_posted_match_data&.dig("posted_amount")&.to_d
   end
 
   def potential_duplicate_dismissed?

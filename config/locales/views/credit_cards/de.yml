@@ -30,14 +30,6 @@ de:
       simplefin_balance_sign_label: "Bedeutung des SimpleFIN-Saldos"
     new:
       title: Kreditkartendaten eingeben
-    due:
-      in_days:
-        zero: "Heute fällig"
-        one: "Morgen fällig"
-        other: "Fällig in %{count} Tagen"
-      overdue:
-        one: "Gestern fällig"
-        other: "%{count} Tage überfällig"
     tabs:
       overview:
         above_minimum: "Diese Abrechnung belief sich auf %{balance} und liegt über der Mindestzahlung von %{minimum}. Zahlst du nur die Mindestzahlung, bleibt der Rest zu diesem Jahreszins auf der Karte."

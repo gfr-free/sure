@@ -1,14 +1,6 @@
 ---
 en:
   credit_cards:
-    due:
-      in_days:
-        zero: Due today
-        one: Due tomorrow
-        other: Due in %{count} days
-      overdue:
-        one: Due yesterday
-        other: "%{count} days overdue"
     edit:
       edit: Edit %{account}
     form:

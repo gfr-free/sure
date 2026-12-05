@@ -1,14 +1,6 @@
 ---
 nl:
   credit_cards:
-    due:
-      in_days:
-        zero: "Vandaag te betalen"
-        one: "Morgen te betalen"
-        other: "Te betalen over %{count} dagen"
-      overdue:
-        one: "Gisteren te betalen"
-        other: "%{count} dagen achterstallig"
     edit:
       edit: "%{account} bewerken"
     form:

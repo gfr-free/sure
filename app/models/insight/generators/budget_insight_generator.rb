@@ -5,7 +5,6 @@
 class Insight::Generators::BudgetInsightGenerator < Insight::Generator
   produces "budget_at_risk", "budget_on_track"
 
-  NEAR_LIMIT_MIN_ELAPSED = 0.0 # near-limit/over warnings fire any time
   ON_TRACK_MIN_ELAPSED = 0.5   # positive signal only once the month is half over
   MAX_LISTED_CATEGORIES = 3
 

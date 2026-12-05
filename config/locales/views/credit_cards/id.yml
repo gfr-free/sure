@@ -1,14 +1,6 @@
 ---
 id:
   credit_cards:
-    due:
-      in_days:
-        zero: Jatuh tempo hari ini
-        one: Jatuh tempo besok
-        other: "Jatuh tempo dalam %{count} hari"
-      overdue:
-        one: Jatuh tempo kemarin
-        other: "Terlambat %{count} hari"
     edit:
       edit: Edit %{account}
     form:

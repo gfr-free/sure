@@ -140,13 +140,6 @@ class MarketDataImporter
       end
     end
 
-    # An approximation that grabs more than we likely need, but simplifies the logic
-    def get_first_required_exchange_rate_date(from_currency:)
-      return default_start_date if snapshot?
-
-      Entry.where(currency: from_currency).minimum(:date) || default_start_date
-    end
-
     def default_start_date
       SNAPSHOT_DAYS.days.ago.to_date
     end

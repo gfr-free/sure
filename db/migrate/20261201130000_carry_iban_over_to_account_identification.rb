@@ -44,10 +44,19 @@ class CarryIbanOverToAccountIdentification < ActiveRecord::Migration[8.1]
       model.reset_column_information
       model.where.not(iban: nil).where(account_identifier: nil).find_each do |record|
         iban = read_legacy_iban(record).to_s.gsub(/[^a-zA-Z0-9]/, "").upcase.presence
-        next if iban.nil?
+        # A legacy value that doesn't check out as an IBAN would fail the
+        # account's validation on every later save and stop its sync. Leave
+        # the identifier empty so the next sync fills it from the bank.
+        next unless iban && iban_checksum_valid?(iban)
 
         record.update_columns(account_identifier: iban, account_identifier_scheme: "IBAN")
       end
+    end
+
+    def iban_checksum_valid?(value)
+      return false unless value.match?(/\A[A-Z]{2}\d{2}[A-Z0-9]{11,30}\z/)
+
+      (value[4..] + value[0, 4]).gsub(/[A-Z]/) { |letter| (letter.ord - 55).to_s }.to_i % 97 == 1
     end
 
     # An IBAN, or else the account reference the earlier version kept for a

@@ -407,6 +407,19 @@ class Rule::ActionTest < ActiveSupport::TestCase
     assert_equal category, transfer.outflow_transaction.category
   end
 
+  test "set_as_transfer_or_payment clears a locked category from a payment leg" do
+    @txn1.update!(category: categories(:food_and_drink))
+    @txn1.lock_attr!(:category_id)
+
+    Rule::Action.new(rule: @transaction_rule, action_type: "set_as_transfer_or_payment", value: accounts(:credit_card).id)
+                .apply(Transaction.where(id: @txn1.id))
+
+    @txn1.reload
+    assert_equal "cc_payment", @txn1.kind
+    assert_nil @txn1.category_id
+    assert_not @txn1.locked?(:category_id)
+  end
+
   test "set_investment_activity_label ignores invalid values" do
     action = Rule::Action.new(
       rule: @transaction_rule,

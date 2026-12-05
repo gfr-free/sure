@@ -93,6 +93,27 @@ class Transaction < ApplicationRecord
     end
   end
 
+  # Gives this transaction the kind of a confirmed transfer leg. A plain
+  # transfer (UNCATEGORIZED_EXCLUDED_KINDS) carries no category and has no
+  # category picker, so one set before the match goes, even a locked one, and
+  # the lock with it. An uncategorized investment contribution gets
+  # `contribution_category`; any other kind keeps its category.
+  def become_transfer_leg!(kind, contribution_category: nil)
+    attrs = { kind: kind }
+
+    if UNCATEGORIZED_EXCLUDED_KINDS.include?(kind)
+      # Locked and reloaded, so the lock update keeps other locks set since
+      # this copy was loaded.
+      lock!
+      attrs[:category_id] = nil
+      attrs[:locked_attributes] = locked_attributes.except("category_id")
+    elsif kind == "investment_contribution" && category_id.blank? && contribution_category
+      attrs[:category] = contribution_category
+    end
+
+    update!(attrs)
+  end
+
   # Drops the automatic categorizers' claim on these transactions' category,
   # so a lock on it counts as the user's even where it is the value they set:
   # the AI's enrichment goes (Enrichable#clear_ai_cache treats those as a

@@ -279,11 +279,6 @@ class Api::V1::BaseControllerTest < ActionDispatch::IntegrationTest
     assert_includes logs, @user.email
   end
 
-  test "should provide current_resource_owner method" do
-    # This will be tested through the test controller once implemented
-    skip "Will test via test controller implementation"
-  end
-
   test "should handle ActiveRecord::RecordNotFound errors" do
     access_token = Doorkeeper::AccessToken.create!(
       application: @oauth_app,

@@ -554,8 +554,6 @@ nb:
       label: Trinn %{step}
       progress: Trinn %{step} av %{total}
       accounts: "Kontoer"
-    empty:
-      message: Fant ingen importer.
     create:
       file_too_large: Filen er for stor. Maksimal størrelse er %{max_size} MB.
       invalid_file_type: Ugyldig filtype. Last opp en CSV-fil.

@@ -7,21 +7,12 @@ zh-CN:
     form:
       address_line1: 街道地址
       address_line1_placeholder: 123 Main St
-      area: 居住面积
-      area_placeholder: '2000'
-      area_unit: 面积单位
-      country: 国家
-      country_placeholder: 美国
       locality: 城市
       locality_placeholder: 旧金山
-      none: 无
       postal_code: 邮政编码
       postal_code_placeholder: '94105'
       region: 州/省
       region_placeholder: 加利福尼亚州
-      year_built: 建造年份
-      year_built_placeholder: '2000'
-      subtype_prompt: 选择房产类型
     avm_providers:
       rentcast: RentCast
       realie: Realie

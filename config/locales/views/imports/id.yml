@@ -427,8 +427,6 @@ id:
       select: Pilih
       label: "Langkah %{step}"
       progress: "Langkah %{step} dari %{total}"
-    empty:
-      message: Tidak ada impor yang ditemukan.
     index:
       title: Impor
       new: Impor Baru

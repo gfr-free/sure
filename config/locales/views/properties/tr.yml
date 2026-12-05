@@ -28,21 +28,12 @@ tr:
     form:
       address_line1: Sokak adresi
       address_line1_placeholder: 123 Ana Cadde
-      area: Yaşam alanı
-      area_placeholder: '2000'
-      area_unit: Ölçü birimi
-      country: Ülke
-      country_placeholder: US
       locality: Şehir
       locality_placeholder: San Francisco
-      none: Yok
       postal_code: Posta kodu
       postal_code_placeholder: '94105'
       region: Eyalet/İl
       region_placeholder: CA
-      subtype_prompt: Mülk türü seçin
-      year_built: İnşa yılı
-      year_built_placeholder: '2000'
     new:
       next: İleri
       title: Mülk bilgilerini girin

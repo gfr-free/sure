@@ -363,8 +363,6 @@ nl:
       select: "Selecteren"
       label: "Stap %{step}"
       progress: "Stap %{step} van %{total}"
-    empty:
-      message: "Geen imports gevonden."
     index:
       title: "Imports"
       new: "Nieuwe import"

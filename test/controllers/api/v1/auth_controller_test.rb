@@ -268,6 +268,27 @@ class Api::V1::AuthControllerTest < ActionDispatch::IntegrationTest
     assert_equal "Invalid invite code", response_data["error"]
   end
 
+  test "should reject expired invite code" do
+    invite_code = InviteCode.create!(expires_at: 1.minute.ago)
+    Api::V1::AuthController.any_instance.stubs(:invite_code_required?).returns(true)
+
+    assert_no_difference [ "User.count", "InviteCode.count" ] do
+      post "/api/v1/auth/signup", params: {
+        user: {
+          email: "newuser@example.com",
+          password: "SecurePass123!",
+          first_name: "New",
+          last_name: "User"
+        },
+        device: @device_info,
+        invite_code: invite_code.token
+      }
+    end
+
+    assert_response :forbidden
+    assert_equal "Invalid invite code", JSON.parse(response.body)["error"]
+  end
+
   test "signup rejects a non-string invite code instead of raising" do
     assert_no_difference("User.count") do
       post "/api/v1/auth/signup", params: {
@@ -305,6 +326,26 @@ class Api::V1::AuthControllerTest < ActionDispatch::IntegrationTest
 
     assert_response :forbidden
     assert_equal "Invalid invite code", JSON.parse(response.body)["error"]
+  end
+
+  test "should signup with grouped upper-case invite code" do
+    invite_code = InviteCode.create!
+    Api::V1::AuthController.any_instance.stubs(:invite_code_required?).returns(true)
+
+    assert_difference({ "User.count" => 1, "InviteCode.count" => -1 }) do
+      post "/api/v1/auth/signup", params: {
+        user: {
+          email: "newuser@example.com",
+          password: "SecurePass123!",
+          first_name: "New",
+          last_name: "User"
+        },
+        device: @device_info,
+        invite_code: invite_code.display_token
+      }
+    end
+
+    assert_response :created
   end
 
   test "should login existing user and return OAuth tokens" do

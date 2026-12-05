@@ -1,6 +1,7 @@
 class Provider::Openai::AutoCategorizer
   include Provider::Openai::Concerns::UsageRecorder
   include Provider::Openai::Concerns::JsonMode
+  include Provider::Openai::Concerns::JsonResponseParsing
 
   # Threshold for auto mode: if more than this percentage returns null, retry with none mode
   # This is a heuristic to detect when strict JSON mode is breaking the model's ability to reason
@@ -363,91 +364,6 @@ class Provider::Openai::AutoCategorizer
       item.values_at(*keys).find(&:itself)
     end
 
-    # Flexible JSON parsing that handles common LLM output issues
-    def parse_json_flexibly(raw)
-      return {} if raw.blank?
-
-      # Strip thinking model tags if present (e.g., <think>...</think>)
-      # The actual JSON output comes after the thinking block
-      cleaned = strip_thinking_tags(raw)
-
-      # Try direct parse first
-      JSON.parse(cleaned)
-    rescue JSON::ParserError
-      # Try multiple extraction strategies in order of preference
-
-      # Strategy 1: Closed markdown code blocks (```json...```)
-      if cleaned =~ /```(?:json)?\s*(\{[\s\S]*?\})\s*```/m
-        matches = cleaned.scan(/```(?:json)?\s*(\{[\s\S]*?\})\s*```/m).flatten
-        matches.reverse_each do |match|
-          begin
-            return JSON.parse(match)
-          rescue JSON::ParserError
-            next
-          end
-        end
-      end
-
-      # Strategy 2: Unclosed markdown code blocks (thinking models often forget to close)
-      # Pattern: ```json followed by JSON that goes to end of string
-      if cleaned =~ /```(?:json)?\s*(\{[\s\S]*\})\s*$/m
-        begin
-          return JSON.parse($1)
-        rescue JSON::ParserError
-          # Continue to next strategy
-        end
-      end
-
-      # Strategy 3: Find JSON object with "categorizations" key
-      if cleaned =~ /(\{"categorizations"\s*:\s*\[[\s\S]*\]\s*\})/m
-        matches = cleaned.scan(/(\{"categorizations"\s*:\s*\[[\s\S]*?\]\s*\})/m).flatten
-        matches.reverse_each do |match|
-          begin
-            return JSON.parse(match)
-          rescue JSON::ParserError
-            next
-          end
-        end
-        # Try greedy match if non-greedy failed
-        begin
-          return JSON.parse($1)
-        rescue JSON::ParserError
-          # Continue to next strategy
-        end
-      end
-
-      # Strategy 4: Find any JSON object (last resort)
-      if cleaned =~ /(\{[\s\S]*\})/m
-        begin
-          return JSON.parse($1)
-        rescue JSON::ParserError
-          # Fall through to error
-        end
-      end
-
-      raise Provider::Openai::ResponseFormatError, "Could not parse JSON from response: #{raw.truncate(200)}"
-    end
-
-    # Strip thinking model tags (<think>...</think>) from response
-    # Some models like Qwen-thinking output reasoning in these tags before the actual response
-    def strip_thinking_tags(raw)
-      # Remove <think>...</think> blocks but keep content after them
-      # If no closing tag, the model may have been cut off - try to extract JSON from inside
-      if raw.include?("<think>")
-        # Check if there's content after the thinking block
-        if raw =~ /<\/think>\s*([\s\S]*)/m
-          after_thinking = $1.strip
-          return after_thinking if after_thinking.present?
-        end
-        # If no content after </think> or no closing tag, look inside the thinking block
-        # The JSON might be the last thing in the thinking block
-        if raw =~ /<think>([\s\S]*)/m
-          return $1
-        end
-      end
-      raw
-    end
-
     def json_schema
       {
         type: "object",
@@ -529,5 +445,9 @@ class Provider::Openai::AutoCategorizer
         description = t[:description].presence || t[:merchant].presence || ""
         "- ID: #{t[:id]}, Amount: #{t[:amount]}, Type: #{t[:classification]}, Description: \"#{description}\""
       end.join("\n")
+    end
+
+    def json_root_key
+      "categorizations"
     end
 end

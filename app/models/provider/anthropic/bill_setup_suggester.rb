@@ -1,6 +1,7 @@
 class Provider::Anthropic::BillSetupSuggester
   include Provider::Anthropic::Concerns::UsageRecorder
   include Provider::Anthropic::Concerns::StructuredOutput
+  include Provider::BillSetupPrompt
 
   TOOL_NAME = "report_bill_setup".freeze
 
@@ -120,14 +121,6 @@ class Provider::Anthropic::BillSetupSuggester
         A current configuration is provided. Propose ONLY fields where the charge history
         contradicts it; set every field that is already right to null.
       CONFIGURE
-    end
-
-    def user_message
-      message = +"CHARGE HISTORY (date amount description):\n"
-      message << charges.map { |charge| "- #{charge[:date]} #{charge[:amount]} #{charge[:name]}" }.join("\n")
-      message << "\n\nAVAILABLE CATEGORIES: #{categories.join(", ")}"
-      message << "\n\nCURRENT CONFIGURATION:\n#{current_config.to_json}" if current_config.present?
-      message
     end
 
     def extract_input(response)

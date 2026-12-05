@@ -950,10 +950,6 @@ class RecurringTransaction < ApplicationRecord
     Schedule.new(expected_day_of_month: expected_day).next_occurrence_from_today
   end
 
-  def self.calculate_next_expected_date_for(from_date, expected_day)
-    Schedule.new(expected_day_of_month: expected_day).next_occurrence_after(from_date)
-  end
-
   # Find matching transactions for this recurring pattern. SQL narrows to
   # amount/day-window candidates; the schedule then keeps only entries on a
   # real occurrence, so an every-N cadence sheds same-day charges from
@@ -1090,36 +1086,6 @@ class RecurringTransaction < ApplicationRecord
   # Calculate the next expected date based on the last occurrence
   def calculate_next_expected_date(from_date = last_occurrence_date)
     schedule.next_occurrence_after(from_date)
-  end
-
-  # Get the projected transaction for display
-  def projected_entry
-    return nil unless active?
-    return nil unless next_expected_date.future?
-
-    # Use average amount for manual recurring with variance, otherwise use fixed amount
-    display_amount = if manual? && expected_amount_avg.present?
-      expected_amount_avg
-    else
-      amount
-    end
-
-    OpenStruct.new(
-      date: next_expected_date,
-      amount: display_amount,
-      currency: currency,
-      merchant: merchant,
-      name: merchant.present? ? merchant.name : name,
-      recurring: true,
-      projected: true,
-      amount_min: expected_amount_min,
-      amount_max: expected_amount_max,
-      amount_avg: expected_amount_avg,
-      has_variance: has_amount_variance?,
-      transfer: transfer?,
-      source_account: account,
-      destination_account: destination_account
-    )
   end
 
   # The tolerance band the matcher uses: the series' own tolerance, widened by

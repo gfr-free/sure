@@ -50,6 +50,9 @@ class Trade < ApplicationRecord
   # older data exports.
   UNIT_MOVING_LABELS = [ "Buy", "Sell" ].freeze
 
+  # The activity badge's "None" sends an empty string.
+  normalizes :investment_activity_label, with: ->(label) { label.presence }
+
   validates :qty, presence: true
   validates :price, :currency, presence: true
   validates :qty, numericality: { greater_than: -MAX_QTY, less_than: MAX_QTY }, allow_nil: true

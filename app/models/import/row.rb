@@ -7,6 +7,7 @@ class Import::Row < ApplicationRecord
   validate :date_valid
   validate :required_columns
   validate :currency_is_valid
+  validate :trade_activity_valid, if: -> { import.is_a?(TradeImport) }
   validate :trade_values_valid, if: -> { import.is_a?(TradeImport) }
 
   scope :ordered, -> { order(:source_row_number, :id) }
@@ -42,11 +43,24 @@ class Import::Row < ApplicationRecord
     # refused here, where the user can fix it, by the same rules that would
     # refuse the trade on publish.
     def trade_values_valid
+      # Income and fee rows import with qty and price 0 and the amount column,
+      # so only that amount is checked.
+      if TradeImport.amount_label_for(entity_type)
+        return if amount.blank? || errors.include?(:amount)
+
+        entry = Entry.new(amount: amount.to_d)
+        entry.validate
+        entry.errors.messages_for(:amount).each { |message| errors.add(:amount, message) }
+        return
+      end
+
       return if qty.blank? || price.blank?
 
-      # A CSV trade row is a buy or a sell (by the sign of qty), so a zero qty
-      # is refused as a buy with no units would be.
-      label = qty.to_d.negative? ? "Sell" : "Buy"
+      # Any other CSV trade row is a buy or a sell (by its activity, else by
+      # the sign of qty), so a zero qty is refused as a buy with no units
+      # would be.
+      direction = TradeImport::DIRECTION_LABELS[entity_type.to_s.strip.downcase]
+      label = direction || (qty.to_d.negative? ? "Sell" : "Buy")
       trade = Trade.new(qty: qty, price: price, currency: currency, investment_activity_label: label)
       trade.validate
       %i[qty price].each do |attribute|
@@ -55,7 +69,10 @@ class Import::Row < ApplicationRecord
 
       return if errors.any?
 
-      entry = Entry.new(amount: signed_amount)
+      # With an activity column TradeImport takes the size of qty, not the
+      # import's sign convention; only the size matters for the column.
+      entry_amount = direction ? price.to_d * qty.to_d.abs : signed_amount
+      entry = Entry.new(amount: entry_amount)
       entry.validate
       # qty * price is the entry amount; the cell to change is the price.
       entry.errors.messages_for(:amount).each { |message| errors.add(:price, message) }
@@ -150,10 +167,30 @@ class Import::Row < ApplicationRecord
       end
     end
 
+    def trade_activity_valid
+      return if entity_type.blank?
+
+      unless TradeImport::ACCEPTED_LABELS.include?(entity_type.strip.downcase)
+        errors.add(:entity_type, :unsupported_trade_activity)
+        return
+      end
+
+      if TradeImport.amount_label_for(entity_type) && amount.blank?
+        errors.add(:amount, :required_for_trade_activity)
+      end
+    end
+
     def required_columns
       import.required_column_keys.each do |required_key|
+        next if required_key.in?(%i[qty price]) && income_trade_row?
+
         errors.add(required_key, "is required") if self[required_key].blank?
       end
+    end
+
+    # Income and fee rows import with no quantity or price, so neither is required.
+    def income_trade_row?
+      import.is_a?(TradeImport) && TradeImport.amount_label_for(entity_type).present?
     end
 
     def date_valid

@@ -152,6 +152,32 @@ class InvestmentValueRulesTest < ActionDispatch::IntegrationTest
     assert_not import.reload.publishable?
   end
 
+  test "a labelled CSV income row is checked on its amount, and a Buy label sets the side" do
+    import = imports(:trade)
+    import.update!(
+      account: @account,
+      raw_file_str: <<~CSV,
+        date,ticker,qty,price,amount,activity,currency
+        01/01/2024,AAPL,0,0,12.34,Dividend,USD
+        01/02/2024,AAPL,0,0,1000000000000000,Interest,USD
+        01/03/2024,AAPL,-10,150,,Buy,USD
+        01/04/2024,AAPL,0,150,,Sell,USD
+      CSV
+      date_col_label: "date", ticker_col_label: "ticker", qty_col_label: "qty", price_col_label: "price",
+      amount_col_label: "amount", entity_type_col_label: "activity",
+      date_format: "%m/%d/%Y", signage_convention: "inflows_positive"
+    )
+    import.generate_rows_from_csv
+    rows = import.rows.reload.order(:source_row_number).to_a
+
+    assert rows[0].valid?, rows[0].errors.full_messages.to_sentence
+    assert rows[1].invalid?
+    assert rows[1].errors[:amount].any?
+    assert rows[2].valid?, rows[2].errors.full_messages.to_sentence
+    assert rows[3].invalid?
+    assert rows[3].errors[:qty].any?
+  end
+
   # --- Provider syncs ---
 
   test "a provider trade the rules refuse is skipped and logged, not raised" do

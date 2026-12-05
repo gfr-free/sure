@@ -195,9 +195,9 @@ longer decrypt.
 
 Sure does not notice by itself when it starts with other encryption keys
 than the ones its data was encrypted with: for example when the keys were
-removed from `.env`, Docker Compose was started without
-`compose.override.yml` (`-f compose.ai.yml` alone loads no override), or
-`SECRET_KEY_BASE` changed while the keys are derived from it. It would then
+removed from `.env`, Docker Compose was started with a compose file that
+does not pass them to the app, or `SECRET_KEY_BASE` changed while the keys
+are derived from it. It would then
 write new data with the wrong keys, and the older data could no longer be
 read.
 

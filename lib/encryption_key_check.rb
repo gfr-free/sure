@@ -6,7 +6,7 @@ require "yaml"
 # ones its data was encrypted with.
 #
 # Rails never notices on its own: when the keys go missing from `.env`, a
-# compose file without the override is used, or SECRET_KEY_BASE changes
+# compose file that does not pass them is used, or SECRET_KEY_BASE changes
 # while the keys are derived from it, Sure starts with different keys, writes
 # new data with them, and older data stops decrypting (or, while the
 # legacy-plaintext fallback is on, is silently read back as its ciphertext).
@@ -166,10 +166,9 @@ module EncryptionKeyCheck
       Starting would write new data with the wrong keys and leave existing data unreadable.
 
       Common causes:
-        - ACTIVE_RECORD_ENCRYPTION_* (or their *_FILE secrets) are missing, e.g. removed from .env
-        - Docker Compose started without compose.override.yml, e.g. with -f compose.ai.yml
+        - ACTIVE_RECORD_ENCRYPTION_* are missing, e.g. removed from .env
+        - the compose file in use does not pass them to the app (another file, or the three lines missing)
         - SECRET_KEY_BASE changed while the encryption keys are derived from it
-        - an older Sure version that does not read *_FILE secrets
         - the database was restored from another installation
 
       Put the original keys back and start again.

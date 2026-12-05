@@ -15,7 +15,7 @@ class Entry::SplitInheritance
     # parent) covers the same money, so the parts don't start over as open.
     inherited: %w[
       account_id currency date import_id import_locked
-      reconciled_at reconciled_by_statement_id reconciled_status
+      reconciled_at reconciled_by_import_id reconciled_by_statement_id reconciled_status
     ],
     per_part: %w[amount excluded name notes],
     not_inherited: %w[

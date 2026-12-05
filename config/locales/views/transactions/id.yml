@@ -20,7 +20,6 @@ id:
         save: Simpan
         tags_label: Tag
         transactions_section: Transaksi
-        no_change: "(tidak ada perubahan)"
         reconciled_status_hint: "Hanya berlaku untuk rekening yang dimasukkan secara manual (tanpa sinkronisasi bank)."
         reconciled_status_label: "Status rekonsiliasi"
         transfer_fields_hint: "Untuk transfer, tanggal dan merchant tetap tidak berubah. Kategori hanya berlaku untuk arus keluar transfer yang mengizinkannya."

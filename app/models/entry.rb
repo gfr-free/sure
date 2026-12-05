@@ -19,6 +19,8 @@ class Entry < ApplicationRecord
   # and leaves the other leg behind as a standalone entry, so the transfer has
   # to be unlinked first.
   class SplitPartTransferredError < StandardError; end
+  # A split named a part_id that is not one of the parts being replaced (resplit! with known_parts_only).
+  class StaleSplitPartError < StandardError; end
 
   attr_accessor :unsplitting
 
@@ -719,7 +721,9 @@ class Entry < ApplicationRecord
   # and two edits can't both insert children. Returns false when the entry is no longer a split
   # parent. Editing an existing split doesn't re-check whether the parent is pending or a transfer:
   # it creates no new split. Raises SplitPartTransferredError while a part is a leg of a confirmed transfer.
-  def resplit!(splits)
+  # With known_parts_only, raises StaleSplitPartError (changing nothing) when a split's part_id is not one
+  # of the current parts, e.g. because another edit replaced them since the caller read the split.
+  def resplit!(splits, known_parts_only: false)
     with_split_lock do
       next false unless split_parent?
 
@@ -727,6 +731,11 @@ class Entry < ApplicationRecord
       # naming one of them as its part_id (the edit dialog sends it per row) keeps that part's state.
       replaced_parts = child_entries.includes(:entryable).to_h do |child|
         [ child.id.to_s, { merchant_id: child.entryable.try(:merchant_id), merchant_locked: child.entryable.try(:locked?, :merchant_id) } ]
+      end
+
+      if known_parts_only
+        stale = splits.filter_map { |s| s[:part_id].presence&.to_s }.reject { |id| replaced_parts.key?(id) }
+        raise StaleSplitPartError, "Split parts are no longer current: #{stale.join(", ")}" if stale.any?
       end
 
       unsplit!

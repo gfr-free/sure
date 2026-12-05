@@ -65,22 +65,26 @@ class Api::V1::SplitsController < Api::V1::BaseController
   # set on a child afterwards -- a category, an exclusion -- is NOT carried over.
   # Send the full set you want. A child may name the part it replaces by its `id`
   # (as GET returns it); that child then keeps the part's merchant lock while it
-  # keeps the part's merchant, as in the web split editor.
+  # keeps the part's merchant, as in the web split editor. An id that is no longer
+  # a part of this split answers 409, so the client reads the split again instead
+  # of silently losing the lock.
   def update
     return render_not_split unless @entry.split_parent?
 
-    splits = build_splits
+    splits = build_splits(part_ids: true)
     return if performed?
 
     # The split_parent? test above runs before the lock, so a concurrent DELETE can unsplit in
     # between; resplit! re-checks under the lock instead of resurrecting the split.
-    raise NotSplit unless @entry.resplit!(splits)
+    raise NotSplit unless @entry.resplit!(splits, known_parts_only: true)
     @entry.sync_account_later
     @entry.reload
 
     render_split
   rescue NotSplit
     render_not_split
+  rescue Entry::StaleSplitPartError
+    render_stale_part
   rescue Entry::SplitPartTransferredError, ActiveRecord::RecordInvalid => e
     render_unprocessable(e.message)
   end
@@ -159,7 +163,8 @@ class Api::V1::SplitsController < Api::V1::BaseController
     # what its form submits; that is a property of the form, not of the model,
     # and an API that flipped the sign of its input would contradict the
     # transaction endpoints it sits beside.
-    def build_splits
+    # part_ids: whether a child may name the part it replaces (only when replacing a split).
+    def build_splits(part_ids: false)
       raw = params.dig(:split, :splits)
       raw = raw.values if raw.respond_to?(:values)
 
@@ -192,9 +197,13 @@ class Api::V1::SplitsController < Api::V1::BaseController
 
         part_id = nil
         if s[:id].present?
+          unless part_ids
+            render_unprocessable("id is only accepted when replacing a split")
+            return nil
+          end
           part_id = split_part_entry_ids[s[:id].strip.downcase]
           if part_id.nil?
-            render_unprocessable("Unknown split part: #{s[:id]}")
+            render_stale_part
             return nil
           end
           unless claimed_part_ids.add?(part_id)
@@ -241,8 +250,7 @@ class Api::V1::SplitsController < Api::V1::BaseController
     end
 
     # Transaction id (what GET returns as a child's `id`) => entry id of this split's
-    # current parts. resplit! matches part ids against the parts it finds under its
-    # lock, so an id whose part a concurrent edit removed just keeps no lock state.
+    # current parts. Read before the lock; resplit!(known_parts_only:) checks again under it.
     def split_part_entry_ids
       @split_part_entry_ids ||= @entry.child_entries.where(entryable_type: "Transaction")
         .pluck(:entryable_id, :id).to_h
@@ -269,6 +277,13 @@ class Api::V1::SplitsController < Api::V1::BaseController
         error: "not_found",
         message: "Transaction is not split"
       }, status: :not_found
+    end
+
+    def render_stale_part
+      render json: {
+        error: "conflict",
+        message: "A child's id is not a current part of this split. Get the split again and resend it."
+      }, status: :conflict
     end
 
     def render_unprocessable(message, errors = nil)

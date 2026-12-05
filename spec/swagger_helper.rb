@@ -89,7 +89,7 @@ RSpec.configure do |config|
                       type: :object,
                       required: %w[amount],
                       properties: {
-                        id: { type: :string, nullable: true, description: "Replacing a split only: the id of the child this one replaces, as GET returns it. While the child keeps that part's merchant it keeps that part's merchant lock. Without it, a merchant other than the parent's is locked and the parent's merchant follows the parent's lock." },
+                        id: { type: :string, nullable: true, description: "Replacing a split only: the child's id (not its entry_id) as GET returns it, naming the part this child replaces. An id that is no longer a part of the split answers 409. While the child keeps that part's merchant it keeps that part's merchant lock. Without it, a merchant other than the parent's is locked and the parent's merchant follows the parent's lock." },
                         name: { type: :string, nullable: true, description: 'Defaults to the parent name when omitted' },
                         amount: { type: :string, description: 'Same sign convention as the transaction amount' },
                         category_id: { type: :string, nullable: true },

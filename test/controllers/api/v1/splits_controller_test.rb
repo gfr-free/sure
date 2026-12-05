@@ -458,12 +458,16 @@ class Api::V1::SplitsControllerTest < ActionDispatch::IntegrationTest
     @entry.reload.child_entries.find_by(name: name).entryable
   end
 
+  def read_back(children, name)
+    children.find { |c| c[:name] == name }
+  end
+
   test "a child re-sent with its id keeps a rule-set merchant unlocked when only amounts change" do
     split_with_rule_merchant
     children = read_back_children
-    children[0][:amount] = (@entry.amount * 0.7).to_s
-    children[1][:amount] = (@entry.amount * 0.3).to_s
-    children[1][:id] = children[1][:id].upcase # UUIDs compare case-insensitively
+    read_back(children, "Streaming")[:amount] = (@entry.amount * 0.7).to_s
+    read_back(children, "Shopping")[:amount] = (@entry.amount * 0.3).to_s
+    read_back(children, "Shopping")[:id] = read_back(children, "Shopping")[:id].upcase # UUIDs compare case-insensitively
 
     resend(children)
     assert_response :success
@@ -493,8 +497,8 @@ class Api::V1::SplitsControllerTest < ActionDispatch::IntegrationTest
   test "a child that names its part but picks another merchant locks it" do
     split_with_rule_merchant
     children = read_back_children
-    children[1][:merchant_id] = merchants(:netflix).id
-    children[0][:merchant_id] = merchants(:amazon).id
+    read_back(children, "Shopping")[:merchant_id] = merchants(:netflix).id
+    read_back(children, "Streaming")[:merchant_id] = merchants(:amazon).id
 
     resend(children)
     assert_response :success
@@ -502,24 +506,35 @@ class Api::V1::SplitsControllerTest < ActionDispatch::IntegrationTest
     assert_not child_named("Shopping").locked?(:merchant_id), "keeps the parent's open merchant"
   end
 
-  test "rejects a part id that is not a part of this split and changes nothing" do
+  test "answers 409 for a part id from another split and changes nothing" do
     split_with_rule_merchant
     other = create_transaction(account: @account, amount: 10, name: "Other")
     other.split!([ { name: "X", amount: 5 }, { name: "Y", amount: 5 } ])
     children = read_back_children
-    children[1][:id] = other.child_entries.first.entryable_id
+    read_back(children, "Shopping")[:id] = other.child_entries.first.entryable_id
 
     assert_no_changes -> { @entry.reload.child_entries.pluck(:id).sort } do
       resend(children)
     end
-    assert_response :unprocessable_entity
-    assert_match "Unknown split part", JSON.parse(response.body)["message"]
+    assert_response :conflict
+    assert_equal "conflict", JSON.parse(response.body)["error"]
+  end
+
+  test "answers 409 for part ids read before another edit replaced the parts" do
+    split_with_rule_merchant
+    stale = read_back_children
+    resend(read_back_children)
+    assert_response :success
+
+    resend(stale)
+    assert_response :conflict
+    assert_equal merchants(:amazon).id, child_named("Shopping").merchant_id
   end
 
   test "rejects a part id named on two children" do
     split_with_rule_merchant
     children = read_back_children
-    children[1][:id] = children[0][:id]
+    read_back(children, "Shopping")[:id] = read_back(children, "Streaming")[:id]
 
     resend(children)
     assert_response :unprocessable_entity
@@ -531,6 +546,7 @@ class Api::V1::SplitsControllerTest < ActionDispatch::IntegrationTest
          params: { split: { splits: [ { id: @transaction.id, amount: @entry.amount.to_s } ] } },
          headers: api_headers(@api_key), as: :json
     assert_response :unprocessable_entity
+    assert_equal "id is only accepted when replacing a split", JSON.parse(response.body)["message"]
     assert_not @entry.reload.split_parent?
   end
 

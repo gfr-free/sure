@@ -841,6 +841,29 @@ class TransfersControllerTest < ActionDispatch::IntegrationTest
     assert_select "turbo-stream[action=redirect][target=?]", transactions_url
   end
 
+  test "unlinking a transfer re-syncs the account its fee was deleted from" do
+    transfer = transfers(:one)
+    fee = attach_fee(transfer, account: accounts(:depository), date: 3.days.ago.to_date)
+
+    assert_difference -> { accounts(:depository).syncs.count }, 1 do
+      delete transfer_url(transfer)
+    end
+
+    assert_not Transaction.exists?(fee.id)
+    sync = accounts(:depository).syncs.order(:created_at).last
+    assert_equal 3.days.ago.to_date, sync.window_start_date
+    assert_enqueued_with(job: SyncJob, args: [ sync ])
+  end
+
+  test "rejecting a match re-syncs the account its fee was deleted from" do
+    transfer = transfers(:one)
+    attach_fee(transfer, account: accounts(:depository))
+
+    assert_difference -> { accounts(:depository).syncs.count }, 1 do
+      patch transfer_url(transfer), params: { transfer: { status: "rejected" } }
+    end
+  end
+
   test "rejecting a pending match with a leg in a split group reloads the page, which draws the group" do
     transfer = transfers(:one)
     outflow_entry = transfer.outflow_transaction.entry
@@ -1400,8 +1423,8 @@ class TransfersControllerTest < ActionDispatch::IntegrationTest
       Transfer.create!(outflow_transaction: outflow.transaction, inflow_transaction: inflow.transaction, status: status)
     end
 
-    def attach_fee(transfer, account:)
-      create_transaction(account: account, amount: 5, name: "Transfer fee").transaction.tap do |fee|
+    def attach_fee(transfer, account:, date: Date.current)
+      create_transaction(account: account, amount: 5, name: "Transfer fee", date: date).transaction.tap do |fee|
         fee.update!(transfer: transfer)
       end
     end

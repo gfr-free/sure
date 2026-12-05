@@ -220,8 +220,9 @@ class Transfer < ApplicationRecord
 
   # Auto-matched transfers start out pending and leave both transactions as
   # they were, so an unconfirmed suggestion never moves budgets or reports.
-  # The transfer kinds (and the Investment Contributions category) only apply
-  # once the user confirms the match.
+  # The transfer kinds (with the category changes of
+  # Transaction#become_transfer_leg!) only apply once the user confirms the
+  # match.
   def confirm!
     Transfer.transaction do
       # Raises RecordNotFound when the transfer was removed in the meantime,
@@ -232,15 +233,12 @@ class Transfer < ApplicationRecord
 
       # The kind is determined by the DESTINATION account (inflow), matching Transfer::Creator logic
       outflow_kind = Transfer.kind_for_account(to_account, from_account: from_account)
-      outflow_attrs = { kind: outflow_kind }
-
       if outflow_kind == "investment_contribution" && outflow_transaction.category_id.blank?
-        category = to_account.family.investment_contributions_category
-        outflow_attrs[:category] = category if category.present?
+        contribution_category = to_account.family.investment_contributions_category
       end
 
-      inflow_transaction.update!(kind: "funds_movement")
-      outflow_transaction.update!(outflow_attrs)
+      inflow_transaction.become_transfer_leg!("funds_movement")
+      outflow_transaction.become_transfer_leg!(outflow_kind, contribution_category: contribution_category)
     end
 
     # The legs just stopped being ordinary transactions, so a bill suggestion

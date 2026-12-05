@@ -125,6 +125,21 @@ class TransferMatchesControllerTest < ActionDispatch::IntegrationTest
     assert new_entry.user_modified?, "New transfer entry should be marked as user_modified to protect from provider sync"
   end
 
+  test "matching a categorized transaction as a plain transfer clears its locked category" do
+    outflow_entry = create_transaction(amount: 100, account: accounts(:depository), category: categories(:food_and_drink))
+    outflow_entry.transaction.lock_attr!(:category_id)
+    inflow_entry = create_transaction(amount: -100, account: accounts(:credit_card))
+
+    post transaction_transfer_match_path(outflow_entry), params: {
+      transfer_match: { method: "existing", matched_entry_id: inflow_entry.id }
+    }
+
+    outflow_txn = outflow_entry.transaction.reload
+    assert_equal "cc_payment", outflow_txn.kind
+    assert_nil outflow_txn.category_id
+    assert_not outflow_txn.locked?(:category_id)
+  end
+
   test "assigns investment_contribution kind and category for investment destination" do
     # Outflow from depository (positive amount), target is investment
     outflow_entry = create_transaction(amount: 100, account: accounts(:depository))

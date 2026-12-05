@@ -217,6 +217,62 @@ class TransferTest < ActiveSupport::TestCase
     assert_equal categories(:income), transfer.outflow_transaction.reload.category
   end
 
+  test "confirm! clears the category of plain transfer legs, a locked one included, and releases the lock" do
+    transfer = create_pending_transfer(from: accounts(:depository), to: accounts(:credit_card))
+    outflow, inflow = transfer.outflow_transaction, transfer.inflow_transaction
+    outflow.update!(category: categories(:food_and_drink))
+    outflow.lock_attr!(:category_id)
+    outflow.lock_attr!(:merchant_id)
+    inflow.update!(category: categories(:income))
+
+    transfer.confirm!
+
+    outflow.reload
+    inflow.reload
+    assert_equal "cc_payment", outflow.kind
+    assert_nil outflow.category_id
+    assert_not outflow.locked?(:category_id)
+    assert outflow.locked?(:merchant_id), "other locks stay"
+    assert_equal "funds_movement", inflow.kind
+    assert_nil inflow.category_id
+  end
+
+  test "confirm! clears the outflow category of a funds movement between investment accounts" do
+    destination = families(:dylan_family).accounts.create!(name: "Second brokerage", balance: 0, currency: "USD", accountable: Investment.new)
+    transfer = create_pending_transfer(from: accounts(:investment), to: destination)
+    transfer.outflow_transaction.update!(category: categories(:food_and_drink))
+    transfer.outflow_transaction.lock_attr!(:category_id)
+
+    transfer.confirm!
+
+    outflow = transfer.outflow_transaction.reload
+    assert_equal "funds_movement", outflow.kind
+    assert_nil outflow.category_id
+    assert_not outflow.locked?(:category_id)
+  end
+
+  test "confirm! keeps the category of a loan payment" do
+    transfer = create_pending_transfer(from: accounts(:depository), to: accounts(:loan))
+    transfer.outflow_transaction.update!(category: categories(:food_and_drink))
+
+    transfer.confirm!
+
+    outflow = transfer.outflow_transaction.reload
+    assert_equal "loan_payment", outflow.kind
+    assert_equal categories(:food_and_drink), outflow.category
+  end
+
+  test "a pending match leaves the legs' categories alone" do
+    transfer = create_pending_transfer(from: accounts(:depository), to: accounts(:credit_card))
+    transfer.outflow_transaction.update!(category: categories(:food_and_drink))
+    transfer.outflow_transaction.lock_attr!(:category_id)
+
+    assert transfer.reload.pending?
+    outflow = transfer.outflow_transaction.reload
+    assert_equal categories(:food_and_drink), outflow.category
+    assert outflow.locked?(:category_id)
+  end
+
   test "confirm! on a transfer removed in the meantime raises and leaves the legs alone" do
     transfer = create_pending_transfer(from: accounts(:depository), to: accounts(:loan))
     stale = Transfer.find(transfer.id)

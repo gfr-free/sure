@@ -1170,13 +1170,12 @@ class Family::DataImporter
     def apply_transfer_transaction_kinds!(transfer)
       destination_account = transfer.inflow_transaction.entry.account
       outflow_kind = imported_transfer_outflow_kind(transfer)
-      outflow_attrs = { kind: outflow_kind }
       if outflow_kind == "investment_contribution" && transfer.outflow_transaction.category_id.blank?
-        outflow_attrs[:category] = destination_account.family.investment_contributions_category
+        contribution_category = destination_account.family.investment_contributions_category
       end
 
-      transfer.outflow_transaction.update!(outflow_attrs)
-      transfer.inflow_transaction.update!(kind: "funds_movement")
+      transfer.outflow_transaction.become_transfer_leg!(outflow_kind, contribution_category: contribution_category)
+      transfer.inflow_transaction.become_transfer_leg!("funds_movement")
     end
 
     def imported_transfer_outflow_kind(transfer)

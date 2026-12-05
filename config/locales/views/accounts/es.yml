@@ -146,23 +146,18 @@ es:
         statements: Extractos
       activity:
         amount: Cantidad
-        balance: Saldo
         confirmed: Confirmado
         date: Fecha
-        entries: entradas
-        entry: entrada
         filter: Filtrar
         new: Nuevo
         new_activity: Nueva actividad
         new_balance: Nuevo saldo
-        new_trade: Nueva operación
         new_transaction: Nueva transacción
         new_transfer: Nueva transferencia
         no_entries: No se encontraron entradas
         pending: Pendiente
         search:
           placeholder: Buscar entradas por nombre
-        search_placeholder: Buscar registros por nombre
         status: Estado
         title: Actividad
       chart:

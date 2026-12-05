@@ -158,21 +158,16 @@ en:
         statements: Statements
       activity:
         amount: Amount
-        balance: Balance
         date: Date
-        entries: entries
-        entry: entry
         filter: Filter
         new: New
         new_activity: New activity
         new_balance: New balance
-        new_trade: New trade
         new_transaction: New transaction
         new_transfer: New transfer
         no_entries: No entries found
         search:
           placeholder: Search entries by name
-        search_placeholder: Search entries by name
         title: Activity
       chart:
         balance: Balance

@@ -37,9 +37,6 @@ pt-PT:
         help_text: "A chave de acesso deve ser uma string longa que começa com letras e números"
     index:
       title: Ligações da Sophtron
-    loading:
-      loading_message: A carregar contas da Sophtron...
-      loading_title: A carregar
     link_accounts:
       all_already_linked:
         one: "A conta selecionada (%{names}) já está ligada"

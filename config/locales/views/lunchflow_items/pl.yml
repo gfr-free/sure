@@ -78,9 +78,6 @@ pl:
         kontem
       provider_account_not_found: Nie znaleziono konta Lunch Flow
       success: Pomyślnie połączono %{account_name} z Lunch Flow
-    loading:
-      loading_message: Ładowanie kont Lunch Flow...
-      loading_title: Ładowanie
     lunchflow_item:
       accounts_need_setup: Konta wymagają konfiguracji
       delete: Usuń połączenie

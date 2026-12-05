@@ -93,23 +93,18 @@ it:
         statements: Estratti conto
       activity:
         amount: Importo
-        balance: Saldo
         confirmed: Confermato
         date: Data
-        entries: voci
-        entry: voce
         filter: Filtra
         new: Nuovo
         new_activity: Nuova attività
         new_balance: Nuovo saldo
-        new_trade: Nuova operazione
         new_transaction: Nuova transazione
         new_transfer: Nuovo bonifico
         no_entries: Nessuna voce trovata
         pending: In attesa
         search:
           placeholder: Cerca voci per nome
-        search_placeholder: Cerca voci per nome
         status: Stato
         title: Attività
       chart:

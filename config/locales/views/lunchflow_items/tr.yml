@@ -64,9 +64,6 @@ tr:
         bağlı
       provider_account_not_found: Lunch Flow hesabı bulunamadı
       success: "%{account_name} Lunch Flow ile başarıyla bağlandı"
-    loading:
-      loading_message: Lunch Flow hesapları yükleniyor...
-      loading_title: Yükleniyor
     lunchflow_item:
       accounts_need_setup: Hesapların kurulumu gerekiyor
       delete: Bağlantıyı sil

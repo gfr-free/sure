@@ -918,68 +918,56 @@ class TransactionsController < ApplicationController
       user_country = Current.family.country
 
       if params[:security_id] == "__custom__"
-        # User selected "Enter custom ticker" - check for combobox selection or manual entry
+        # User selected "Enter custom ticker": a combobox selection or a manual entry
         if params[:ticker].present?
-          # Combobox selection: format is "SYMBOL|EXCHANGE|PROVIDER"
-          parsed = Security.parse_combobox_id(params[:ticker])
-          if parsed[:ticker].blank?
-            flash[:alert] = t("transactions.convert_to_trade.errors.enter_ticker")
-            redirect_back_or_to transactions_path
-            return nil
-          end
-          Security::Resolver.new(
-            parsed[:ticker].strip,
-            exchange_operating_mic: parsed[:exchange_operating_mic] || params[:exchange_operating_mic].presence,
-            country_code: user_country,
-            price_provider: parsed[:price_provider]
-          ).resolve
+          security_from_combobox_ticker(user_country)
         elsif params[:custom_ticker].present?
-          # Manual entry from combobox's name_when_new or fallback text field
-          Security::Resolver.new(
-            params[:custom_ticker].strip,
-            exchange_operating_mic: params[:exchange_operating_mic].presence,
-            country_code: user_country
-          ).resolve
+          security_from_custom_ticker(user_country)
         else
-          flash[:alert] = t("transactions.convert_to_trade.errors.enter_ticker")
-          redirect_back_or_to transactions_path
-          return nil
+          reject_trade_conversion(t("transactions.convert_to_trade.errors.enter_ticker"))
         end
       elsif params[:security_id].present?
-        found = Security.find_by(id: params[:security_id])
-        unless found
-          flash[:alert] = t("transactions.convert_to_trade.errors.security_not_found")
-          redirect_back_or_to transactions_path
-          return nil
-        end
-        found
+        Security.find_by(id: params[:security_id]) ||
+          reject_trade_conversion(t("transactions.convert_to_trade.errors.security_not_found"))
       elsif params[:ticker].present?
-        # Direct combobox (no existing holdings) - format is "SYMBOL|EXCHANGE|PROVIDER"
-        parsed = Security.parse_combobox_id(params[:ticker])
-        if parsed[:ticker].blank?
-          flash[:alert] = t("transactions.convert_to_trade.errors.enter_ticker")
-          redirect_back_or_to transactions_path
-          return nil
-        end
-        Security::Resolver.new(
-          parsed[:ticker].strip,
-          exchange_operating_mic: parsed[:exchange_operating_mic] || params[:exchange_operating_mic].presence,
-          country_code: user_country,
-          price_provider: parsed[:price_provider]
-        ).resolve
+        # Direct combobox (no existing holdings)
+        security_from_combobox_ticker(user_country)
       elsif params[:custom_ticker].present?
         # Manual entry from combobox's name_when_new (no existing holdings path)
-        Security::Resolver.new(
-          params[:custom_ticker].strip,
-          exchange_operating_mic: params[:exchange_operating_mic].presence,
-          country_code: user_country
-        ).resolve
+        security_from_custom_ticker(user_country)
       end.tap do |security|
         if security.nil? && !performed?
           flash[:alert] = t("transactions.convert_to_trade.errors.select_security")
           redirect_back_or_to transactions_path
         end
       end
+    end
+
+    # params[:ticker] comes from the combobox as "SYMBOL|EXCHANGE|PROVIDER".
+    def security_from_combobox_ticker(country_code)
+      parsed = Security.parse_combobox_id(params[:ticker])
+      return reject_trade_conversion(t("transactions.convert_to_trade.errors.enter_ticker")) if parsed[:ticker].blank?
+
+      Security::Resolver.new(
+        parsed[:ticker].strip,
+        exchange_operating_mic: parsed[:exchange_operating_mic] || params[:exchange_operating_mic].presence,
+        country_code: country_code,
+        price_provider: parsed[:price_provider]
+      ).resolve
+    end
+
+    def security_from_custom_ticker(country_code)
+      Security::Resolver.new(
+        params[:custom_ticker].strip,
+        exchange_operating_mic: params[:exchange_operating_mic].presence,
+        country_code: country_code
+      ).resolve
+    end
+
+    def reject_trade_conversion(message)
+      flash[:alert] = message
+      redirect_back_or_to transactions_path
+      nil
     end
 
     # Validate submitted trade values and infer a missing value from the locked amount.

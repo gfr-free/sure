@@ -15,6 +15,13 @@ class ReportsController < ApplicationController
   # The views warmed after each sync, as their URLs carry them.
   WARMED_PERIOD_TYPES = %i[monthly quarterly ytd last_6_months all_time].freeze
 
+  # Sections of the transactions breakdown CSV export: section title and the
+  # label of its totals row.
+  EXPORT_SECTIONS = {
+    income: [ "INCOME", "TOTAL INCOME" ],
+    expenses: [ "EXPENSES", "TOTAL EXPENSES" ]
+  }.freeze
+
   # Allow API key authentication for exports (for Google Sheets integration)
   # Note: We run authentication_for_export which handles both session and API key auth
   skip_authentication only: :export_transactions
@@ -1249,6 +1256,28 @@ class ReportsController < ApplicationController
       }
     end
 
+    # One row per category (its amount in each month, then its total) and the
+    # section's totals row, as formatted money in the family currency.
+    def export_section_rows(section, totals_label)
+      categories = @export_data[section]
+      months = @export_data[:months]
+      currency = Current.family.currency
+
+      rows = categories.map do |category_data|
+        [
+          category_data[:category],
+          *months.map { |month| Money.new(category_data[:months][month] || 0, currency).format },
+          Money.new(category_data[:total], currency).format
+        ]
+      end
+      totals_row = [
+        totals_label,
+        *months.map { |month| Money.new(categories.sum { |c| c[:months][month] || 0 }, currency).format },
+        Money.new(categories.sum { |c| c[:total] }, currency).format
+      ]
+      [ rows, totals_row ]
+    end
+
     def generate_transactions_csv
       require "csv"
 
@@ -1262,65 +1291,14 @@ class ReportsController < ApplicationController
         header_row = [ "Category" ] + month_headers + [ "Total" ]
         csv << header_row
 
-        # Income section
-        if @export_data[:income].any?
-          csv << [ "INCOME" ] + Array.new(month_headers.length + 1, "")
+        EXPORT_SECTIONS.each do |section, (title, totals_label)|
+          next if @export_data[section].empty?
 
-          @export_data[:income].each do |category_data|
-            row = [ CsvSanitizer.sanitize(category_data[:category]) ]
-
-            # Add amounts for each month
-            @export_data[:months].each do |month|
-              amount = category_data[:months][month] || 0
-              row << Money.new(amount, Current.family.currency).format
-            end
-
-            # Add row total
-            row << Money.new(category_data[:total], Current.family.currency).format
-            csv << row
-          end
-
-          # Income totals row
-          totals_row = [ "TOTAL INCOME" ]
-          @export_data[:months].each do |month|
-            month_total = @export_data[:income].sum { |c| c[:months][month] || 0 }
-            totals_row << Money.new(month_total, Current.family.currency).format
-          end
-          grand_income_total = @export_data[:income].sum { |c| c[:total] }
-          totals_row << Money.new(grand_income_total, Current.family.currency).format
+          csv << [ title ] + Array.new(month_headers.length + 1, "")
+          rows, totals_row = export_section_rows(section, totals_label)
+          rows.each { |row| csv << [ CsvSanitizer.sanitize(row.first), *row.drop(1) ] }
           csv << totals_row
-
-          # Blank row
-          csv << []
-        end
-
-        # Expenses section
-        if @export_data[:expenses].any?
-          csv << [ "EXPENSES" ] + Array.new(month_headers.length + 1, "")
-
-          @export_data[:expenses].each do |category_data|
-            row = [ CsvSanitizer.sanitize(category_data[:category]) ]
-
-            # Add amounts for each month
-            @export_data[:months].each do |month|
-              amount = category_data[:months][month] || 0
-              row << Money.new(amount, Current.family.currency).format
-            end
-
-            # Add row total
-            row << Money.new(category_data[:total], Current.family.currency).format
-            csv << row
-          end
-
-          # Expenses totals row
-          totals_row = [ "TOTAL EXPENSES" ]
-          @export_data[:months].each do |month|
-            month_total = @export_data[:expenses].sum { |c| c[:months][month] || 0 }
-            totals_row << Money.new(month_total, Current.family.currency).format
-          end
-          grand_expenses_total = @export_data[:expenses].sum { |c| c[:total] }
-          totals_row << Money.new(grand_expenses_total, Current.family.currency).format
-          csv << totals_row
+          csv << [] if section == :income
         end
       end
     end

@@ -61,7 +61,7 @@ module SecretFileEnv
     # Blank keys count as unset later on, which would mean derived keys.
     raise Error, "#{name}_FILE points to an empty file: #{path}" if value.strip.empty?
     raise Error, "#{name}_FILE must hold the value on a single line: #{path}" if value.match?(/[\r\n]/)
-    raise Error, "#{name}_FILE must hold only the value, without #{name}=: #{path}" if value.start_with?("#{name}=")
+    raise Error, "#{name}_FILE must hold only the value, without #{name}=: #{path}" if value.match?(/\A(?:export\s+)?#{name}=/)
     raise Error, "#{name}_FILE must hold the value without quotes: #{path}" if value.match?(/\A(["']).*\1\z/m)
 
     value

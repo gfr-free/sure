@@ -143,6 +143,7 @@ class SecretFileEnvTest < ActiveSupport::TestCase
     {
       "two lines" => "first-key\nsecond-key\n",
       "name and value" => "ACTIVE_RECORD_ENCRYPTION_PRIMARY_KEY=primary-value\n",
+      "exported name and value" => "export ACTIVE_RECORD_ENCRYPTION_PRIMARY_KEY=primary-value\n",
       "double quotes" => "\"primary-value\"\n",
       "single quotes" => "'primary-value'\n"
     }.each do |label, content|
@@ -219,10 +220,10 @@ class SecretFileEnvTest < ActiveSupport::TestCase
   private
 
     # Empty rather than unset, so neither the parent's environment nor dotenv
-    # (which leaves existing variables alone) puts a second value next to the
-    # files. The loader treats empty variables as unset.
+    # (which leaves existing variables alone) puts a second value or file next
+    # to the ones a test sets. The loader treats empty variables as unset.
     def child_env
-      SecretFileEnv::VARIABLES.to_h { |name| [ name, "" ] }
+      SecretFileEnv::VARIABLES.flat_map { |name| [ [ name, "" ], [ "#{name}_FILE", "" ] ] }.to_h
     end
 
     def secret_file(name, content)

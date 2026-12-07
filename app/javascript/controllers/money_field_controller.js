@@ -1,11 +1,11 @@
 import { Controller } from "@hotwired/stimulus";
 import { CurrenciesService } from "services/currencies_service";
-import parseAmountPaste from "utils/parse_amount_paste";
+import parseAmountPaste, { readAmountPaste } from "utils/parse_amount_paste";
 import evaluateAmountExpression, {
   amountBoundViolation,
+  decimalOutputText,
   formatAmountForDisplay,
-  fixedAmountText,
-  unroundedAmountText,
+  submittedAmountText,
   hasWholeNumberGrouping,
   isAmountExpression,
   normalizeOperators,
@@ -342,13 +342,19 @@ export default class extends Controller {
       if (rawValue !== "") {
         const wasUnread = this.#isUnreadAfterCurrencySwitch();
         let parsedAmount = null;
+        let pastedText = null;
+        let pastedDecimal = null;
         if (pasted) {
           // The step above is the new currency's, so this reads the paste as
           // a paste after the lookup would: "1,234" is 1234 in CLP.
-          parsedAmount = parseAmountPaste(rawValue, {
+          const read = readAmountPaste(rawValue, {
             separator: currencyData.separator,
             precision: this.#fieldPrecision(),
+            read: { precision: this.#fieldPrecision(), delimiter: currencyData.delimiter ?? "" },
           });
+          parsedAmount = read?.value ?? null;
+          pastedText = read?.text ?? null;
+          pastedDecimal = read?.decimal ?? null;
         } else if (!wasUnread) {
           parsedAmount = evaluateAmountExpression(rawValue, {
             precision: typedPrecision,
@@ -367,18 +373,18 @@ export default class extends Controller {
             ? this.amountTarget.value
             : undefined;
         if (parsedAmount !== null) {
-          const precision =
-            this.hasPrecisionValue && Number.isInteger(this.precisionValue)
-              ? this.precisionValue
-              : this.#withMinPrecision(currencyData.default_precision);
-          // A paste is written as a plain number, as pasteAmount does; typed
-          // text keeps its comma or dot.
-          this.amountTarget.value = formatAmountForDisplay(
-            parsedAmount,
-            precision,
-            pasted ? undefined : rawValue,
-            { precision: typedPrecision, delimiter: typedDelimiter },
-          );
+          // The field's own rule, with the new step set above: an unrounded
+          // (step="any") field stays unrounded through a switch.
+          const precision = this.#fieldPrecision();
+          // A paste is written as a plain number rounded on its own digits,
+          // as pasteAmount does; typed text keeps its comma or dot.
+          this.amountTarget.value =
+            pastedText !== null
+              ? this.#withDecimal(decimalOutputText(pastedText, precision), pastedDecimal)
+              : formatAmountForDisplay(parsedAmount, precision, pasted ? undefined : rawValue, {
+                  precision: typedPrecision,
+                  delimiter: typedDelimiter,
+                });
         }
       }
 
@@ -447,8 +453,15 @@ export default class extends Controller {
     // with a dot or a comma decimal ("1,234") is kept as pasted text, so the
     // lookup reads it as a paste with the new currency's separator when it
     // lands (see updateAmount). Until then, or until it is edited if that
-    // lookup fails, the field is invalid (see updateValidity).
-    if (pending && !this.lookupFailed && this.#pasteReadsBothWays(text)) {
+    // lookup fails, the field is invalid (see updateValidity). Only a paste
+    // that replaces the whole amount waits; one into an expression ("100-|")
+    // goes in at the caret now, read without the new currency's separator,
+    // so the expression around it is kept.
+    const field = this.amountTarget;
+    const replacesAll =
+      field.value.slice(0, field.selectionStart ?? 0).trim() === "" &&
+      field.value.slice(field.selectionEnd ?? field.value.length).trim() === "";
+    if (pending && !this.lookupFailed && replacesAll && this.#pasteReadsBothWays(text)) {
       event.preventDefault();
       this.amountTarget.value = text.trim();
       this.amountTarget.dispatchEvent(new Event("input", { bubbles: true }));
@@ -460,23 +473,49 @@ export default class extends Controller {
     // A field without the paste hint (an exchange rate, which has no
     // currency) leaves such a paste to the browser, read as typed text.
     if (!this.pasteHintValue && this.#pasteReadsBothWays(text)) return;
-    const parsed = parseAmountPaste(text, {
+    const read = this.#readOptions();
+    const pasted = readAmountPaste(text, {
       separator: this.#pasteSeparator(),
       precision,
+      read,
     });
-    if (parsed === null) return;
+    if (pasted === null) return;
 
     event.preventDefault();
-    this.amountTarget.value =
-      precision === null
-        ? unroundedAmountText(parsed, text, this.#readOptions())
-        : fixedAmountText(parsed, precision, text, this.#readOptions());
+    const input = this.amountTarget;
+    const start = input.selectionStart ?? input.value.length;
+    const end = input.selectionEnd ?? input.value.length;
+    const before = input.value.slice(0, start).trimEnd();
+    const after = input.value.slice(end).trimStart();
+    // Pasted into an expression being typed, next to an operator or a
+    // bracket ("12.50+|"): inserted at the caret as a plain number, the way
+    // typing it would put it there. Anywhere else (a prefilled amount) the
+    // paste replaces the amount.
+    const joinsExpression =
+      (before !== "" || after !== "") &&
+      (before === "" || /[+\-*/×÷−–(]$/.test(before)) &&
+      (after === "" || /^[+\-*/×÷−–)]/.test(after));
+    if (joinsExpression) {
+      const number = pasted.text ?? submittedAmountText(pasted.value, null, text.trim(), read);
+      input.setRangeText(this.#withDecimal(number, pasted.decimal), start, end, "end");
+    } else {
+      // Rounded on the pasted digits themselves, so the field holds exactly
+      // what it submits and checks against its bounds, with the decimal point
+      // the amount was pasted with, as a typed comma is kept.
+      input.value = this.#withDecimal(
+        pasted.text === null
+          ? submittedAmountText(pasted.value, precision, text.trim(), read)
+          : decimalOutputText(pasted.text, precision),
+        pasted.decimal,
+      );
+    }
 
-    // auto_submit_form listens for "change" on number inputs while validation
-    // and the goal form's suggestion listen for "input", and assigning .value
-    // emits neither.
+    // Validation and the goal form's suggestion listen for "input", and
+    // assigning .value emits none. The "change" an auto-submitting field saves
+    // on comes when the field is left (normalizeAmount), as after typing, so
+    // an amount still being edited after the paste is not saved half-done.
     this.amountTarget.dispatchEvent(new Event("input", { bubbles: true }));
-    this.amountTarget.dispatchEvent(new Event("change", { bubbles: true }));
+    this.pastedSinceChange = true;
   }
 
   // The amount field is a plain text input (not type="number"), so it accepts
@@ -508,9 +547,17 @@ export default class extends Controller {
 
     const formatted = formatAmountForDisplay(result, precision, raw, this.#readOptions());
     // Leaving a field without editing it is not a change: an auto-submitting
-    // field listening for "change" must not save on a plain blur.
-    if (formatted === raw) return;
+    // field listening for "change" must not save on a plain blur. A paste
+    // left its change for this blur (see pasteAmount), so that one is sent.
+    if (formatted === raw) {
+      if (this.pastedSinceChange) {
+        this.pastedSinceChange = false;
+        this.amountTarget.dispatchEvent(new Event("change", { bubbles: true }));
+      }
+      return;
+    }
 
+    this.pastedSinceChange = false;
     this.amountTarget.value = formatted;
     this.amountTarget.dispatchEvent(new Event("input", { bubbles: true }));
     this.amountTarget.dispatchEvent(new Event("change", { bubbles: true }));
@@ -623,7 +670,7 @@ export default class extends Controller {
       if (result === null) {
         hint ||= this.#unfinishedHint(typed) || this.invalidExpressionHintValue;
       } else if (isAmountExpression(typed)) {
-        text = `= ${formatAmountForDisplay(result, this.#fieldPrecision(), typed, this.#readOptions())}`;
+        text = `= ${formatAmountForDisplay(result, this.#submitPrecision(), typed, this.#readOptions())}`;
       }
     } else {
       // An expression still being typed ("12+4+", "12+4,", "2*(3+4") shows the
@@ -634,7 +681,7 @@ export default class extends Controller {
       if (result === null) {
         hint ||= this.invalidExpressionHintValue;
       } else if (result !== undefined && isAmountExpression(raw)) {
-        text = `= ${formatAmountForDisplay(result, this.#fieldPrecision(), raw, this.#readOptions())}`;
+        text = `= ${formatAmountForDisplay(result, this.#submitPrecision(), raw, this.#readOptions())}`;
       }
     }
     // Both are live regions: written only when they change, so a screen
@@ -853,10 +900,8 @@ export default class extends Controller {
     const result = evaluateAmountExpression(raw, this.#readOptions());
     if (result === null) return null;
 
-    const options = this.#readOptions();
-    return precision === null
-      ? unroundedAmountText(result, raw, options)
-      : fixedAmountText(result, precision, raw, options);
+    // The same text the bound check and the preview use (submittedAmountText).
+    return submittedAmountText(result, precision, raw, this.#readOptions());
   }
 
   // The separator belongs to the currency it was rendered or last fetched for.
@@ -1012,6 +1057,10 @@ export default class extends Controller {
   // being truncated to a default or display precision that would drop a
   // sub-cent price to "0.00". step="any" wins over the precision value for that
   // reason.
+  #withDecimal(text, decimal) {
+    return decimal === "," ? text.replace(".", ",") : text;
+  }
+
   #fieldPrecision() {
     if (this.amountTarget.step === "any") return null;
 

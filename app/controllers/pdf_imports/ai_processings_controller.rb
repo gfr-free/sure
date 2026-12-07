@@ -1,6 +1,8 @@
 # Stops an AI reading that is still running. The import itself, and anything it already committed,
 # stays; a request the model already sent may still finish, but its answer is fenced out.
 class PdfImports::AiProcessingsController < ApplicationController
+  include ViewableImports
+
   before_action :set_import
   before_action :require_stop_permission!
 
@@ -14,8 +16,8 @@ class PdfImports::AiProcessingsController < ApplicationController
 
   private
     def set_import
-      @import = Current.family.imports.find(params[:pdf_import_id])
-      raise ActiveRecord::RecordNotFound unless @import.is_a?(PdfImport) && @import.viewable_by?(Current.user)
+      @import = viewable_imports.find(params[:pdf_import_id])
+      raise ActiveRecord::RecordNotFound unless @import.is_a?(PdfImport)
     end
 
     def require_stop_permission!

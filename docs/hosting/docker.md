@@ -98,7 +98,7 @@ SECRET_KEY_BASE="replacemewiththegeneratedstringfromthepriorstep"
 POSTGRES_PASSWORD="replacemewithyourdesireddatabasepassword"
 ```
 
-To encrypt sensitive data such as bank credentials with your own keys, set them now, before the first start; see [Encrypting sensitive data](#encrypting-sensitive-data).
+We recommend setting your own encryption keys now as well, before the first start. Without them, Sure derives the keys that protect bank credentials and other sensitive data from `SECRET_KEY_BASE`, so anyone who has your `.env` and a copy of the database can read that data. See [Encrypting sensitive data](#encrypting-sensitive-data).
 
 #### Restricting who can reach your instance
 
@@ -685,7 +685,17 @@ Uploaded files are backed up from the `app-storage` volume. If you store them in
 The version comes from the running app: every time `web` starts it records its version, and a backup is refused if the database schema no longer matches it.
 
 > [!WARNING]
-> `config/.env` contains `SECRET_KEY_BASE`, your API keys and, if you set them, your [encryption keys](#encrypting-sensitive-data). Without them, encrypted data in the database cannot be read. Keep the backup folder private, and encrypt off-site copies (for example with [rclone crypt](https://rclone.org/crypt/)).
+> `config/.env` contains `SECRET_KEY_BASE`, your API keys and, if you set them there, your [encryption keys](#encrypting-sensitive-data). Without them, encrypted data in the database cannot be read. Keep the backup folder private, and encrypt off-site copies (for example with [rclone crypt](https://rclone.org/crypt/)).
+
+### Keeping the keys apart from backups
+
+A backup holds both the database and the `.env` it needs, so anyone who gets hold of a backup folder can read everything in it, including the encrypted fields. To make a stolen database dump useless on its own, keep the keys somewhere else:
+
+- Use [your own encryption keys](#encrypting-sensitive-data) and keep them in files outside `.env` ([Docker secrets](#keeping-the-keys-out-of-env-docker-secrets)). Backups then contain neither the keys nor anything they are derived from.
+- Keep a copy of the keys (and of `.env`) in a separate place, such as a password manager or an encrypted USB stick, not in the backup folder or the off-site bucket. Test a restore once to make sure the copy is complete.
+- If you copy backups or database dumps somewhere yourself, leave out `config/.env` or encrypt the copy.
+
+`restore.sh` lists the secret files a restored instance needs and doesn't start it until you have copied them into its folder.
 
 ### Settings
 
@@ -713,6 +723,8 @@ docker compose run --rm backup restore 0.7.4/2026-10-01_080524-manual   # or "la
 # Set SURE_IMAGE_TAG=0.7.4 in .env
 docker compose up -d
 ```
+
+If your encryption keys are in [secret files](#keeping-the-keys-out-of-env-docker-secrets) and the older version doesn't support them yet, put the keys back into `.env` before you start it.
 
 `restore` replaces the database and all uploaded files (`--database-only` leaves the files alone). It refuses while other clients are connected to the database, and asks you to type `restore` to confirm (pass `--yes` to skip in scripts).
 
@@ -880,7 +892,9 @@ Sure encrypts sensitive fields in the database, such as bank and provider creden
 > [!WARNING]
 > Encrypted data can only be read with the keys it was encrypted with. On an instance with data, don't change the three keys or `SECRET_KEY_BASE` except as described below, and keep `config/.env` (which backups include) private.
 
-Your own keys are recommended, because they don't depend on `SECRET_KEY_BASE`. If the boot log warns that `SECRET_KEY_BASE` is a publicly known value, the derived keys are public; see [Encryption key rotation](encryption.md).
+Your own keys are recommended. Derived keys sit in `.env` next to everything else, so a leaked `.env` together with a database dump or backup is enough to decrypt the data. Your own keys can be kept apart from the database and its backups (see [Keeping the keys out of `.env`](#keeping-the-keys-out-of-env-docker-secrets)), and they don't change when `SECRET_KEY_BASE` does. If the boot log warns that `SECRET_KEY_BASE` is a publicly known value, the derived keys are public; see [Encryption key rotation](encryption.md).
+
+Instances that keep the derived keys keep working; nothing changes until you switch as described below. While they are in use, the app notes this in its log at the `info` level each time it starts.
 
 ### Generate the keys
 
@@ -904,6 +918,81 @@ ACTIVE_RECORD_ENCRYPTION_PRIMARY_KEY="first value"
 ACTIVE_RECORD_ENCRYPTION_DETERMINISTIC_KEY="second value"
 ACTIVE_RECORD_ENCRYPTION_KEY_DERIVATION_SALT="third value"
 ```
+
+### Keeping the keys out of `.env` (Docker secrets)
+
+Sure can read `SECRET_KEY_BASE` and the three `ACTIVE_RECORD_ENCRYPTION_*` keys from files instead of variables: set `<NAME>_FILE` to the path of a file that holds the value, for example `ACTIVE_RECORD_ENCRYPTION_PRIMARY_KEY_FILE=/run/secrets/ar_primary_key`. This works with Docker and Compose secrets, Kubernetes secrets mounted as files, or any other file. Line breaks at the end of the file and a byte order mark at its start are ignored. Sure refuses to start if the file is missing, unreadable, empty or holds only spaces, if it holds more than one line or the value in quotes or as `NAME=value`, or if `<NAME>` is also set to a different value, so it never falls back to other keys by mistake.
+
+> [!WARNING]
+> Sure versions from before this feature ignore `<NAME>_FILE`. With the plain variables gone from `.env`, they start with keys derived from `SECRET_KEY_BASE` and encrypt new data with them, without an error. Update Sure first, and put the keys back into `.env` before you [roll back](#roll-back-an-upgrade) to such a version.
+
+This only changes where the values come from, not the values. To move keys you already use out of `.env`, copy the exact values into the files. To set keys for the first time on an instance with data, follow [Switching an existing instance to your own keys](#switching-an-existing-instance-to-your-own-keys) and put the new keys into the files instead of `.env` in its step 3.
+
+With Docker Compose:
+
+1. Create a `secrets` folder next to `compose.yml` with one file per key. On a new instance, generate the keys:
+
+   ```bash
+   mkdir -p secrets && chmod 700 secrets
+   for name in ar_primary_key ar_deterministic_key ar_key_derivation_salt; do
+     openssl rand -hex 32 > "secrets/${name}"
+   done
+   chmod 444 secrets/*
+   ```
+
+   The app runs as user 1000 in the container and Compose mounts the files as they are, so they must be readable for it. The `700` folder keeps other users on the host out.
+
+2. Create `compose.override.yml` next to `compose.yml`. Compose reads it automatically, and updating `compose.yml` from the example leaves it alone:
+
+   ```yaml
+   services:
+     web:
+       environment: &encryption_key_files
+         ACTIVE_RECORD_ENCRYPTION_PRIMARY_KEY_FILE: /run/secrets/ar_primary_key
+         ACTIVE_RECORD_ENCRYPTION_DETERMINISTIC_KEY_FILE: /run/secrets/ar_deterministic_key
+         ACTIVE_RECORD_ENCRYPTION_KEY_DERIVATION_SALT_FILE: /run/secrets/ar_key_derivation_salt
+       secrets: &encryption_key_secrets
+         - ar_primary_key
+         - ar_deterministic_key
+         - ar_key_derivation_salt
+     worker:
+       environment: *encryption_key_files
+       secrets: *encryption_key_secrets
+
+   secrets:
+     ar_primary_key:
+       file: ./secrets/ar_primary_key
+     ar_deterministic_key:
+       file: ./secrets/ar_deterministic_key
+     ar_key_derivation_salt:
+       file: ./secrets/ar_key_derivation_salt
+   ```
+
+3. Stop the app with `docker compose stop web worker`, and remove the three `ACTIVE_RECORD_ENCRYPTION_*` lines from `.env`, if it has them.
+
+4. Check that the keys come from the files. This must print `true`:
+
+   ```bash
+   docker compose run --rm web bin/rails runner 'puts ActiveRecordEncryptionConfig.explicitly_configured?'
+   ```
+
+   If you moved keys the instance already used, also preview a conversion. Its report must show `"failed_count":0` for every table; otherwise the files don't hold the same values as before:
+
+   ```bash
+   docker compose run --rm web bin/rails "security:backfill_encryption[100,1]"
+   ```
+
+5. Start the app with `docker compose up -d`.
+
+> [!IMPORTANT]
+> Compose reads `compose.override.yml` only when you run `docker compose` without `-f`. Commands with `-f`, such as `docker compose -f compose.ai.yml ...` for the [AI compose file](#using-the-ai-compose-file), leave it out, and the app starts with derived keys. With the AI compose file, add `COMPOSE_FILE=compose.ai.yml:compose.override.yml` to `.env` and run plain `docker compose` commands instead. If `.env` already sets `COMPOSE_FILE` (for example in a folder that `recover` created, with `compose.restore.yml`), add `:compose.override.yml` to that list instead; otherwise step 4 prints `false`.
+
+The variables for a key rotation (`ACTIVE_RECORD_ENCRYPTION_PREVIOUS_*`, `OLD_SECRET_KEY_BASE`) have no `_FILE` variant. They are only passed to single commands, as the rotation steps show.
+
+`SECRET_KEY_BASE_FILE` works the same way, but `compose.yml` requires `SECRET_KEY_BASE` in `.env`; to use the file, replace the `SECRET_KEY_BASE` line in the `x-rails-env` block of your `compose.yml` with `SECRET_KEY_BASE_FILE`, and repeat that after updating `compose.yml`. With your own encryption keys, `SECRET_KEY_BASE` no longer protects the encrypted data in the database, so leaving it in `.env` is usually fine.
+
+> [!IMPORTANT]
+> Backups don't include the `secrets` folder, and without the keys the encrypted data can't be read. Keep a copy of the files in a safe place apart from the backups, such as a password manager. See [Keeping the keys apart from backups](#keeping-the-keys-apart-from-backups).
 
 ### Encrypting data stored without encryption
 
@@ -962,7 +1051,7 @@ Update Sure to a version that includes this guide first and let it start once, s
    docker compose stop web worker
    ```
 
-3. Add the three keys to `.env` (and the three lines to `compose.yml` if they are missing; see above).
+3. Add the three keys to `.env` (and the three lines to `compose.yml` if they are missing; see above), or put them into secret files as described in [Keeping the keys out of `.env`](#keeping-the-keys-out-of-env-docker-secrets). Where this guide says to remove the three lines from `.env` again, take the key files out of `compose.override.yml` instead in that case.
 
 4. Preview the conversion with the new keys. The `1` makes it a dry run that changes nothing; its report must show `"dry_run":true`:
 

@@ -10,7 +10,8 @@ require "test_helper"
 # one, regenerate it with
 #   UPDATE_BASELINE=1 bin/rails test test/architecture/unused_methods_test.rb
 # A new finding means: call it, delete it, or (for a framework hook) add it
-# to FRAMEWORK_HOOKS.
+# to FRAMEWORK_HOOKS. Methods that call `super` override a library method and
+# RuboCop `on_*` callbacks in lib/rubocop/ are hooks by construction.
 class UnusedMethodsTest < ActiveSupport::TestCase
   BASELINE = Rails.root.join("test/architecture/baselines/unused_methods.txt")
 
@@ -18,6 +19,7 @@ class UnusedMethodsTest < ActiveSupport::TestCase
   FRAMEWORK_HOOKS = %w[
     initialize call perform to_s to_h to_param as_json to_partial_path inspect hash eql?
     method_missing respond_to_missing? changed_for_autosave? view_template before_render
+    on_start
   ].freeze
 
   CORPUS_PATTERN = /\.(rb|erb|js|yml|yaml|jbuilder|rake|ru|json)\z/
@@ -28,12 +30,18 @@ class UnusedMethodsTest < ActiveSupport::TestCase
       BASELINE.write("# Methods without a caller outside tests (see unused_methods_test.rb).\n" + unused.sort.map { |name, locations| "#{name} #{locations.map { |location| location.split(":").first }.uniq.join(' ')}\n" }.join)
     end
 
-    baseline = BASELINE.readlines(chomp: true).reject { |line| line.blank? || line.start_with?("#") }.map { |line| line.split.first }
+    # Name and file together, so a new method that only shares its name with
+    # a baselined one (copied provider code) is still reported.
+    baseline = BASELINE.readlines(chomp: true).reject { |line| line.blank? || line.start_with?("#") }
+      .flat_map { |line| name, *files = line.split; files.map { |file| [ name, file ] } }.to_set
 
-    new_unused = unused.keys - baseline
+    new_unused = unused.filter_map do |name, locations|
+      fresh = locations.reject { |location| baseline.include?([ name, location.split(":").first ]) }
+      [ name, fresh ] if fresh.any?
+    end
     assert_empty new_unused, <<~MESSAGE
       These methods have no caller outside tests. Call them, delete them, or (only for a framework hook) add them to FRAMEWORK_HOOKS:
-      #{new_unused.map { |name| "#{name}  #{unused[name].join(' ')}" }.join("\n")}
+      #{new_unused.map { |name, locations| "#{name}  #{locations.join(' ')}" }.join("\n")}
     MESSAGE
   end
 
@@ -56,9 +64,23 @@ class UnusedMethodsTest < ActiveSupport::TestCase
           queue = [ Prism.parse_file(path).value ]
           while (node = queue.shift)
             queue.concat(node.compact_child_nodes)
-            result[node.name.to_s] << "#{path.delete_prefix("#{Rails.root}/")}:#{node.location.start_line}" if node.is_a?(Prism::DefNode)
+            next unless node.is_a?(Prism::DefNode)
+            next if library_hook?(node, path)
+
+            result[node.name.to_s] << "#{path.delete_prefix("#{Rails.root}/")}:#{node.location.start_line}"
           end
         end
+    end
+
+    def library_hook?(node, path)
+      return true if path.include?("/lib/rubocop/") && node.name.to_s.start_with?("on_")
+
+      queue = [ node.body ].compact
+      while (child = queue.shift)
+        return true if child.is_a?(Prism::SuperNode) || child.is_a?(Prism::ForwardingSuperNode)
+        queue.concat(child.compact_child_nodes) unless child.is_a?(Prism::DefNode)
+      end
+      false
     end
 
     def corpus

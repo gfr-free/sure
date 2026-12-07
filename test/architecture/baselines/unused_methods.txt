@@ -29,11 +29,12 @@ entryable_name_short app/models/entry.rb
 evaluate_correctness app/models/eval/runners/categorization_runner.rb
 excluded_from_budget? app/models/trade.rb
 expected_record_counts_from_ndjson app/models/sure_import.rb
-expects_null? app/models/eval/sample.rb
 export_to_yaml app/models/eval/dataset.rb
 extract_institution_metadata app/models/questrade_account.rb
 find_asset app/models/onchain/snapshot.rb
 fire_webhook app/models/provider/plaid_sandbox.rb
+forget_gates app/models/ai/sequencer.rb
+from_account_provider app/models/provider/factory.rb
 fully_configured? app/models/snaptrade_item.rb
 get_account app/models/provider/akahu.rb app/models/provider/coinbase.rb app/models/provider/mercury.rb
 get_buys app/models/provider/coinbase.rb
@@ -77,15 +78,11 @@ legacy_exchange_asset_account? app/models/coinstats_account/source_classificatio
 link_redbark_account app/controllers/redbark_items_controller.rb
 list_user_institutions app/models/provider/sophtron.rb
 manage_sharing? app/policies/account_policy.rb
-mark_error! app/models/family_document.rb
 mark_ready! app/models/family_document.rb
 mark_reconciled! app/models/entry.rb
 metrics_class app/models/eval/dataset.rb
 net_contributions app/models/investment_statement.rb
-on_array lib/rubocop/cop/sure/sorted_list.rb
-on_hash lib/rubocop/cop/sure/sorted_list.rb
 on_request app/models/provider/rate_limitable.rb app/models/provider/yahoo_finance.rb
-on_send lib/rubocop/cop/sure/no_ai_env.rb
 parse_categories app/models/concerns/qif_parser.rb
 parse_datetime app/models/ibkr_account/data_helpers.rb
 parse_tags app/models/concerns/qif_parser.rb
@@ -96,9 +93,9 @@ popular lib/money/currency.rb
 potential_duplicate_posted_amount app/models/transaction.rb
 potential_duplicate_reason app/models/transaction.rb
 previous_statement_close_date app/models/credit_card.rb
+primary_endpoint app/models/ai/comparison.rb
 projected_entry app/models/recurring_transaction.rb
 pundit_user app/controllers/application_controller.rb
-queues_cmd app/models/chat_reservation/fetch.rb
 random_checking_account app/models/demo/generator.rb
 rate_or_nil app/models/portfolio/xirr.rb
 ready_for? app/models/onchain/pricing.rb
@@ -107,7 +104,7 @@ registered_provider_types app/models/provider/factory.rb
 regular_transfer? app/models/transfer.rb
 remaining_balance_at app/models/loan.rb
 remaining_months app/models/loan.rb
-remove_document app/models/family/vector_searchable.rb
+remember_reading! app/models/ai/pdf_reading/remembered.rb
 remove_old_inactive_transactions app/models/recurring_transaction/cleaner.rb
 reports_section_collapsed? app/models/user.rb
 reset_login app/models/provider/plaid_sandbox.rb
@@ -115,7 +112,6 @@ reset_reported_mismatches! lib/money.rb
 reset_skipped_entries! app/models/account/provider_import_adapter.rb
 resolve_details app/models/provider/trade_republic_client.rb
 resolve_year app/models/account_statement/coverage.rb
-retrieve_work app/models/chat_reservation/fetch.rb
 sends_for app/models/ai/routes.rb
 set_manual_total_cost! app/models/holding_lot.rb
 share_with! app/models/account.rb
@@ -131,5 +127,4 @@ upsert_institution_data! app/models/simplefin_item.rb
 upsert_simplefin_transactions_snapshot! app/models/simplefin_account.rb
 usage_for app/services/api_rate_limiter.rb app/services/noop_api_rate_limiter.rb
 valid_auto_sync_timezone? app/models/setting.rb
-valid_request_origin? app/controllers/concerns/codespaces_forgery_protection.rb
 verification_status app/models/sure_import.rb

@@ -129,7 +129,7 @@ class McpController < ApplicationController
       if fn_class.ai_feature && Ai.available?(fn_class.ai_feature, family: mcp_user.family, user: mcp_user)
         result = Ai::ToolJob.run(fn_class, mcp_user, arguments)
       else
-        result = fn_class.new(mcp_user).call(arguments)
+        result = fn_class.new(mcp_user).execute(arguments)
       end
 
       tool_error = result.delete("tool_error") if result.is_a?(Hash)

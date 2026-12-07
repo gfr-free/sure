@@ -119,26 +119,4 @@ class TradeImport < Import
       return nil if qty.blank? || qty.to_d.zero?
       qty.to_d.positive? ? "Buy" : "Sell"
     end
-
-    def find_or_create_security(ticker: nil, exchange_operating_mic: nil)
-      return nil unless ticker.present?
-
-      # Avoids resolving the same security over and over again (resolver potentially makes network calls)
-      @security_cache ||= {}
-
-      cache_key = [ ticker, exchange_operating_mic ].compact.join(":")
-
-      security = @security_cache[cache_key]
-
-      return security if security.present?
-
-      security = Security::Resolver.new(
-        ticker,
-        exchange_operating_mic: exchange_operating_mic.presence
-      ).resolve
-
-      @security_cache[cache_key] = security
-
-      security
-    end
 end

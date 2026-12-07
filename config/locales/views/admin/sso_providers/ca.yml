@@ -17,10 +17,8 @@ ca:
         advanced_title: Configuració OIDC avançada
         basic_information: Informació bàsica
         cancel: Cancel·la
-        client_id_help: ID del client OAuth del teu proveïdor d'identitat
         client_id_label: ID del client
         client_id_placeholder: el-teu-id-de-client
-        client_secret_help: Secret del client OAuth (xifrat a la base de dades)
         client_secret_help_existing: Deixa-ho en blanc per mantenir el secret existent
         client_secret_label: Secret del client
         client_secret_placeholder_existing: "••••••••"
@@ -80,7 +78,6 @@ ca:
         provisioning_title: Aprovisionament d'usuaris
         redirect_uri_help: Configura aquesta URL al teu proveïdor d'identitat
         redirect_uri_label: URL de retorn
-        redirect_uri_placeholder: https://elteudomini.com/auth/openid_connect/callback
         role_admin: Administrador
         role_guest: Convidat
         role_mapping_help: Mapeja els grups/claims del IdP als rols de l'aplicació.
@@ -99,7 +96,6 @@ ca:
         scopes_label: Àmbits personalitzats
         strategy_github: GitHub
         strategy_google_oauth2: Google OAuth2
-        strategy_help: L'estratègia d'autenticació que cal utilitzar
         strategy_label: Estratègia
         strategy_openid_connect: OpenID Connect
         strategy_saml: SAML 2.0

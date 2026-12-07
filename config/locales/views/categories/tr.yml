@@ -27,8 +27,6 @@ tr:
     index:
       bootstrap: Varsayılanları kullan (önerilir)
       categories: Kategoriler
-      categories_expenses: Gider kategorileri
-      categories_incomes: Gelir kategorileri
       delete_all: Tümünü sil
       empty: Hiç kategori bulunamadı
       merge: Kategorileri birleştir

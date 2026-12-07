@@ -17,10 +17,8 @@ tr:
         advanced_title: Gelişmiş OIDC Ayarları
         basic_information: Temel Bilgiler
         cancel: İptal
-        client_id_help: Kimlik sağlayıcınızdan alınan OAuth istemci kimliği
         client_id_label: İstemci Kimliği
         client_id_placeholder: istemci-kimliginiz
-        client_secret_help: OAuth istemci gizli anahtarı (veritabanında şifrelenir)
         client_secret_help_existing: Mevcut gizli anahtarı korumak için boş bırakın
         client_secret_label: İstemci Gizli Anahtarı
         client_secret_placeholder_existing: "••••••••"
@@ -80,7 +78,6 @@ tr:
         provisioning_title: Kullanıcı Oluşturma
         redirect_uri_help: Bu URL'yi kimlik sağlayıcınızda yapılandırın
         redirect_uri_label: Geri Çağırma URL'si
-        redirect_uri_placeholder: https://yourdomain.com/auth/openid_connect/callback
         role_admin: Yönetici
         role_guest: Misafir
         role_mapping_help: IdP gruplarını/taleplerini uygulama rollerine eşleyin.
@@ -99,7 +96,6 @@ tr:
         scopes_label: Özel Kapsamlar
         strategy_github: GitHub
         strategy_google_oauth2: Google OAuth2
-        strategy_help: Kullanılacak kimlik doğrulama stratejisi
         strategy_label: Strateji
         strategy_openid_connect: OpenID Connect
         strategy_saml: SAML 2.0

@@ -205,10 +205,8 @@ id:
         one: "%{count} pialang"
         other: "%{count} pialang"
     syncer:
-      discovering: "Menemukan rekening..."
       importing: "Mengimpor rekening dari SnapTrade..."
       processing: "Memproses kepemilikan dan aktivitas..."
       calculating: "Menghitung saldo..."
-      checking_config: "Memeriksa konfigurasi rekening..."
       needs_setup: "%{count} rekening perlu pengaturan..."
       activities_fetching_async: "Aktivitas sedang diambil di latar belakang. Proses ini dapat memakan waktu hingga satu menit untuk koneksi pialang baru."

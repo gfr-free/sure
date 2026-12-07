@@ -79,11 +79,6 @@ hu:
         scope_read_only_description: "Fiókok, tranzakciók és egyenlegek megtekintése"
         scope_read_write: "Olvasás/Írás"
         scope_read_write_description: "Adatok megtekintése és új tranzakciók létrehozása"
-        scope_details:
-          read_accounts: "Fiókinformációk, egyenlegek és fiókszintű adatok megtekintése"
-          read_transactions: "Tranzakciós adatok, kategóriák és tranzakciós részletek megtekintése"
-          read_balances: "Korábbi egyenlegadatok és fiókérték-trendek megtekintése"
-          write_transactions: "Tranzakciók létrehozása és frissítése (hamarosan)"
         security_warning_title: "Biztonsági figyelmeztetés"
         security_warning_body: "Az API-kulcsod csak egyszer jelenik meg a létrehozás után. Győződj meg róla, hogy lemásolod és biztonságosan tárolod. Bárki, aki hozzáfér ehhez a kulcshoz, a kiválasztott jogosultságoknak megfelelően hozzáférhet az adataidhoz."
         security_warning: "Az API-kulcsod csak egyszer jelenik meg a létrehozás után. Tárold biztonságosan, és soha ne oszd meg nyilvánosan. Ha elveszíted, új kulcsot kell létrehoznod."

@@ -19,11 +19,6 @@ ru:
       delete: Удалить
       deletion_in_progress: Удаление...
       import_wallets_menu: Импортировать кошельки
-      more_wallets_available:
-        few: Доступно для импорта ещё %{count} кошелька
-        many: Доступно для импорта ещё %{count} кошельков
-        one: Доступен для импорта ещё %{count} кошелёк
-        other: Доступно для импорта ещё %{count} кошелька
       no_accounts_message: Ваши кошельки Coinbase появятся здесь после синхронизации.
       no_accounts_title: Счета не найдены
       provider_name: Coinbase

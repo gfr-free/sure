@@ -54,11 +54,6 @@ uk:
       setup_description: "Виберіть, які гаманці Coinbase ви хочете відстежувати."
       setup_action: "Імпортувати гаманці"
       import_wallets_menu: "Імпортувати гаманці"
-      more_wallets_available:
-        one: "%{count} ще гаманець доступний для імпорту"
-        few: "%{count} ще гаманці доступні для імпорту"
-        many: "%{count} ще гаманців доступні для імпорту"
-        other: "%{count} ще гаманців доступні для імпорту"
     select_existing_account:
       title: "Прив'язати рахунок Coinbase"
       no_accounts_found: "Рахунків Coinbase не знайдено."

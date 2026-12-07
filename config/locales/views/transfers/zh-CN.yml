@@ -22,7 +22,6 @@ zh-CN:
       to: 转入账户
       transfer: 转账
       destination_amount: 目标金额
-      destination_amount_display: 目标金额：%{amount}
       exchange_rate_display: 汇率：%{rate}
       source_amount: 来源金额
     new:

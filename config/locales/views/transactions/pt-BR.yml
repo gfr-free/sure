@@ -245,9 +245,7 @@ pt-BR:
         reconciled_tooltip: Período do extrato totalmente conciliado. Clique para voltar para não conciliada.
     pending_duplicate_merge:
       possible_duplicate: Duplicata?
-      possible_duplicate_short: Dup?
       review_recommended: Revisar
-      review_recommended_short: Rev
       confirm_title: Mesclar com a transação lançada (%{posted_amount})
       reject_title: Manter como transações separadas
     summary:
@@ -312,7 +310,6 @@ pt-BR:
       drag_drop_subtitle: Envie transações diretamente
       transaction: transação
       transactions: transações
-    toggle_recurring_section: Mostrar ou ocultar as próximas transações recorrentes
     search:
       filters:
         balance_updates: Saldos
@@ -450,7 +447,6 @@ pt-BR:
       failed_upload: "Falha ao enviar o anexo: %{error}"
       no_files_selected: Nenhum arquivo selecionado para envio
       attachment_deleted: Anexo excluído com sucesso
-      failed_delete: "Falha ao excluir o anexo: %{error}"
       upload_failed: Falha ao enviar o anexo. Tente novamente ou contate o suporte.
       delete_failed: Falha ao excluir o anexo. Tente novamente ou contate o suporte.
       upload: Enviar

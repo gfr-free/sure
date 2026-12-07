@@ -114,6 +114,5 @@ de:
         submit: "Benutzer endgültig entfernen"
     families:
       destroy:
-        family_has_active_subscription: "Die Familie/Gruppe hat ein aktives Abo und kann erst gelöscht werden, wenn das Abo gekündigt ist."
         family_has_users: "Die Familie/Gruppe hat noch Benutzer und kann nicht gelöscht werden."
         success: "Familie/Gruppe wurde erfolgreich gelöscht."

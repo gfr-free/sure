@@ -150,10 +150,8 @@ vi:
         one: "%{count} brokerage"
         other: "%{count} brokerage"
     syncer:
-      discovering: "Đang phát hiện tài khoản..."
       importing: "Đang nhập tài khoản từ SnapTrade..."
       processing: "Đang xử lý tài sản nắm giữ và hoạt động..."
       calculating: "Đang tính toán số dư..."
-      checking_config: "Đang kiểm tra cấu hình tài khoản..."
       needs_setup: "%{count} tài khoản cần thiết lập..."
       activities_fetching_async: "Các hoạt động đang được lấy trong nền. Quá trình này có thể mất đến một phút đối với kết nối brokerage mới."

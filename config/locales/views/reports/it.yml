@@ -15,7 +15,6 @@ it:
       date_range:
         from: Da
         to: A
-      showing_period: "Visualizzazione dati dal %{start} al %{end}"
       previous_period: "Periodo precedente"
       next_period: "Periodo successivo"
       today: "Oggi"
@@ -67,17 +66,8 @@ it:
       avg_monthly_expenses: Spese medie mensili
       avg_monthly_savings: Risparmio medio mensile
       no_data: Nessun dato di tendenza disponibile
-      spending_patterns: Schemi di spesa
-      weekday_spending: Spese nei giorni feriali
-      weekend_spending: Spese nel weekend
       total: Totale
-      avg_per_transaction: Media per transazione
       transactions: Transazioni
-      insight_title: Analisi
-      insight_higher_weekend: "Spendi il %{percent}%% in più per transazione nel weekend rispetto ai giorni feriali"
-      insight_higher_weekday: "Spendi il %{percent}%% in più per transazione nei giorni feriali rispetto al weekend"
-      insight_similar: "La tua spesa per transazione è simile nei giorni feriali e nel weekend"
-      no_spending_data: Nessun dato di spesa disponibile per questo periodo
     empty_state:
       title: Nessun dato disponibile
       description: Inizia a monitorare le tue finanze aggiungendo transazioni o collegando i tuoi conti per vedere rapporti completi
@@ -101,9 +91,6 @@ it:
         clear: Rimuovi filtri
       sort:
         label: Ordina per
-        date_desc: Data (più recente)
-        amount_desc: Importo (dal più alto)
-        amount_asc: Importo (dal più basso)
       export:
         label: Esporta
         csv: CSV

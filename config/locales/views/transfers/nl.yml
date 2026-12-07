@@ -15,7 +15,6 @@ nl:
       incoming_fee: "Kosten inkomende overboeking"
       date: "Datum"
       destination_amount: "Bedrag bij ontvanger"
-      destination_amount_display: "Bedrag bij ontvanger: %{amount}"
       exchange_rate_display: "Wisselkoers: %{rate}"
       expense: "Uitgave"
       from: "Van"

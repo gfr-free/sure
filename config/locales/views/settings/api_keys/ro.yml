@@ -50,11 +50,6 @@ ro:
         name_help: "Alege un nume descriptiv pentru a te ajuta să identifici scopul acestei chei."
         permissions_label: "Permisiuni"
         permissions_help: "Selectează permisiunile de care are nevoie cheia ta API. Poți oricând să creezi o nouă cheie cu permisiuni diferite."
-        scope_details:
-          read_accounts: "Vizualizează informații despre cont, solduri și date la nivel de cont"
-          read_transactions: "Vizualizează date despre tranzacții, categorii și detalii despre tranzacții"
-          read_balances: "Vizualizează date istorice despre solduri și tendințe ale valorii contului"
-          write_transactions: "Creează și actualizează înregistrări de tranzacții (în curând)"
         security_warning_title: "Notă Importantă de Securitate"
         security_warning: "Cheia ta API va fi afișată o singură dată după creare. Păstreaz-o în siguranță și nu o partaja niciodată public. Dacă o pierzi, va trebui să creezi una nouă."
         create_key: "Creează Cheie API"

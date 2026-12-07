@@ -15,7 +15,6 @@ es:
       incoming_fee: Comisión de transferencia entrante
       date: Fecha
       destination_amount: Importe de destino
-      destination_amount_display: 'Importe de destino: %{amount}'
       exchange_rate_display: 'Tasa de cambio: %{rate}'
       expense: Gasto
       from: Desde

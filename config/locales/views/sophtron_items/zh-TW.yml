@@ -18,12 +18,7 @@ zh-TW:
     update:
       success: Sophtron 連線更新成功！正在重新連接您的帳戶。
       errors:
-        blank_user_id: 請輸入 Sophtron User ID。
-        invalid_user_id: User ID 無效。請確認您從 Sophtron 複製了完整的 User ID。
-        user_id_compromised: 此 User ID 可能已外洩、過期或已被使用。請重新建立一組。
-        blank_access_key: 請輸入 Sophtron Access Key。
         invalid_access_key: Access Key 無效。請確認您從 Sophtron 複製了完整的 Access Key。
-        access_key_compromised: 此 Access Key 可能已外洩、過期或已被使用。請重新建立一組。
         update_failed: 更新連線失敗：%{message}
         unexpected: 發生非預期的錯誤。請再試一次，或聯絡技術支援。
     edit:

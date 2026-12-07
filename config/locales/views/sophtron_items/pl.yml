@@ -362,18 +362,10 @@ pl:
     type: typ
     update:
       errors:
-        access_key_compromised: Klucz dostępu może być zagrożony, wygasły lub już
-          używany. Utwórz nowy.
-        blank_access_key: Wprowadź klucz dostępu Sophtron.
-        blank_user_id: Wprowadź identyfikator użytkownika Sophtron.
         invalid_access_key: Nieprawidłowy klucz dostępu. Sprawdź, czy skopiowałeś
           kompletny klucz z Sophtron.
-        invalid_user_id: Nieprawidłowy identyfikator użytkownika. Sprawdź, czy skopiowałeś
-          kompletny identyfikator z Sophtron.
         unexpected: Wystąpił nieoczekiwany błąd. Spróbuj ponownie lub skontaktuj się
           z pomocą techniczną.
         update_failed: 'Nie udało się zaktualizować połączenia: %{message}'
-        user_id_compromised: Identyfikator użytkownika może być zagrożony, wygasły
-          lub już używany. Utwórz nowy.
       success: Połączenie Sophtron zaktualizowane pomyślnie! Twoje konta są ponownie
         łączone.

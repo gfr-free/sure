@@ -56,7 +56,6 @@ zh-TW:
         basic_information: 基本資訊
         oauth_configuration: OAuth／OIDC 設定
         strategy_label: 驗證策略
-        strategy_help: 要使用的驗證策略
         strategy_openid_connect: OpenID Connect
         strategy_saml: SAML 2.0
         strategy_google_oauth2: Google OAuth2
@@ -77,14 +76,11 @@ zh-TW:
         issuer_help: OIDC 簽發者網址（會驗證 .well-known/openid-configuration）
         client_id_label: Client ID
         client_id_placeholder: your-client-id
-        client_id_help: 從您的識別供應商取得的 OAuth Client ID
         client_secret_label: Client Secret
         client_secret_placeholder_new: your-client-secret
         client_secret_placeholder_existing: ••••••••
-        client_secret_help: OAuth Client Secret（在資料庫中加密儲存）
         client_secret_help_existing: 留白即維持現有的 Secret
         redirect_uri_label: 回呼 URL (Callback URL)
-        redirect_uri_placeholder: https://yourdomain.com/auth/openid_connect/callback
         redirect_uri_help: 請在您的識別供應商中設定這個網址
         saml_sp_callback_url_label: SP 回呼網址 (ACS URL)
         saml_sp_callback_url_help: 請在您的 IdP 中把這個網址設為 Assertion Consumer Service URL

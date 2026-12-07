@@ -2488,6 +2488,19 @@ class ReportsControllerTest < ActionDispatch::IntegrationTest
     assert_includes zip.read("xl/sharedStrings.xml"), "Workbook Groceries"
   end
 
+  test "a category named Uncategorized stays apart from transactions without a category" do
+    named = @family.categories.create!(name: "Uncategorized", color: "#111111")
+    create_transaction(name: "Plain", amount: 10, date: BIGGEST_MONTH)
+    create_transaction(name: "Named", amount: 20, date: BIGGEST_MONTH, category: named)
+
+    get print_reports_path(period_type: :custom, start_date: BIGGEST_MONTH, end_date: BIGGEST_MONTH.end_of_month)
+
+    assert_response :ok
+    section = css_select("section").find { |node| node.text.include?(I18n.t("reports.print.monthly_breakdown.title")) }
+    names = section.css("tbody tr td:first-child").map { |cell| cell.text.strip }
+    assert_equal 2, names.count("Uncategorized"), "the named category and the missing one are two rows"
+  end
+
   test "the printed report lists the activity breakdown by month in chunks of six" do
     category = @family.categories.create!(name: "Print Breakdown Rent", color: "#111111")
     start = BIGGEST_MONTH

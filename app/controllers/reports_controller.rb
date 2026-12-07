@@ -4,7 +4,7 @@ class ReportsController < ApplicationController
   SIGN_AGNOSTIC_EXPENSE_KINDS = %w[loan_payment investment_contribution].freeze
 
   # Bump when the body's markup changes, so a deploy never serves the old one.
-  REPORT_BODY_CACHE_VERSION = 6
+  REPORT_BODY_CACHE_VERSION = 7
   # Every parameter the body is built from, as a background rebuild repeats
   # it and as part of the cache key: the period, the tag and entry filters,
   # the breakdown's sort and the trend chart's selection.
@@ -1214,8 +1214,10 @@ class ReportsController < ApplicationController
         converted_amount = convert.call(entry)
         next if converted_amount.nil?
 
-        key = [ category_name, type ]
-        breakdown[key] ||= { category: category_name, uncategorized: transaction.category.nil?, type: type, months: {}, total: 0 }
+        # A category the family named "Uncategorized" stays apart from no category.
+        uncategorized = transaction.category.nil?
+        key = [ category_name, uncategorized, type ]
+        breakdown[key] ||= { category: category_name, uncategorized: uncategorized, type: type, months: {}, total: 0 }
         breakdown[key][:months][month_key] ||= 0
         breakdown[key][:months][month_key] += converted_amount
         breakdown[key][:total] += converted_amount

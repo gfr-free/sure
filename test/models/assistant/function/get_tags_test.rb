@@ -1,6 +1,8 @@
 require "test_helper"
 
 class Assistant::Function::GetTagsTest < ActiveSupport::TestCase
+  include AssistantListFunctionInterfaceTest
+
   setup do
     @user = users(:family_admin)
     @family = @user.family
@@ -45,39 +47,10 @@ class Assistant::Function::GetTagsTest < ActiveSupport::TestCase
     assert_not_includes tag_names, "Foreign Tag"
   end
 
-  test "defaults to page 1 when page param is omitted" do
-    result_with_page = @fn.call({ "page" => 1 })
-    result_without_page = @fn.call
+  private
+    def list_key = :tags
 
-    assert_equal result_with_page[:page], result_without_page[:page]
-    assert_equal result_with_page[:total_results], result_without_page[:total_results]
-  end
-
-  test "paginates correctly when there are multiple pages" do
-    50.times { |i| @family.tags.create!(name: "PaginationTag#{format('%02d', i)}") }
-
-    page1 = @fn.call({ "page" => 1 })
-    page2 = @fn.call({ "page" => 2 })
-
-    assert page1[:total_pages] > 1
-    assert_equal 1, page1[:page]
-    assert_equal 2, page2[:page]
-    assert_not_equal page1[:tags].map { |t| t[:name] }, page2[:tags].map { |t| t[:name] }
-  end
-  test "is not in strict mode" do
-    refute @fn.to_definition[:strict]
-  end
-
-  test "honors and clamps page_size" do
-    10.times { |i| @family.tags.create!(name: "SizedTag#{format('%02d', i)}") }
-
-    result = @fn.call({ "page_size" => 5 })
-
-    assert_equal 5, result[:page_size]
-    assert_equal 5, result[:tags].size
-
-    clamped = @fn.call({ "page_size" => 0 })
-
-    assert_equal 1, clamped[:page_size]
-  end
+    def create_listed_records(count)
+      count.times { |i| @family.tags.create!(name: "ListedTag#{format('%02d', i)}") }
+    end
 end

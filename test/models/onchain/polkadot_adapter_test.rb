@@ -3,6 +3,8 @@
 require "test_helper"
 
 class Onchain::PolkadotAdapterTest < ActiveSupport::TestCase
+  include OnchainAdapterInterfaceTest
+
   ADDRESS = "12KeSVQBwS9AjRA976mnJouSAoQuS5bkWudT367GBEHE8Ls"
 
   setup do
@@ -68,12 +70,6 @@ class Onchain::PolkadotAdapterTest < ActiveSupport::TestCase
 
     error = assert_raises(Onchain::Chains::Error) { @adapter.fetch_snapshot(ADDRESS) }
     assert_not_kind_of Onchain::Chains::UnreachableError, error
-  end
-
-  test "fetch_snapshot refuses a malformed address before any request" do
-    assert_raises Onchain::Chains::Error do
-      @adapter.fetch_snapshot("not-an-address")
-    end
   end
 
   test "a timed-out sidecar is reported as unreachable" do

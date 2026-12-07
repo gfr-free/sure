@@ -9,8 +9,10 @@ require "test_helper"
 # at least MIN_MASS syntax nodes. Only the largest copy is reported, not every
 # fragment inside it.
 #
-# Existing copies are frozen in the baseline with how many there are; a new
-# copy, or another copy of a known one, fails. After merging copies,
+# Existing copies, including the fragments inside a larger copy, are frozen
+# in the baseline with how many there are; a new copy, or another copy of a
+# known one, fails. Keeping the inner fragments means that changing one copy
+# of a known duplicate (so the outer copies differ) does not fail. After merging copies,
 # regenerate with
 #   UPDATE_BASELINE=1 bin/rails test test/architecture/duplicate_code_test.rb
 class DuplicateCodeTest < ActiveSupport::TestCase
@@ -22,16 +24,16 @@ class DuplicateCodeTest < ActiveSupport::TestCase
     groups = duplicate_groups
     if ENV["UPDATE_BASELINE"]
       BASELINE.write("# Known duplicate fragments: digest, copies, locations (see duplicate_code_test.rb).\n" +
-        groups.sort.map { |digest, locations| "#{digest} #{locations.size} #{locations.map { |location, _| location.split(":").first }.uniq.join(' ')}\n" }.join)
+        groups.sort.map { |digest, entries| "#{digest} #{entries.size} #{entries.map(&:first).uniq.join(' ')}\n" }.join)
     end
 
     known = BASELINE.readlines(chomp: true).reject { |line| line.blank? || line.start_with?("#") }
       .to_h { |line| digest, count = line.split; [ digest, count.to_i ] }
 
-    grown = groups.select { |digest, locations| locations.size > known.fetch(digest, 1) }
+    grown = largest_only(groups.select { |digest, entries| entries.size > known.fetch(digest, 1) })
     assert_empty grown, <<~MESSAGE
       New copies of existing code. Extract a shared method, partial, component or concern instead of copying:
-      #{grown.values.map { |locations| locations.map(&:first).join("  ") }.join("\n")}
+      #{grown.values.map { |entries| entries.map { |file, line, _, _| "#{file}:#{line}" }.join("  ") }.join("\n")}
     MESSAGE
   end
 
@@ -49,8 +51,7 @@ class DuplicateCodeTest < ActiveSupport::TestCase
         collect(result.value, relative, fragments)
       end
 
-      groups = fragments.transform_values { |entries| entries.uniq { |entry| entry.first(3) } }.select { |_, entries| entries.size > 1 }
-      largest_only(groups).transform_values { |entries| entries.map { |file, line, _, mass| [ "#{file}:#{line}", mass ] } }
+      fragments.transform_values { |entries| entries.uniq { |entry| entry.first(3) } }.select { |_, entries| entries.size > 1 }
     end
 
     def source_files

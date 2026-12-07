@@ -104,10 +104,24 @@ class ProviderMerchant::Enhancer
                           .where(type: "ProviderMerchant")
                           .where(website_url: website_url)
                           .where.not(id: target_merchant.id)
+                          .to_a
+      return 0 if duplicates.empty?
 
-      duplicates.each do |duplicate|
-        @family.transactions.where(merchant_id: duplicate.id).update_all(merchant_id: target_merchant.id)
-      end.size
+      ActiveRecord::Base.transaction do
+        FamilyMerchantAssociation.lock_merges!(@family)
+
+        # A merchant the user locked on a transaction stays.
+        @family.transactions.where(merchant_id: duplicates.map(&:id))
+               .enrichable(:merchant_id)
+               .update_all(merchant_id: target_merchant.id)
+
+        # Without this the next provider sync would move the transactions
+        # back, and new ones would keep landing on the duplicates.
+        FamilyMerchantAssociation.record_merge!(@family, duplicates: duplicates, target: target_merchant)
+        Rule.replace_merchant_references!(@family, from: duplicates.map(&:id), to: target_merchant.id)
+      end
+
+      duplicates.size
     end
 
     def unenhanced_merchants

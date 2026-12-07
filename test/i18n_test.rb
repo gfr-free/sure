@@ -68,7 +68,8 @@ class I18nTest < ActiveSupport::TestCase
   # reader fails. After deleting unused keys, regenerate the baseline with
   #   UPDATE_BASELINE=1 bin/rails test test/i18n_test.rb -n test_no_new_unused_keys
   def test_no_new_unused_keys
-    unused = @i18n.unused_keys(locales: [ :en ]).key_names(root: false).map(&:to_s).sort
+    unused = @i18n.unused_keys(locales: [ :en ]).key_names(root: false).map(&:to_s)
+      .reject { |key| quoted_key_literals.include?(key) }.sort
     if ENV["UPDATE_BASELINE"]
       UNUSED_KEYS_BASELINE.write(UNUSED_KEYS_BASELINE.readlines.first + unused.map { |key| "#{key}\n" }.join)
     end
@@ -80,6 +81,16 @@ class I18nTest < ActiveSupport::TestCase
       (never with `i18n-tasks normalize` or `remove-unused`, which reformat all files):
       #{new_unused.join("\n")}
     MESSAGE
+  end
+
+  # i18n-tasks only sees t() calls; a full key name passed as a string (to
+  # I18n.t in a ternary, or as a local such as waiting_key: to a shared
+  # partial) is a reader too.
+  def quoted_key_literals
+    @quoted_key_literals ||= Dir[Rails.root.join("{app,lib,config}/**/*.{rb,erb,js}")]
+      .reject { |path| path.include?("/locales/") }
+      .flat_map { |path| File.read(path, encoding: "UTF-8").scan(/["']([a-z0-9_]+(?:\.[a-z0-9_]+)+)["']/).flatten }
+      .to_set
   end
 
   def test_files_are_normalized

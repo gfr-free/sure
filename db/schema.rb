@@ -1430,7 +1430,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_05_005000) do
     t.uuid "family_id", null: false
     t.uuid "import_session_id"
     t.string "name_col_label"
-    t.string "normalized_csv_str"
     t.string "notes_col_label"
     t.string "number_format"
     t.string "price_col_label"

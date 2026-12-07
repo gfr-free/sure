@@ -53,7 +53,9 @@ namespace :security do
     # (lib/active_record_encryption_config.rb), kept in sync with each model's
     # `encrypts` declarations by test/lib/tasks/security_backfill_test.rb.
     ActiveRecordEncryptionConfig::BACKFILL_MANIFEST.each do |key, (model_class_name, fields)|
-      results[key] = backfill_model(model_class_name.constantize, fields, batch_size, dry_run)
+      model_batch_size = [ batch_size, ActiveRecordEncryptionConfig::BACKFILL_BATCH_SIZE_LIMITS[key] ].compact.min
+      results[key] = backfill_model(model_class_name.constantize, fields, model_batch_size, dry_run)
+      results[key][:batch_size] = model_batch_size if model_batch_size != batch_size
     end
 
     results[:sessions] = backfill_model(Session, Session.encrypted_attributes.to_a, batch_size, dry_run)

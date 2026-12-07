@@ -122,6 +122,7 @@ class Assistant::Function::ImportBankStatement < Assistant::Function
         created = family.imports.create!(
           type: "TransactionImport",
           account: account,
+          user: user,
           account_statement: pdf_import.account_statement,
           raw_file_str: csv_content,
           source_pdf_import_id: pdf_import.id,

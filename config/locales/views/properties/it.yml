@@ -6,21 +6,12 @@ it:
     form:
       address_line1: Indirizzo
       address_line1_placeholder: Via Roma, 1
-      area: Superficie abitabile
-      area_placeholder: '80'
-      area_unit: Unità di misura
-      country: Paese
-      country_placeholder: IT
       locality: Città
       locality_placeholder: Milano
-      none: Nessuno
       postal_code: CAP
       postal_code_placeholder: '20100'
       region: Provincia/Regione
       region_placeholder: MI
-      subtype_prompt: Seleziona tipo di proprietà
-      year_built: Anno di costruzione
-      year_built_placeholder: '2000'
     new:
       title: Inserisci la proprietà manualmente
       next: "Avanti"

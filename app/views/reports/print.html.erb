@@ -357,6 +357,10 @@
     </section>
   <% end %>
 
+  <% if @monthly_breakdown[:income].any? || @monthly_breakdown[:expenses].any? %>
+    <%= render "reports/print_monthly_breakdown", breakdown: @monthly_breakdown, currency: Current.family.currency %>
+  <% end %>
+
   <%# Biggest Expenses %>
   <% if @biggest_expenses.any? %>
     <section class="tufte-section tufte-keep-together">

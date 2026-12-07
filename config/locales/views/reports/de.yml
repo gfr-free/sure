@@ -247,6 +247,16 @@ de:
         excel: Excel
         pdf: PDF
         google_sheets: In Google Sheets öffnen
+      workbook:
+        sheet_name: Aufstellung
+        title: Transaktionsübersicht
+        period: "%{start_date} bis %{end_date}"
+        category: Kategorie
+        total: Gesamt
+        income: Einnahmen
+        expenses: Ausgaben
+        total_income: Einnahmen gesamt
+        total_expenses: Ausgaben gesamt
       table:
         category: Kategorie
         amount: Betrag
@@ -325,6 +335,12 @@ de:
         amount: Betrag
         percent: "%"
         more_categories: "+ %{count} weitere Kategorien"
+      monthly_breakdown:
+        title: Transaktionsübersicht nach Monat
+        income: Einnahmen
+        expenses: Ausgaben
+        category: Kategorie
+        total: Gesamt
       biggest_expenses:
         title: Größte Ausgaben
         date: Datum

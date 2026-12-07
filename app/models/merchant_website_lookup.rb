@@ -7,7 +7,7 @@
 #
 #   found     - the LLM returned a website
 #   not_found - the LLM explicitly answered that it knows no website
-#   failed    - the call failed, or the answer left this merchant out
+#   failed    - the answer left this merchant out, or its website could not be saved
 class MerchantWebsiteLookup < ApplicationRecord
   belongs_to :family
   belongs_to :merchant

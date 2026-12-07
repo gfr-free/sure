@@ -68,10 +68,6 @@ class Transfer < ApplicationRecord
     derived_destination_fee_amount > 0
   end
 
-  def has_fees?
-    has_source_fee? || has_destination_fee?
-  end
-
   def total_fee
     derived_source_fee_amount + derived_destination_fee_amount
   end

@@ -109,7 +109,9 @@ class RecurringTransaction
       return nil unless months.positive?
 
       missing = [ target.amount - saved.to_d, 0 ].max
-      (missing / months).ceil(2)
+      # Rounded up in the budget currency's own unit (no decimals for JPY), so
+      # the budget line holds a value its form shows and saves unchanged.
+      (missing / months).ceil(Money::Currency.new(currency).default_precision)
     end
 
     Status = Data.define(:due_on, :overdue, :target, :months_left, :share)

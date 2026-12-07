@@ -107,6 +107,12 @@ class RecurringTransaction::SaveUpTest < ActiveSupport::TestCase
     assert_nil plan.status_for(@user)
   end
 
+  test "the share is rounded up in the budget currency's unit" do
+    plan = RecurringTransaction::SaveUp.new(create_bill(frequency: "annual", amount: "100000", currency: "JPY", due: Date.new(2027, 6, 15)))
+
+    assert_equal 14286, plan.share_for(currency: "JPY", period_start: DECEMBER, family: @family, saved: 0)
+  end
+
   test "status reads the share from the budget the user opens now" do
     series = create_bill(frequency: "annual", amount: "1200", due: Date.new(2027, 9, 15))
     series.update!(save_up: true)

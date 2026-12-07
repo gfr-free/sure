@@ -150,21 +150,16 @@ zh-CN:
         statements: 对账单
       activity:
         amount: 金额
-        balance: 余额
         date: 日期
-        entries: 条记录
-        entry: 条记录
         filter: 筛选
         new: 新建
         new_activity: 新活动
         new_balance: 新余额
-        new_trade: 新交易
         new_transaction: 新交易记录
         new_transfer: 新转账
         no_entries: 未找到记录
         search:
           placeholder: 按名称搜索记录
-        search_placeholder: 按名称搜索记录
         title: 活动
       chart:
         balance: 余额

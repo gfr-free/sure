@@ -96,23 +96,18 @@ pt-PT:
         statements: Extratos
       activity:
         amount: Montante
-        balance: Saldo
         confirmed: Confirmado
         date: Data
-        entries: registos
-        entry: registo
         filter: Filtrar
         new: Novo
         new_activity: Nova atividade
         new_balance: Novo saldo
-        new_trade: Nova negociação
         new_transaction: Nova transação
         new_transfer: Nova transferência
         no_entries: Nenhum registo encontrado
         pending: Pendente
         search:
           placeholder: Pesquisar registos por nome
-        search_placeholder: Pesquisar registos por nome
         status: Estado
         title: Atividade
       chart:

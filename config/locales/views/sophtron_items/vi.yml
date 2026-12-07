@@ -37,9 +37,6 @@ vi:
         help_text: "Khóa truy cập phải là một chuỗi dài bắt đầu bằng chữ cái và số"
     index:
       title: Kết nối Sophtron
-    loading:
-      loading_message: Đang tải tài khoản Sophtron...
-      loading_title: Đang tải
     link_accounts:
       all_already_linked:
         one: "Tài khoản đã chọn (%{names}) đã được liên kết"

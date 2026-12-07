@@ -35,10 +35,7 @@ nb:
     show:
       activity:
         amount: Beløp
-        balance: Saldo
         date: Dato
-        entries: oppføringer
-        entry: oppføring
         new: Ny
         new_balance: Ny saldo
         new_transaction: Ny transaksjon

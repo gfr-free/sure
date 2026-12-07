@@ -9,9 +9,6 @@ ro:
       success: Conexiunea Lunch Flow a fost eliminată
     index:
       title: Conexiuni Lunch Flow
-    loading:
-      loading_message: Se încarcă conturile Lunch Flow...
-      loading_title: Se încarcă
     link_accounts:
       all_already_linked:
         one: "Contul selectat (%{names}) este deja conectat"

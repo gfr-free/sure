@@ -37,9 +37,6 @@ nb:
         help_text: Tilgangsnøkkelen skal være en lang streng som starter med bokstaver og tall
     index:
       title: Sophtron-tilkoblinger
-    loading:
-      loading_message: Laster inn Sophtron-kontoer...
-      loading_title: Laster inn
     link_accounts:
       all_already_linked:
         one: Den valgte kontoen (%{names}) er allerede koblet til

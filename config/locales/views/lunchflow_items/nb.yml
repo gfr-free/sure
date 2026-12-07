@@ -40,9 +40,6 @@ nb:
       success: Lunch Flow-tilkoblingen er fjernet
     index:
       title: Lunch Flow-tilkoblinger
-    loading:
-      loading_message: Laster inn Lunch Flow-kontoer...
-      loading_title: Laster inn
     link_accounts:
       all_already_linked:
         one: Den valgte kontoen (%{names}) er allerede koblet til

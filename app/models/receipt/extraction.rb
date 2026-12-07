@@ -96,7 +96,7 @@ class Receipt::Extraction
   def pdf_text
     return @pdf_text if defined?(@pdf_text)
 
-    @pdf_text = Pdf::TextExtractor.pages(content, max_pages: MAX_PDF_PAGES).map { _1.first(MAX_PAGE_TEXT_LENGTH) }.join("\n")
+    @pdf_text = DocumentFile::TextLayer.pages(content, max_pages: MAX_PDF_PAGES).map { _1.first(MAX_PAGE_TEXT_LENGTH) }.join("\n")
   rescue PDF::Reader::MalformedPDFError, PDF::Reader::UnsupportedFeatureError, PDF::Reader::EncryptedPDFError
     raise Error, "unreadable_pdf"
   end

@@ -21,6 +21,7 @@
 5d30d7f398a90d2c 2 test/models/indexa_capital_account/data_helpers_test.rb test/models/questrade_account/data_helpers_test.rb
 662a92eb5253be7b 2 test/models/trade_import_test.rb test/models/transaction_import_test.rb
 6d05991d75c36785 2 test/models/indexa_capital_account/data_helpers_test.rb test/models/questrade_account/data_helpers_test.rb
+75454024f7867dd3 2 test/models/rule/action_executor/auto_categorize_test.rb test/models/rule/action_executor/auto_detect_merchants_test.rb
 77dccb16808fba25 3 test/models/indexa_capital_account/data_helpers_test.rb test/models/questrade_account/data_helpers_test.rb test/models/redbark_account/data_helpers_test.rb
 88798d5f28c30dc0 3 test/components/provider_item/card_component_test.rb test/components/provider_item/lunchflow_card_component_test.rb test/components/provider_item/mercury_card_component_test.rb
 8e50c8b654922852 3 test/models/indexa_capital_account/data_helpers_test.rb test/models/questrade_account/data_helpers_test.rb test/models/redbark_account/data_helpers_test.rb
@@ -33,6 +34,7 @@ a4c436c70483e409 3 test/models/indexa_capital_account/data_helpers_test.rb test/
 b1bdc9a1c9be9ea4 3 test/models/indexa_capital_account/data_helpers_test.rb test/models/questrade_account/data_helpers_test.rb test/models/redbark_account/data_helpers_test.rb
 b857ddb739a89aab 2 test/models/indexa_capital_account/data_helpers_test.rb test/models/questrade_account/data_helpers_test.rb
 bfe3b41f102f6830 2 test/components/provider_item/mercury_panel_component_test.rb test/components/provider_item/panel_component_test.rb
+cc078e58de1acf2b 2 test/models/rule/action_executor/auto_categorize_test.rb test/models/rule/action_executor/auto_detect_merchants_test.rb
 cda310dce558e85f 2 test/models/snaptrade_data_helpers_test.rb test/models/trading212_data_helpers_test.rb
 ebaffc1ecb4a0e51 3 test/models/indexa_capital_account/data_helpers_test.rb test/models/questrade_account/data_helpers_test.rb test/models/redbark_account/data_helpers_test.rb
 ed63d1bde288d0d4 3 test/controllers/exchange_rates_controller_test.rb test/controllers/transactions_controller_test.rb test/controllers/transfers_controller_test.rb

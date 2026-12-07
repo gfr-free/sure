@@ -31,10 +31,16 @@ fr:
       category: Catégorie
       date: Date
       delete: Supprimer le transfert
+      delete_subtitle:
+        Ceci supprime le transfert. Cela ne supprimera pas les transactions
+        sous-jacentes.
       delete_title: Voulez-vous vraiment supprimer ce transfert ?
       details: Détails
       from: De
       mark_recurring: Marquer comme récurrent
+      mark_recurring_subtitle:
+        Suivez ce transfert comme un modèle récurrent dans
+        le prochain flux et la page récurrente.
       mark_recurring_title: Marquer le transfert comme récurrent
       note_label: Notes
       note_placeholder: Ajoutez une note à ce transfert

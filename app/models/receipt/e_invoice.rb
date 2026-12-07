@@ -59,7 +59,7 @@ class Receipt::EInvoice
     # Tries the embedded XML files, the standard's names first, and stops at
     # the first invoice. Each file is inflated only when its turn comes.
     def from_pdf(content)
-      xml_files = Pdf::EmbeddedFiles.list(content).select { |file| file.name.downcase.end_with?(".xml") }
+      xml_files = DocumentFile::EmbeddedFiles.list(content).select { |file| file.name.downcase.end_with?(".xml") }
       known, others = xml_files.partition { |file| PDF_ATTACHMENT_NAMES.include?(file.name.downcase) }
 
       (known + others).first(MAX_PDF_FILES_TRIED).each do |file|

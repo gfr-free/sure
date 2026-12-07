@@ -120,6 +120,19 @@ class Transfer::InvestmentKindReconcilerTest < ActiveSupport::TestCase
     assert_equal category.id, chosen.outflow_transaction.category_id
   end
 
+  test "gives a plain transfer it makes a contribution the Investment Contributions category, keeping another one" do
+    transfer = create_transfer(from: accounts(:depository), to: accounts(:investment), outflow_kind: "funds_movement")
+    categorized = create_transfer(from: accounts(:depository), to: accounts(:investment), outflow_kind: "funds_movement")
+    categorized.outflow_transaction.update_columns(category_id: categories(:food_and_drink).id)
+
+    result = Transfer::InvestmentKindReconciler.new.run
+
+    assert_equal({ "funds_movement->investment_contribution" => 2 }, result.changed)
+    assert_equal "investment_contribution", transfer.outflow_transaction.reload.kind
+    assert_equal @family.investment_contributions_category, transfer.outflow_transaction.category
+    assert_equal categories(:food_and_drink), categorized.outflow_transaction.reload.category
+  end
+
   private
     def create_transfer(from:, to:, outflow_kind:, inflow_kind: "funds_movement", amount: 100)
       inflow = to.entries.create!(

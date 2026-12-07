@@ -33,6 +33,7 @@ class InvestmentsControllerTest < ActionDispatch::IntegrationTest
 
     assert @account.reload.transfers_count_as_contribution?
     assert_equal "investment_contribution", transfer.outflow_transaction.reload.kind
+    assert_equal @account.family.investment_contributions_category, transfer.outflow_transaction.category
   end
 
   test "edit form renders the contribution toggle only for accounts it applies to" do

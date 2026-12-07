@@ -397,6 +397,9 @@ class Family::DataImporter
         account.cost_basis_method = data["cost_basis_method"] if Account.cost_basis_methods.key?(data["cost_basis_method"])
         # Older exports predate the choice and keep the account's own.
         account.logo_selection = data["logo_selection"] if Account.logo_selections.key?(data["logo_selection"])
+        # Likewise: without a value the account keeps its own.
+        transfers_count_as_contribution = truthy?(data["transfers_count_as_contribution"])
+        account.transfers_count_as_contribution = transfers_count_as_contribution unless transfers_count_as_contribution.nil?
 
         account.save!
 

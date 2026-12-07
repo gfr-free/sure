@@ -79,6 +79,10 @@ jobs:
         with:
           persist-credentials: false
 
+      # ruby-vips loads with the bundle, so the app doesn't boot without libvips.
+      - name: Install packages
+        run: sudo apt-get update && sudo apt-get install --no-install-recommends -y libvips
+
       - name: Set up Ruby
         uses: ruby/setup-ruby@f9c4492e86def3e644ab32a0ef185eda5b0c20d0 # v1.342.0
         with:
@@ -99,4 +103,8 @@ jobs:
         env:
           EVAL_DATASET: ${{ matrix.dataset }}
           EVAL_THRESHOLD: ${{ matrix.threshold }}
+          EVAL_MODEL: ${{ matrix.model || env.EVAL_MODEL }}
+          OPENAI_MODEL: ${{ matrix.model || env.OPENAI_MODEL }}
+          OPENAI_URI_BASE: ${{ !matrix.native_openai && env.OPENAI_URI_BASE || '' }}
+          LLM_CONTEXT_WINDOW: ${{ !matrix.native_openai && env.LLM_CONTEXT_WINDOW || '' }}
         run: bundle exec rake evals:ci_regression

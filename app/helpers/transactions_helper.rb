@@ -485,4 +485,18 @@ module TransactionsHelper
     @transfer_match_visible_account_ids ||= (@accessible_account_ids || accessible_accounts.pluck(:id)).to_set
     Transfer::PendingMatch.new(transaction, visible_account_ids: @transfer_match_visible_account_ids)
   end
+
+  # The outflow and inflow entries of a pending match, for a row that names
+  # both: the list shows one row per pair, so without them the row reads as a
+  # single transaction. Nil when the viewer may not see the other side.
+  def pending_transfer_pair(entry)
+    transaction = entry.entryable
+    return unless transaction.transfer&.pending?
+
+    match = pending_transfer_match(transaction)
+    counterpart = match.counterpart_entry if match.counterpart_visible?
+    return unless counterpart
+
+    match.transfer.outflow_transaction_id == transaction.id ? [ entry, counterpart ] : [ counterpart, entry ]
+  end
 end

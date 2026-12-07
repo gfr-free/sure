@@ -279,6 +279,30 @@ class TransactionsControllerTest < ActionDispatch::IntegrationTest
     assert_select "##{dom_id(inflow.transaction, :transfer_match)} [role=tooltip]", text: /#{Regexp.escape(accounts(:depository).name)}/
   end
 
+  test "index names both sides of a pending transfer match in its one row" do
+    outflow = create_transaction(account: accounts(:depository), name: "Pair outflow", amount: 320, date: Date.current)
+    inflow = create_transaction(account: accounts(:credit_card), name: "Pair inflow", amount: -320, date: 1.day.ago.to_date)
+    Transfer.create!(outflow_transaction: outflow.transaction, inflow_transaction: inflow.transaction, status: "pending")
+
+    get transactions_url
+
+    assert_response :success
+    # The list shows one row per pair; the inflow's own row is left out.
+    assert_select "##{dom_id(inflow)}", count: 0
+    within_row = "##{dom_id(outflow)}"
+    assert_select "#{within_row} a[data-clickable-row-target=link]", text: "Pair outflow ↔ Pair inflow"
+    assert_select "#{within_row} span", text: I18n.t("transactions.transaction.suggested_transfer", from: accounts(:depository).name, to: accounts(:credit_card).name)
+    # Still signed: until it is confirmed the outflow counts as spending.
+    assert_select "#{within_row} p.privacy-sensitive", text: "-$320.00"
+
+    # Once rejected, the row is a single transaction again.
+    outflow.transaction.transfer.reject!
+    get transactions_url
+
+    assert_select "##{dom_id(outflow)} a[data-clickable-row-target=link]", text: "Pair outflow"
+    assert_select "##{dom_id(outflow)}", text: /#{Regexp.escape(accounts(:credit_card).name)}/, count: 0
+  end
+
   test "index does not name or link a pending match's other side in an account the viewer cannot see" do
     # depository is shared with family_member; investment is not.
     outflow = create_transaction(account: accounts(:depository), name: "Private match outflow", amount: 320, date: Date.current)
@@ -295,6 +319,9 @@ class TransactionsControllerTest < ActionDispatch::IntegrationTest
     assert_select "#{match} span[tabindex='0'] [data-testid='transfer-match-pill']", minimum: 1
     assert_select "#{match} span[tabindex='0'][aria-describedby=?]", css_select("#{match} [role=tooltip]").first["id"]
     assert_select match, text: /#{Regexp.escape(accounts(:investment).name)}/, count: 0
+    # The row keeps to its own side: no pair name, no suggested-transfer line.
+    assert_select "##{dom_id(outflow)}", text: /Private match inflow|#{Regexp.escape(accounts(:investment).name)}/, count: 0
+    assert_select "##{dom_id(outflow)} a[data-clickable-row-target=link]", text: "Private match outflow"
   end
 
   test "index gives a pending match on a transfer row no second link to the transfer" do

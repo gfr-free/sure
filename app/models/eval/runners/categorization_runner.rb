@@ -2,6 +2,7 @@ class Eval::Runners::CategorizationRunner < Eval::Runners::Base
   include Eval::Runners::BatchedLlmCalls
 
   protected
+    def feature = :categorize
 
     # Get JSON mode from provider config (optional override)
     # Valid values: "strict", "json_object", "none"
@@ -24,7 +25,7 @@ class Eval::Runners::CategorizationRunner < Eval::Runners::Base
       end
 
       # Get categories from first sample's context (should be shared)
-      # Symbolize keys since Provider::Openai::AutoCategorizer expects symbol keys
+      # The generation builds its prompt and schema from symbol-keyed hashes.
       categories = batch_samples.first.categories_context.map(&:deep_symbolize_keys)
 
       # Determine effective JSON mode for this batch
@@ -44,7 +45,11 @@ class Eval::Runners::CategorizationRunner < Eval::Runners::Base
     end
 
     def record_batch_results(batch_samples, categorizations, per_sample_latency)
-      batch_samples.each do |sample|
+      # A sample the generation skipped has no answer: an error, not a null that could score as right.
+      missing = batch_samples.reject { |sample| categorizations.any? { _1.transaction_id.to_s == sample.id.to_s } }
+      record_batch_errors(missing, "no answer for this sample", per_sample_latency) if missing.any?
+
+      (batch_samples - missing).each do |sample|
         # Find the categorization result for this sample
         categorization = categorizations.find { |c| c.transaction_id.to_s == sample.id.to_s }
         actual_category = categorization&.category_name

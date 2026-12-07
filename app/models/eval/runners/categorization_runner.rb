@@ -1,17 +1,8 @@
 class Eval::Runners::CategorizationRunner < Eval::Runners::Base
+  include Eval::Runners::BatchedLlmCalls
+
   protected
     def feature = :categorize
-
-    def process_samples
-      all_samples = samples.to_a
-      batch_size = Eval::GenerationClient.batch_size_for(provider, feature)
-      log_progress("Processing #{all_samples.size} samples in batches of #{batch_size}")
-
-      all_samples.each_slice(batch_size).with_index do |batch, batch_idx|
-        log_progress("Processing batch #{batch_idx + 1}/#{(all_samples.size.to_f / batch_size).ceil}")
-        process_batch(batch)
-      end
-    end
 
     # Get JSON mode from provider config (optional override)
     # Valid values: "strict", "json_object", "none"
@@ -43,28 +34,13 @@ class Eval::Runners::CategorizationRunner < Eval::Runners::Base
       # and think strict mode is broken, when actually the nulls are expected)
       effective_json_mode = json_mode_for_batch(batch_samples)
 
-      start_time = Time.current
-
-      begin
-        response = provider.auto_categorize(
+      record_batch_call(batch_samples) do
+        provider.auto_categorize(
           transactions: transactions,
           user_categories: categories,
           model: model,
           json_mode: effective_json_mode
         )
-
-        latency_ms = ((Time.current - start_time) * 1000).to_i
-        per_sample_latency = latency_ms / batch_samples.size
-
-        if response.success?
-          record_batch_results(batch_samples, response.data, per_sample_latency)
-        else
-          record_batch_errors(batch_samples, response.error, per_sample_latency)
-        end
-      rescue => e
-        latency_ms = ((Time.current - start_time) * 1000).to_i
-        per_sample_latency = latency_ms / batch_samples.size
-        record_batch_errors(batch_samples, e, per_sample_latency)
       end
     end
 

@@ -66,6 +66,22 @@ existing additional requirement. Passing local checks does not replace the
 [contributor requirement](../../CONTRIBUTING.md#making-a-pull-request) for green
 GitHub checks and an up-to-date branch before requesting review.
 
+## Dead and copied code
+
+Reviewers check, and the architecture tests under `test/architecture/` enforce
+where they can:
+
+- A new public method, partial, Stimulus controller or translation key is used in
+  the same PR. Groundwork for a follow-up PR waits for that PR.
+- Code a change leaves without callers (methods, partials, translations, routes)
+  is removed in the same PR.
+- Copying a method, view block or test is a signal to extract a shared method,
+  partial, component, concern or `test/support` module instead.
+- Some of these tests keep a baseline of existing findings under
+  `test/architecture/baselines/`. Never add to a baseline by hand to get green;
+  after removing findings, regenerate it with `UPDATE_BASELINE=1` as the test
+  explains.
+
 ## System tests in a devcontainer
 
 The [devcontainer configuration](../../.devcontainer/docker-compose.yml) includes

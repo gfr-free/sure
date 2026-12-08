@@ -1632,6 +1632,7 @@ class EnableBankingEntry::ProcessorTest < ActiveSupport::TestCase
     assert_equal rows.map { |r| EnableBankingEntry::Processor.compute_external_id(r) },
                  EnableBankingEntry::Processor.external_ids_for(rows)
   end
+
   test "external_ids_for tells rows sharing a transaction_id without entry_reference apart by date only" do
     rows = [
       { transaction_id: "tid-d", booking_date: "2026-03-05", transaction_amount: { amount: "4.00", currency: "EUR" } },

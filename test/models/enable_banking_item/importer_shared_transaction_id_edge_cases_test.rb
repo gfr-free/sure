@@ -142,7 +142,32 @@ class EnableBankingItem::ImporterSharedTransactionIdEdgeCasesTest < ActiveSuppor
     assert_equal before, eb_entries.order(:amount).pluck(:id, :amount)
   end
 
+  test "an entry under the blank-reference suffix is not handed to a same-amount row on another date" do
+    blank_entry = stored_entry!("enable_banking_tid-x_#{Digest::MD5.hexdigest("")}", "10.00", @today - 9.days)
+
+    sync(booked: [ row("r-a", "3.00", date: @today - 5.days), row(nil, "10.00", date: @today - 2.days) ])
+
+    assert_equal [ BigDecimal("10.00"), @today - 9.days ], [ blank_entry.reload.amount, blank_entry.date ]
+    assert_equal 3, eb_entries.count
+  end
+
+  test "an older plain entry is not rewritten by a reference-less row on its date when a referenced sibling has its own entry" do
+    plain = stored_entry!("enable_banking_tid-x", "50.00", @today - 3.days)
+    stored_entry!("enable_banking_tid-x_#{Digest::MD5.hexdigest("r-a")}", "50.00", @today - 3.days)
+
+    sync(booked: [ row("r-a", "50.00", date: @today - 3.days), row(nil, "12.00", date: @today - 3.days) ])
+
+    assert_equal BigDecimal("50.00"), plain.reload.amount
+  end
+
   private
+
+    def stored_entry!(external_id, amount, date)
+      @account.entries.create!(
+        name: "Laundromat", date: date, amount: BigDecimal(amount), currency: "EUR",
+        source: "enable_banking", external_id: external_id, entryable: Transaction.new
+      )
+    end
 
     def link!(account, suffix)
       item = EnableBankingItem.create!(

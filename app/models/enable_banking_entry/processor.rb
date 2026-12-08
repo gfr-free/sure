@@ -122,8 +122,9 @@ class EnableBankingEntry::Processor
       match_currency = kept.present? || !legacy&.locked?(:currency)
       score = ->(i) { movement_match(legacy, rows[i], account, match_currency: match_currency) }
       other_currency = ->(i) { !match_currency && movement_match(legacy, rows[i], account).zero? ? 1 : 0 }
-      # Without any reference, a row on the plain entry's date is that movement with corrected details.
-      corrects = ->(i) { !kept && legacy && ref[i].empty? && same_date?(legacy, rows[i], account) ? 1 : 0 }
+      # In a group without any reference, a row on the plain entry's date is that movement with corrected details.
+      unreferenced = indexes.all? { |i| ref[i].empty? }
+      corrects = ->(i) { unreferenced && !kept && legacy && same_date?(legacy, rows[i], account) ? 1 : 0 }
       # Rows that already have a suffixed entry never take the plain id; if all do, nobody does (no duplicate).
       owner = free.each_with_index.max_by { |i, pos| [ score[i], corrects[i], other_currency[i], -pos ] }&.first
       # The plain entry stores its row's entry_reference. Without one (older entries): a sibling already has its
@@ -140,16 +141,18 @@ class EnableBankingEntry::Processor
     ids
   end
 
-  # The row an entry stored under MD5("") belongs to: the best match on amount, then
-  # date. None when no row matches either, so an unrelated row never overwrites it.
+  # The row an entry stored under MD5("") belongs to: a row on its date, the best
+  # amount match first. Rows on other dates are other movements, unless the user
+  # locked the entry's date; then an amount match decides. None when nothing
+  # qualifies, so an unrelated row never overwrites it.
   def self.blank_heir(entry, candidates, rows, account)
     return if entry.nil?
 
     scored = candidates.each_with_index.map do |i, pos|
-      [ i, [ movement_match(entry, rows[i], account), same_date?(entry, rows[i], account) ? 1 : 0, -pos ] ]
+      [ i, [ same_date?(entry, rows[i], account) ? 1 : 0, movement_match(entry, rows[i], account), -pos ] ]
     end
     best = scored.max_by(&:last)
-    best.first if best && (best.last[0].positive? || best.last[1].positive?)
+    best.first if best && (best.last[0].positive? || (entry.locked?(:date) && best.last[1].positive?))
   end
 
   def self.same_date?(entry, data, account)

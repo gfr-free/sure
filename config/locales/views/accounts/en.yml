@@ -104,7 +104,7 @@ en:
       enable_category_matcher_label: Enable category matcher
       enable_category_matcher_hint: When enabled, the provider's suggested category is applied to imported transactions. Disable to leave new transactions uncategorized.
       transfers_count_as_contribution_label: Count transfers into this account as investment contributions
-      transfers_count_as_contribution_hint: Transfers into this account count as an investment contribution in budgets and reports. Turn this off for an account that only parks money, so new transfers stay plain transfers. You can still change it for a single transfer.
+      transfers_count_as_contribution_hint: Transfers into this account, and deposits your provider reports as contributions, count as an investment contribution in budgets and reports. Turn this off for an account that only parks money, so they stay plain transfers. You can still change it for a single transfer.
       cost_basis_method_label: Cost basis method
       cost_basis_method_hint: How a sale is matched to the shares it came from. Changing it recalculates past realized gains and the average cost of what you hold. A sale of shares whose cost is unknown shows its gain as unknown.
       cost_basis_methods:

@@ -1044,12 +1044,15 @@ class Account < ApplicationRecord
   end
 
   private
-    # Brings the stored kinds of existing transfers into this account in line
-    # with the new default. Legs whose kind the user chose per transfer are
-    # locked and stay as they are (see Transfer::InvestmentKindReconciler).
+    # Brings the stored kinds of existing transfers into this account, and of
+    # deposits its provider labelled a contribution, in line with the new
+    # default. Legs whose kind the user chose are locked and stay as they are
+    # (see Transfer::InvestmentKindReconciler and
+    # Account::ProviderContributionReconciler).
     def reconcile_incoming_transfer_kinds
       scope = Transfer.joins(inflow_transaction: :entry).where(entries: { account_id: id })
       Transfer::InvestmentKindReconciler.new(scope: scope).run
+      Account::ProviderContributionReconciler.new(self).run
     end
 
     # [date, signed amount in account currency] for each scheduled entry that

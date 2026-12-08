@@ -122,8 +122,10 @@ class EnableBankingEntry::Processor
       match_currency = kept.present? || !legacy&.locked?(:currency)
       score = ->(i) { movement_match(legacy, rows[i], account, match_currency: match_currency) }
       other_currency = ->(i) { !match_currency && movement_match(legacy, rows[i], account).zero? ? 1 : 0 }
+      # Without any reference, a row on the plain entry's date is that movement with corrected details.
+      corrects = ->(i) { !kept && legacy && ref[i].empty? && same_date?(legacy, rows[i], account) ? 1 : 0 }
       # Rows that already have a suffixed entry never take the plain id; if all do, nobody does (no duplicate).
-      owner = free.each_with_index.max_by { |i, pos| [ score[i], other_currency[i], -pos ] }&.first
+      owner = free.each_with_index.max_by { |i, pos| [ score[i], corrects[i], other_currency[i], -pos ] }&.first
       # The plain entry stores its row's entry_reference. Without one (older entries): a sibling already has its
       # own entry, so the plain one is another row's unless its amount matches or was edited.
       owner = free.find { |i| ref[i] == kept } if kept && indexes.any? { |i| ref[i] == kept }
@@ -131,7 +133,7 @@ class EnableBankingEntry::Processor
       # The entry's date is not the bank's when the user locked it or a settled hold froze it: an amount match is then exact.
       own_date = legacy && (legacy.locked?(:date) || legacy.entryable.try(:extra)&.key?("auto_claimed_pending_ids"))
       owner = nil if kept && indexes.none? { |i| ref[i] == kept } && owner && score[owner] < (own_date ? 1 : 2)
-      owner = nil if !kept && owner && legacy && free.size < indexes.size && score[owner].zero? && !legacy.protected_from_sync? && !legacy.locked?(:amount) && !legacy.locked?(:currency)
+      owner = nil if !kept && owner && legacy && free.size < indexes.size && score[owner].zero? && corrects[owner].zero? && !legacy.protected_from_sync? && !legacy.locked?(:amount) && !legacy.locked?(:currency)
       indexes.each { |i| ids[i] = suffixed[i] unless owner && key[i] == key[owner] }
       ids[heir] = blank_id if heir
     end

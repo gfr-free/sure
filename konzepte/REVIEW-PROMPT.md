@@ -24,6 +24,11 @@ MODUS ist einer von:
 AKTION ist {{AKTION}}: "nur-bericht" (keine Code-Änderung) oder "beheben" (Befunde danach umsetzen).
 
 GRUNDHALTUNG
+- Owner-Regel 04.12.2026: Jedes Review ist vollständig, nie oberflächlich, und zwar vor dem ERSTEN
+  Bericht: alle Lektionen L1–L36 plus passende Nachträge einzeln beantwortet, alle Design-Regeln
+  (AGENTS.md, design-system.md), jedes neue oder geänderte Bedienelement per Systemtest wirklich
+  bedient (Klick, Ergebnis in DB und Anzeige), alle Wege und Leser der geänderten Bedeutung.
+  Was nicht geprüft wurde, steht offen im Bericht.
 - Basis ist der vollständige Diff `git diff {{BASE}}...{{HEAD}}`, Zeile für Zeile, Datei für Datei,
   auch Tests, Migrationen, schema.rb, Locales, JS, Views, Doku. Nichts überspringen, nichts aus der
   Dateiliste erraten.

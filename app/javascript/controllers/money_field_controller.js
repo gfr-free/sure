@@ -119,6 +119,8 @@ export default class extends Controller {
     // Enter in the field, which unlike a submit-button click doesn't blur
     // it first.
     this.updateValidity = this.updateValidity.bind(this);
+    this.normalizeDroppedGlyphs = this.normalizeDroppedGlyphs.bind(this);
+    this.amountTarget.addEventListener("input", this.normalizeDroppedGlyphs);
     this.amountTarget.addEventListener("input", this.updateValidity);
     this.updateValidity();
     this.noteRefusedSubmit = this.noteRefusedSubmit.bind(this);
@@ -149,6 +151,7 @@ export default class extends Controller {
   disconnect() {
     this.form?.removeEventListener("formdata", this.canonicalizeForSubmit);
     this.amountTarget.removeEventListener("beforeinput", this.guardSeparator);
+    this.amountTarget.removeEventListener("input", this.normalizeDroppedGlyphs);
     this.amountTarget.removeEventListener("input", this.updateValidity);
     this.amountTarget.removeEventListener("invalid", this.noteRefusedSubmit);
     clearTimeout(this.lookupTimer);
@@ -254,7 +257,9 @@ export default class extends Controller {
       this.#showHint(this.rejectedCharacterHintValue);
       return;
     }
-    if (typedOrDropped && inserted !== raw) {
+    // A drop is left to the browser, which puts the text where it was
+    // dropped; its glyphs are mapped once it is in (normalizeDroppedGlyphs).
+    if (event.inputType === "insertText" && inserted !== raw) {
       event.preventDefault();
       const input = event.target;
       const start = input.selectionStart ?? input.value.length;
@@ -281,6 +286,19 @@ export default class extends Controller {
     this.#showHint(this.secondSeparatorHintValue);
   }
 
+  // Dropped text went in where it was dropped (see guardSeparator); its
+  // operator glyphs (×, ÷, −, x) are now mapped to the operators they mean.
+  // Each glyph is one character, so the cursor stays where it was.
+  normalizeDroppedGlyphs(event) {
+    if (event.inputType !== "insertFromDrop") return;
+    const input = this.amountTarget;
+    const normalized = normalizeOperators(input.value);
+    if (normalized === input.value) return;
+    const { selectionStart, selectionEnd } = input;
+    input.value = normalized;
+    input.setSelectionRange(selectionStart, selectionEnd);
+  }
+
   handleCurrencyChange(e) {
     const selectedCurrency = e.target.value;
     this.updateAmount(selectedCurrency);
@@ -297,10 +315,22 @@ export default class extends Controller {
 
   updateAmount(currency) {
     const requestId = ++this.requestSequence;
-    this.lookupFailed = false;
+    // A submit that waited for the previous lookup was for the form as it was
+    // then; a new switch (another currency, or an account's) supersedes it.
+    this.submitAwaitingLookup = false;
     // A second switch before the first lookup lands keeps the first snapshot:
-    // text typed since then was typed for a new currency all the same.
-    if (!this.switchUnsettled) this.textAtSwitch = this.amountTarget.value;
+    // text typed since then was typed for a new currency all the same. The
+    // snapshot keeps how the text was read when the switch began: after a
+    // failed lookup that is the unhinted reading of text typed since, not the
+    // still-installed currency's.
+    if (!this.switchUnsettled) {
+      // Only text typed after a failed lookup was read without the installed
+      // currency's rules; anything else was read with them. Checked before the
+      // snapshot moves, since it compares with the previous switch's text.
+      this.readAtSwitch = this.lookupFailed && this.#editedSinceSwitch() ? { precision: null, delimiter: "" } : undefined;
+      this.textAtSwitch = this.amountTarget.value;
+    }
+    this.lookupFailed = false;
     this.switchUnsettled = true;
     // Text typed while the lookup is out waits for it (see updateValidity);
     // a lookup that hangs is given up after a while, like one that fails,
@@ -326,7 +356,7 @@ export default class extends Controller {
       const previousPrecision = this.#fieldPrecision();
       const typedDelimiter = typedForNewCurrency
         ? (currencyData.delimiter ?? "")
-        : this.delimiterValue;
+        : (this.readAtSwitch?.delimiter ?? this.delimiterValue);
 
       this.amountTarget.step =
         this.hasStepValue &&
@@ -337,7 +367,9 @@ export default class extends Controller {
 
       const typedPrecision = typedForNewCurrency
         ? this.#fieldPrecision()
-        : previousPrecision;
+        : this.readAtSwitch
+          ? this.readAtSwitch.precision
+          : previousPrecision;
       const rawValue = this.amountTarget.value.trim();
       if (rawValue !== "") {
         const wasUnread = this.#isUnreadAfterCurrencySwitch();
@@ -430,13 +462,30 @@ export default class extends Controller {
     if (!this.submitAwaitingLookup) return;
 
     this.submitAwaitingLookup = false;
+    // Sent only for the form as it was when the user submitted it: another
+    // account or field chosen since needs a submit of its own.
+    if (this.#otherFieldsState() !== this.submitFormState) return;
     if (this.amountTarget.checkValidity()) this.form?.requestSubmit();
   }
 
   // The browser refused a submit; if only because typed text waits for the
   // currency lookup, it is sent once that lands (see #settleTypedText).
   noteRefusedSubmit() {
-    if (this.#typedAwaitingLookup()) this.submitAwaitingLookup = true;
+    if (!this.#typedAwaitingLookup()) return;
+    this.submitAwaitingLookup = true;
+    this.submitFormState = this.#otherFieldsState();
+  }
+
+  // The form's other fields as text, to tell whether anything but the amount
+  // changed between a submit and its replay.
+  #otherFieldsState() {
+    if (!this.form) return "";
+    return Array.from(this.form.elements)
+      .filter((element) => element.name && element !== this.amountTarget)
+      .map((element) =>
+        `${element.name}=${["checkbox", "radio"].includes(element.type) ? element.checked : element.value}`,
+      )
+      .join("&");
   }
 
   // Number inputs silently reject pasted formatted values ("20,000 ",
@@ -455,12 +504,21 @@ export default class extends Controller {
     // lands (see updateAmount). Until then, or until it is edited if that
     // lookup fails, the field is invalid (see updateValidity). Only a paste
     // that replaces the whole amount waits; one into an expression ("100-|")
-    // goes in at the caret now, read without the new currency's separator,
-    // so the expression around it is kept.
-    const field = this.amountTarget;
+    // goes in at the caret now, read with the previous currency's separator
+    // (still the installed one, as for text typed there), so the expression
+    // around it is kept.
+    const input = this.amountTarget;
+    const start = input.selectionStart ?? input.value.length;
+    const end = input.selectionEnd ?? input.value.length;
+    // A field holding an expression ("12.50+4.30", "2*(3+", "(25)") takes a
+    // paste at the cursor or over the selection, wherever that is, the way
+    // typing it would, and so does a paste right after a sign, an operator
+    // or an opening bracket ("-|" + "25" is -25). Only a plain amount with
+    // nothing such before the cursor, or the whole text selected, is replaced.
+    const afterOperator = /[+\-*/×÷−–(]\s*$/.test(input.value.slice(0, start));
     const replacesAll =
-      field.value.slice(0, field.selectionStart ?? 0).trim() === "" &&
-      field.value.slice(field.selectionEnd ?? field.value.length).trim() === "";
+      (start === 0 && end === input.value.length) ||
+      (!this.#holdsExpression(input.value) && !afterOperator);
     if (pending && !this.lookupFailed && replacesAll && this.#pasteReadsBothWays(text)) {
       event.preventDefault();
       this.amountTarget.value = text.trim();
@@ -475,27 +533,17 @@ export default class extends Controller {
     if (!this.pasteHintValue && this.#pasteReadsBothWays(text)) return;
     const read = this.#readOptions();
     const pasted = readAmountPaste(text, {
-      separator: this.#pasteSeparator(),
+      // While a switch loads, a paste into an expression is read with the
+      // previous currency's separator, still the installed one; once that
+      // lookup has failed, with the unhinted rules, as any new paste is.
+      separator: pending && !this.lookupFailed && !replacesAll ? this.separatorValue : this.#pasteSeparator(),
       precision,
       read,
     });
     if (pasted === null) return;
 
     event.preventDefault();
-    const input = this.amountTarget;
-    const start = input.selectionStart ?? input.value.length;
-    const end = input.selectionEnd ?? input.value.length;
-    const before = input.value.slice(0, start).trimEnd();
-    const after = input.value.slice(end).trimStart();
-    // Pasted into an expression being typed, next to an operator or a
-    // bracket ("12.50+|"): inserted at the caret as a plain number, the way
-    // typing it would put it there. Anywhere else (a prefilled amount) the
-    // paste replaces the amount.
-    const joinsExpression =
-      (before !== "" || after !== "") &&
-      (before === "" || /[+\-*/×÷−–(]$/.test(before)) &&
-      (after === "" || /^[+\-*/×÷−–)]/.test(after));
-    if (joinsExpression) {
+    if (!replacesAll) {
       const number = pasted.text ?? submittedAmountText(pasted.value, null, text.trim(), read);
       input.setRangeText(this.#withDecimal(number, pasted.decimal), start, end, "end");
     } else {
@@ -1007,8 +1055,17 @@ export default class extends Controller {
     const expanded = calculatorOpen && this.focused && !this.amountTarget.disabled;
     this.operatorsTarget.toggleAttribute("data-expanded", expanded);
     // On a touch screen the result and hints move into the docked bar while
-    // it is open, and stay in the field while it is closed.
-    this.element.toggleAttribute("data-calculator-open", expanded);
+    // it is open, and stay in the field while it is closed. A result already
+    // on its own line in the field when the bar opens keeps that line's space
+    // ("keep"), so the field does not shrink and grow with the bar; without
+    // one, nothing is reserved ("hide"), so typing in the bar never grows it.
+    if (!expanded) {
+      this.element.removeAttribute("data-calculator-open");
+    } else if (!this.element.hasAttribute("data-calculator-open")) {
+      const shown = this.previewTargets.some((preview) => preview.textContent !== "") ||
+        this.hintTargets.some((hint) => hint.textContent !== "");
+      this.element.setAttribute("data-calculator-open", shown ? "keep" : "hide");
+    }
     if (expanded) this.updateKeyboardInset();
     this.operatorsTarget.inert = !expanded;
     this.amountTarget.placeholder =
@@ -1057,6 +1114,13 @@ export default class extends Controller {
   // being truncated to a default or display precision that would drop a
   // sub-cent price to "0.00". step="any" wins over the precision value for that
   // reason.
+  // An operator after a number or bracket ("12+", "12.50+4.30") or any
+  // bracket: text that is more than one plain amount.
+  #holdsExpression(text) {
+    const normalized = normalizeOperators(text);
+    return /[()]/.test(normalized) || /[\d)]\s*[+\-*/]/.test(normalized);
+  }
+
   #withDecimal(text, decimal) {
     return decimal === "," ? text.replace(".", ",") : text;
   }

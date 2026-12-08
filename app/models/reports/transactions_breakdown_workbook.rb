@@ -21,17 +21,17 @@ class Reports::TransactionsBreakdownWorkbook
     workbook = package.workbook
     @styles = build_styles(workbook)
 
-    workbook.add_worksheet(name: t("sheet_name")) do |sheet|
-      sheet.add_row [ t("title") ], types: [ :string ], style: @styles[:title]
-      sheet.add_row [ t("period", start_date: I18n.l(@start_date, format: :long), end_date: I18n.l(@end_date, format: :long)) ], types: [ :string ]
+    workbook.add_worksheet(name: label("sheet_name")) do |sheet|
+      sheet.add_row [ label("title") ], types: [ :string ], style: @styles[:title]
+      sheet.add_row [ label("period", start_date: I18n.l(@start_date, format: :long), end_date: I18n.l(@end_date, format: :long)) ], types: [ :string ]
       sheet.add_row []
 
-      header = [ t("category") ] + months.map { |month| I18n.l(month, format: "%b %Y") } + [ t("total") ]
+      header = [ label("category") ] + months.map { |month| I18n.l(month, format: "%b %Y") } + [ label("total") ]
       sheet.add_row header, types: Array.new(header.size, :string), style: @styles[:header]
       header_row = sheet.rows.size
 
-      add_section(sheet, t("income"), t("total_income"), @breakdown[:income])
-      add_section(sheet, t("expenses"), t("total_expenses"), @breakdown[:expenses])
+      add_section(sheet, label("income"), label("total_income"), @breakdown[:income])
+      add_section(sheet, label("expenses"), label("total_expenses"), @breakdown[:expenses])
 
       sheet.sheet_view.pane do |pane|
         pane.state = :frozen
@@ -103,7 +103,9 @@ class Reports::TransactionsBreakdownWorkbook
       }
     end
 
-    def t(key, **options)
+    # Not named `t`: i18n-tasks would read `t("period")` as the top-level key
+    # `period` and then report the real `period.*` keys as unused.
+    def label(key, **options)
       I18n.t("reports.transactions_breakdown.workbook.#{key}", **options)
     end
 end

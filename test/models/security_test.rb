@@ -459,6 +459,17 @@ class SecurityTest < ActiveSupport::TestCase
     assert security.offline?
   end
 
+  test "assigning a different price provider clears the first price date and its source" do
+    security = Security.create!(ticker: "RDDT", exchange_operating_mic: "XNYS",
+                                first_provider_price_on: Date.new(2024, 3, 21),
+                                first_provider_price_source: "yahoo_finance")
+
+    security.update!(price_provider: "twelve_data")
+
+    assert_nil security.first_provider_price_on
+    assert_nil security.first_provider_price_source
+  end
+
   # The convert-to-trade picker lists every security in the account. Each
   # asking for the same rate was a lookup per security, and with the rate
   # missing a provider call per security.

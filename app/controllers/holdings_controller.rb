@@ -68,22 +68,43 @@ class HoldingsController < ApplicationController
   end
 
   def remap_security
-    new_security = Security.from_combobox_selection!(params[:security_id]) || Security.resolve_typed_ticker(params[:manual_ticker])
+    new_security = nil
+    account = Account.find(@holding.account_id)
 
-    unless @holding.remappable_to?(new_security)
-      flash[:alert] = t(".security_not_found")
-      redirect_to account_path(@holding.account, tab: "holdings")
+    begin
+      # A typed ticker may need a provider lookup, so it resolves before the
+      # account lock is taken.
+      picked = Security.parse_combobox_id(params[:security_id])[:ticker].present?
+      typed_security = Security.resolve_typed_ticker(params[:manual_ticker]) unless picked
+
+      # Saving the picked security, the remap and the re-materialization
+      # commit together under the account row lock, taken first as a sync and
+      # a lot edit take it, so a failure at any step leaves nothing changed
+      # and the alert below is true.
+      account.with_lock do
+        new_security = Security.from_combobox_selection!(params[:security_id]) || typed_security
+
+        if @holding.remappable_to?(new_security)
+          @holding.remap_security_and_materialize!(new_security)
+        else
+          new_security = nil
+          raise ActiveRecord::Rollback
+        end
+      end
+    rescue StandardError => e
+      Rails.logger.warn("remap_security failed for holding #{@holding.id}: #{e.class}: #{e.message}")
+      Rails.error.report(e, handled: true, context: { holding_id: @holding.id, action: "remap_security" })
+      flash[:alert] = t(".failed")
+      redirect_to_holdings_tab
       return
     end
 
-    @holding.remap_security_and_materialize!(new_security)
-
-    flash[:notice] = t(".success")
-
-    respond_to do |format|
-      format.html { redirect_to account_path(@holding.account, tab: "holdings") }
-      format.turbo_stream { render turbo_stream: turbo_stream.action(:redirect, account_path(@holding.account, tab: "holdings")) }
+    if new_security.nil?
+      flash[:alert] = t(".security_not_found")
+    else
+      flash[:notice] = t(".success")
     end
+    redirect_to_holdings_tab
   end
 
   def sync_prices
@@ -130,22 +151,27 @@ class HoldingsController < ApplicationController
 
     # The reset and the re-materialization of both securities, as a remap
     # re-materializes its target, commit together under the account row lock,
-    # so the lots and holdings each takes back match before the next sync.
+    # so the lots and holdings each takes back match before the next sync,
+    # and a failure at any step rolls both back.
     account = Account.find(@holding.account_id)
-    account.with_lock do
-      @holding.reset_security_to_provider!
-      if reset
-        strategy = account.linked? ? :reverse : :forward
-        Balance::Materializer.new(account, strategy: strategy, security_ids: security_ids).materialize_balances
+    begin
+      account.with_lock do
+        @holding.reset_security_to_provider!
+        if reset
+          strategy = account.linked? ? :reverse : :forward
+          Balance::Materializer.new(account, strategy: strategy, security_ids: security_ids).materialize_balances
+        end
       end
+    rescue StandardError => e
+      Rails.logger.warn("reset_security failed for holding #{@holding.id}: #{e.class}: #{e.message}")
+      Rails.error.report(e, handled: true, context: { holding_id: @holding.id, action: "reset_security" })
+      flash[:alert] = t(".failed")
+      redirect_to_holdings_tab
+      return
     end
 
     flash[:notice] = t(".success")
-
-    respond_to do |format|
-      format.html { redirect_to account_path(@holding.account, tab: "holdings") }
-      format.turbo_stream { render turbo_stream: turbo_stream.action(:redirect, account_path(@holding.account, tab: "holdings")) }
-    end
+    redirect_to_holdings_tab
   end
 
   private
@@ -169,6 +195,20 @@ class HoldingsController < ApplicationController
         }
       end
     end
+
+    # The drawer's forms submit inside its turbo-frame. A plain redirect is
+    # followed in that frame, which the account page doesn't have, so the
+    # drawer shows "Content missing" and the flash never appears. A
+    # turbo-stream request gets a redirect action, which visits the page.
+    def redirect_to_holdings_tab
+      url = account_path(@holding.account, tab: "holdings")
+
+      respond_to do |format|
+        format.html { redirect_to url }
+        format.turbo_stream { render turbo_stream: turbo_stream.action(:redirect, url) }
+      end
+    end
+
     def set_holding
       @holding = Current.family.holdings
                    .joins(:account)

@@ -22,7 +22,9 @@ class Entry::SplitInheritanceTest < ActiveSupport::TestCase
       constants = source.scan(/\bextra\b.*\b([A-Z_]+_KEY)\b/).flatten.uniq
       source.scan(literal).flatten + constants.flat_map { |name| source.scan(/\b#{name}\s*=\s*"([a-z_]+)"/).flatten }
     end
-    keys = (keys + Transaction::PENDING_PROVIDERS).uniq
+    # SnapTrade's card de-duplication names a raw activity row `extra`; its
+    # _copy marker never reaches transactions.extra.
+    keys = (keys + Transaction::PENDING_PROVIDERS).uniq - %w[_copy]
 
     assert_grouped keys, Entry::SplitInheritance::EXTRA_KEYS
   end

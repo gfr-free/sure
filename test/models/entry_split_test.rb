@@ -461,13 +461,16 @@ class EntrySplitTest < ActiveSupport::TestCase
       file: uploaded_file(filename: "statement.csv", content_type: "text/csv")
     )
     reconciled_at = 2.days.ago.change(usec: 0)
-    @entry.update!(reconciled_status: "cleared", reconciled_at: reconciled_at, reconciled_by_statement: statement)
+    @entry.update!(reconciled_status: "cleared", reconciled_at: reconciled_at, reconciled_by_statement: statement,
+                   reconciled_by_import_id: imports(:pdf).id)
 
     parts = @entry.split!([ { name: "Groceries", amount: 70 }, { name: "Household", amount: 30 } ])
 
     assert_equal %w[cleared cleared], parts.map(&:reconciled_status)
     assert_equal [ reconciled_at ] * 2, parts.map { |part| part.reload.reconciled_at }
     assert_equal [ statement.id ] * 2, parts.map(&:reconciled_by_statement_id)
+    # The import that reconciled the parent releases the parts with it.
+    assert_equal [ imports(:pdf).id ] * 2, parts.map(&:reconciled_by_import_id)
   end
 
   test "split parts don't take the parent's provider data, references or edit state" do

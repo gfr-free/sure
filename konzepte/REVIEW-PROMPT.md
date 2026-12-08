@@ -1,6 +1,6 @@
 # Einheitlicher Review-Prompt für Sure
 
-Stand: 01.12.2026, vom Owner freigegebene Fassung (Entscheidungen 15./16.10., Ergänzungen 06.11., 17.11., 24.11. und 01.12.). Gilt für alle Jobs und Threads, die PRs prüfen:
+Stand: 08.12.2026, vom Owner freigegebene Fassung (Entscheidungen 15./16.10., Ergänzungen 06.11., 17.11., 24.11., 01.12. und 08.12.). Gilt für alle Jobs und Threads, die PRs prüfen:
 PR-Check vor jedem PR (Fork und Upstream), Fork-PR-Job (04:20), 05:27-Upstream-Review-Job,
 Review-Lern-Job (Di 07:10, nur Teil D) und einzelne PR-Threads.
 Aufbau: Teil A ist der eigentliche Prompt (Platzhalter in `{{…}}`), Teil B bis D sind Bausteine,
@@ -119,6 +119,11 @@ Für jede Dimension: zutreffend ja/nein; wenn ja, gezielt prüfen. Lektionsnumme
 - Fehlende oder unlesbare Messwerte (nil, false, [], negativ, nicht parsbar) nie als 0 behandeln,
   wenn daraus Schließen, Löschen oder Überschreiben folgt; dann den letzten bekannten Stand behalten
   (Owner-Ok 01.12., upstream PR 4255).
+- Eingaben im Wartezustand (Owner-Ok 08.12., upstream PR 5833, 5939, 6032, 6035, 6151, 6239): Was
+  passiert mit Klick, Enter, Einfügen und Absenden, solange ein Controller lädt, eine Abfrage läuft
+  oder ein Absenden zurückgestellt ist? Nichts darf verloren gehen oder auf einen veralteten Zustand
+  (anderes Konto, alter Kurs) wirken. Kopieren und Einfügen zwischen zwei gleichen Feldern ergibt
+  denselben Wert mit Vorzeichen und Rundung.
 - Datei- und Textformate (Owner 06.11., Anlass upstream 4754): BOM, Leerzeilen am Anfang,
   Felder in Anführungszeichen über mehrere Zeilen, Groß-/Kleinschreibung und Leerzeichen in
   Kopfzeilen, Einstellungen aus einem früheren Schritt (rows_to_skip, Trennzeichen), die das

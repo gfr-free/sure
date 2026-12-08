@@ -96,7 +96,8 @@ class SessionsController < ApplicationController
 
   def destroy
     user = Current.user
-    id_token = session[:id_token_hint]
+    # Cookie sessions issued before the id_token moved to the database still carry it.
+    id_token = @session.id_token_hint.presence || session[:id_token_hint]
     login_provider = session[:sso_login_provider]
 
     # Find the identity for the provider used during login, with fallback to first if session data lost
@@ -326,21 +327,26 @@ class SessionsController < ApplicationController
         return
       end
 
-      # Store id_token and provider for RP-initiated logout. The two move
-      # together: a callback that returns no id_token has to clear the
-      # previous one. Updating the provider while keeping a stale hint makes
-      # #destroy send the token minted by an earlier provider to this
-      # provider's end-session endpoint (CWE-200).
-      id_token = auth.credentials&.id_token
-      session[:id_token_hint] = id_token.presence
+      # Keep provider and id_token for RP-initiated logout. The id_token is
+      # stored in the database on the new Session: with many group claims it
+      # alone can exceed the 4 KB cookie limit of the session store. A cookie
+      # copy from an older release is dropped, so #destroy never sends a token
+      # minted by an earlier provider to this provider's end-session endpoint
+      # (CWE-200).
+      session.delete(:id_token_hint)
       session[:sso_login_provider] = auth.provider
+      id_token = auth.credentials&.id_token.presence
 
       # MFA check: If user has MFA enabled, require verification
       if user.otp_required?
+        session[:pending_id_token_hint] = {
+          "identity_id" => oidc_identity.id,
+          "nonce" => oidc_identity.park_id_token_hint!(id_token)
+        }
         begin_mfa_handoff(user, from_oidc: true)
         redirect_to verify_mfa_path
       else
-        @session = create_session_for(user, preserve_oidc_handoff: true)
+        @session = create_session_for(user, preserve_oidc_handoff: true, id_token_hint: id_token)
         unless @session
           redirect_to new_session_path, alert: t("sessions.openid_connect.failed")
           return

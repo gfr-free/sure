@@ -219,9 +219,23 @@ class MfaController < ApplicationController
       # Set only after a password check: a password change since then ends this sign-in.
       password_fingerprint = session.delete(:mfa_password_fingerprint)
 
-      @session = create_session_for(user, preserve_oidc_handoff: came_from_oidc, password_fingerprint: password_fingerprint)
+      # Taken (and cleared) either way; only an OIDC sign-in hands it on.
+      pending_id_token_hint = take_pending_id_token_hint(user)
+
+      @session = create_session_for(user, preserve_oidc_handoff: came_from_oidc, password_fingerprint: password_fingerprint,
+        id_token_hint: (pending_id_token_hint if came_from_oidc))
       return false unless @session
 
       true
+    end
+
+    # An SSO login that required MFA parked its id_token on the identity (see
+    # SessionsController#openid_connect); move it to the new session so logout
+    # can still end the IdP session.
+    def take_pending_id_token_hint(user)
+      pending = session.delete(:pending_id_token_hint)
+      return unless pending.is_a?(Hash)
+
+      user.oidc_identities.find_by(id: pending["identity_id"])&.claim_pending_id_token_hint!(pending["nonce"])
     end
 end

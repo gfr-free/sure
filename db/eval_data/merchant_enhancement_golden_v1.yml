@@ -410,7 +410,7 @@ samples:
 
   - id: enh_046
     difficulty: hard
-    tags: [bank_text, payment_processor, local, must_be_null]
+    tags: [bank_text, payment_processor, local]
     input:
       name: "SQ *JOES FOOD TRUCK"
     expected:
@@ -418,7 +418,7 @@ samples:
 
   - id: enh_047
     difficulty: hard
-    tags: [bank_text, payment_processor, local, must_be_null]
+    tags: [bank_text, payment_processor, local]
     input:
       name: "SumUp *Cafe am Eck"
     expected:

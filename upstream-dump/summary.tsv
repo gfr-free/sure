@@ -10,7 +10,7 @@ number	head_repo	head_ref	head_sha	base_ref	mergeable	mergeable_state	latest_rev
 3516	gfr-free/sure	pr/transfer-matching-iban-tiebreak	f2121b73e1939c5dd7556219e72291fad1d98463	stack/counterparty-iban-capture	true	clean	chatgpt-codex-connector[bot]=COMMENTED,coderabbitai[bot]=COMMENTED,gfr-free=COMMENTED,jjmata=COMMENTED	
 3518	gfr-free/sure	pr/suggest-missing-transfer-counterpart	75458e5fb58b7f513fb4610c6e320c8305ab9645	stack/transfer-matching-iban-tiebreak	true	clean	chatgpt-codex-connector[bot]=COMMENTED,coderabbitai[bot]=COMMENTED,gfr-free=COMMENTED,jjmata=COMMENTED	
 3573	gfr-free/sure	feat/balance-discrepancy-insight	4a80597b9df944cd020b8e018017d1f0ff7f6b8b	main	true	blocked	chatgpt-codex-connector[bot]=COMMENTED,coderabbitai[bot]=COMMENTED,dgilperez=APPROVED,gfr-free=COMMENTED,jjmata=COMMENTED	
-3994	gfr-free/sure	claude/api-auth-hardening	992df99436d1f5f56f0bf506e706e6b8ed5d9668	main	true	blocked		
+3994	gfr-free/sure	claude/api-auth-hardening	992df99436d1f5f56f0bf506e706e6b8ed5d9668	main	true	blocked	coderabbitai[bot]=COMMENTED	
 4003	gfr-free/sure	feat/unread-transactions	52c260fdfa834149b705a1499e32a2ddfa3e4913	main	true	blocked	coderabbitai[bot]=COMMENTED,gfr-free=COMMENTED	
 4017	gfr-free/sure	feat/account-availability	f130bfd3b27fd7d560d72f549603cbf4f3c5fb35	main	true	blocked	coderabbitai[bot]=COMMENTED,dgilperez=APPROVED,gfr-free=COMMENTED	
 4018	gfr-free/sure	feat/account-subgroups	a372006937bd7f189ddbb7a3058f5113716371b8	main	true	blocked	coderabbitai[bot]=COMMENTED,gfr-free=COMMENTED	ci / test_unit,ci / test_unit (1/2)

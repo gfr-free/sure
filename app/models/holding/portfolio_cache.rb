@@ -21,6 +21,7 @@ class Holding::PortfolioCache
     @account = account
     @use_holdings = use_holdings
     @security_ids = security_ids
+    @prices_at_parity = Set.new
     load_prices
   end
 
@@ -49,7 +50,19 @@ class Holding::PortfolioCache
 
     price_money = Money.new(price.price, price.currency)
 
-    converted_amount = convert_price(price_money, date)
+    begin
+      converted_amount = price_money.exchange_to(account.currency, date: date).amount
+      # A calculated row priced at 1:1 is stored in the account's currency, so
+      # its price converts here at no rate; the row's mark carries over.
+      if price_with_priority.at_parity
+        @prices_at_parity << [ security_id, date, source ]
+      else
+        @prices_at_parity.delete([ security_id, date, source ])
+      end
+    rescue Money::ConversionError
+      converted_amount = convert_at_nearest_stored_rate(price_money, date)
+      @prices_at_parity << [ security_id, date, source ]
+    end
 
     Security::Price.new(
       security_id: security_id,
@@ -57,6 +70,13 @@ class Holding::PortfolioCache
       price: converted_amount,
       currency: account.currency
     )
+  end
+
+  # True when #get_price returned this price unconverted, at 1:1, for want of
+  # a rate. The price it returns is in the account's currency either way, so
+  # this is the only place that knows.
+  def price_at_parity?(security_id, date, source: nil)
+    @prices_at_parity.include?([ security_id, date, source ])
   end
 
   def get_securities
@@ -94,22 +114,26 @@ class Holding::PortfolioCache
   end
 
   private
-    PriceWithPriority = Data.define(:price, :priority, :source)
-
-    # A day with no rate close by takes the nearest stored one, however far,
-    # as ExchangeRate.rates_for does: it is closer to the truth than 1. Only a
-    # currency with no stored rate at all keeps the raw price, because a
+    # No rate close to the date: the nearest stored one, however far, is
+    # closer to the truth than 1, as ExchangeRate.rate_sql already takes it.
+    # The price stays marked, because it is still not the day's own rate, and
+    # ExchangeRate::BalanceRefresh resyncs the account once that rate arrives.
+    # Only a currency with no stored rate at all keeps the raw price: a
     # holding left out would come back as cash wherever cash is derived from
-    # the total balance (see Balance::SyncCache#holdings_value_by_date).
-    def convert_price(price_money, date)
-      price_money.exchange_to(account.currency, date: date).amount
-    rescue Money::ConversionError
+    # the total balance (see Balance::SyncCache#holdings_valuation).
+    def convert_at_nearest_stored_rate(price_money, date)
       @stored_rates ||= {}
       key = [ price_money.currency.iso_code, date ]
       rate = @stored_rates.fetch(key) do
         @stored_rates[key] = ExchangeRate.find_stored_rate(from: key.first, to: account.currency, date: date)&.rate
       end
       rate ? price_money.amount * rate : price_money.amount
+    end
+
+    PriceWithPriority = Data.define(:price, :priority, :source, :at_parity) do
+      def initialize(price:, priority:, source:, at_parity: false)
+        super
+      end
     end
 
     # Only splits the holdings can see: from the account's start date, when
@@ -300,7 +324,8 @@ class Holding::PortfolioCache
                 date: holding.date
               ),
               priority: 3,
-              source: "holding"
+              source: "holding",
+              at_parity: holding.price_at_parity
             )
           end
         else

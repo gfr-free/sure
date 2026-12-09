@@ -10,7 +10,7 @@ number	head_repo	head_ref	head_sha	base_ref	mergeable	mergeable_state	latest_rev
 3516	gfr-free/sure	pr/transfer-matching-iban-tiebreak	f2121b73e1939c5dd7556219e72291fad1d98463	stack/counterparty-iban-capture	true	clean	chatgpt-codex-connector[bot]=COMMENTED,coderabbitai[bot]=COMMENTED,gfr-free=COMMENTED,jjmata=COMMENTED	
 3518	gfr-free/sure	pr/suggest-missing-transfer-counterpart	75458e5fb58b7f513fb4610c6e320c8305ab9645	stack/transfer-matching-iban-tiebreak	true	clean	chatgpt-codex-connector[bot]=COMMENTED,coderabbitai[bot]=COMMENTED,gfr-free=COMMENTED,jjmata=COMMENTED	
 3573	gfr-free/sure	feat/balance-discrepancy-insight	4a80597b9df944cd020b8e018017d1f0ff7f6b8b	main	true	blocked	chatgpt-codex-connector[bot]=COMMENTED,coderabbitai[bot]=COMMENTED,dgilperez=APPROVED,gfr-free=COMMENTED,jjmata=COMMENTED	
-3994	gfr-free/sure	claude/api-auth-hardening	992df99436d1f5f56f0bf506e706e6b8ed5d9668	main	true	blocked	coderabbitai[bot]=COMMENTED	
+3994	gfr-free/sure	claude/api-auth-hardening	992df99436d1f5f56f0bf506e706e6b8ed5d9668	main	true	blocked	coderabbitai[bot]=COMMENTED,gfr-free=COMMENTED	
 4003	gfr-free/sure	feat/unread-transactions	52c260fdfa834149b705a1499e32a2ddfa3e4913	main	true	blocked	coderabbitai[bot]=COMMENTED,gfr-free=COMMENTED	
 4017	gfr-free/sure	feat/account-availability	f130bfd3b27fd7d560d72f549603cbf4f3c5fb35	main	true	blocked	coderabbitai[bot]=COMMENTED,dgilperez=APPROVED,gfr-free=COMMENTED	
 4018	gfr-free/sure	feat/account-subgroups	a372006937bd7f189ddbb7a3058f5113716371b8	main	true	blocked	coderabbitai[bot]=COMMENTED,gfr-free=COMMENTED	ci / test_unit,ci / test_unit (1/2)
@@ -18,7 +18,7 @@ number	head_repo	head_ref	head_sha	base_ref	mergeable	mergeable_state	latest_rev
 4188	gfr-free/sure	claude/project-thread-nhlazm	fab14960efb0a9b476ec6228612a6c39566a004b	main	true	blocked	chatgpt-codex-connector[bot]=COMMENTED,coderabbitai[bot]=COMMENTED,gfr-free=COMMENTED,jjmata=COMMENTED	
 4189	gfr-free/sure	claude/project-thread-w9w1iy	5358a798536dba4e55c9a00216aa6b661d9e3a3a	main	true	blocked	chatgpt-codex-connector[bot]=COMMENTED,coderabbitai[bot]=COMMENTED,gfr-free=COMMENTED	
 4190	gfr-free/sure	fix/password-policy-change-reset	3477dd7c4c5bc8fa375db96ab33ab87abb068c08	main	true	blocked	coderabbitai[bot]=COMMENTED,dgilperez=APPROVED,gfr-free=COMMENTED,jjmata=COMMENTED	
-4209	gfr-free/sure	claude/project-thread-6uo733	805e300ac8760b125265a0daeb04c6dc2548b5c9	main	true	blocked	chatgpt-codex-connector[bot]=COMMENTED,coderabbitai[bot]=COMMENTED,gfr-free=COMMENTED	
+4209	gfr-free/sure	claude/project-thread-6uo733	88cada3a39cbc2dc626c840993cbceff34f5f628	main	true	blocked	chatgpt-codex-connector[bot]=COMMENTED,coderabbitai[bot]=COMMENTED,gfr-free=COMMENTED	
 4216	gfr-free/sure	claude/project-thread-xdkk5w	79f90de93d40c396b8b92a43d54ed394b8de77e2	main	true	blocked	chatgpt-codex-connector[bot]=COMMENTED,coderabbitai[bot]=COMMENTED,gfr-free=COMMENTED	
 4337	gfr-free/sure	feat/holding-price-source	4b760bffbf04a62107bcf755f17ffc4c3156d050	main	true	blocked	coderabbitai[bot]=COMMENTED,gfr-free=COMMENTED	
 4339	gfr-free/sure	claude/project-thread-mvg2x9	8618e0316a579af9f5371570e15c0af325eb23b2	main	true	blocked	chatgpt-codex-connector[bot]=COMMENTED,coderabbitai[bot]=COMMENTED,gfr-free=COMMENTED,jjmata=COMMENTED	

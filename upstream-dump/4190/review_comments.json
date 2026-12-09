@@ -78,7 +78,7 @@
     "node_id": "PRRC_kwDOPRMXr87-UVkK",
     "diff_hunk": "@@ -795,6 +802,28 @@ def skip_password_validation?\n       skip_password_validation == true\n     end\n \n+    # has_secure_password validations: false also drops its 72-byte check, so\n+    # every path that sets a password relies on this one.\n+    def password_within_byte_limit\n+      return unless PasswordPolicy.too_long?(password)\n+\n+      errors.add(:password, :too_long, count: PasswordPolicy::MAX_BYTES)\n+    end\n+\n+    # has_secure_password ignores a blank assignment, so an empty new password\n+    # would otherwise leave the old one in place and still report success.\n+    def password_meets_complexity_requirements",
     "path": "app/models/user.rb",
-    "commit_id": "e3dd93602fa5f96eec754f8c7a6014baa787a309",
+    "commit_id": "3477dd7c4c5bc8fa375db96ab33ab87abb068c08",
     "original_commit_id": "6b9da90746cca13587724dce0825b2042596187d",
     "user": {
       "login": "jjmata",
@@ -223,7 +223,7 @@
     "node_id": "PRRC_kwDOPRMXr87-YUPU",
     "diff_hunk": "@@ -795,6 +802,28 @@ def skip_password_validation?\n       skip_password_validation == true\n     end\n \n+    # has_secure_password validations: false also drops its 72-byte check, so\n+    # every path that sets a password relies on this one.\n+    def password_within_byte_limit\n+      return unless PasswordPolicy.too_long?(password)\n+\n+      errors.add(:password, :too_long, count: PasswordPolicy::MAX_BYTES)\n+    end\n+\n+    # has_secure_password ignores a blank assignment, so an empty new password\n+    # would otherwise leave the old one in place and still report success.\n+    def password_meets_complexity_requirements",
     "path": "app/models/user.rb",
-    "commit_id": "e3dd93602fa5f96eec754f8c7a6014baa787a309",
+    "commit_id": "3477dd7c4c5bc8fa375db96ab33ab87abb068c08",
     "original_commit_id": "6b9da90746cca13587724dce0825b2042596187d",
     "user": {
       "login": "gfr-free",

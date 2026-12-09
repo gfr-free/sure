@@ -18,7 +18,7 @@
 class Portfolio::Performance
   # Bumped whenever the meaning of a cached figure changes, so warm caches stop
   # serving the old interpretation under the same name.
-  CACHE_VERSION = "v19".freeze
+  CACHE_VERSION = "v20".freeze
 
   # The balance rows are calendar daily, so the series includes weekends and
   # holidays as structural zeros. Annualising that by the trading-day convention
@@ -171,6 +171,13 @@ class Portfolio::Performance
     metrics[:rate_missing]
   end
 
+  # True when part of the period was valued at the nearest stored exchange
+  # rate instead of the day's own. The figures are shown; the UI says they are
+  # approximate until a sync recomputes them.
+  def rate_approximate?
+    metrics[:rate_approximate]
+  end
+
   # Days that contribute no return: a zero or negative denominator, or a
   # journal the series could not value (Portfolio::DailyReturns::Row#unvalued_journal).
   def suppressed_dates
@@ -303,6 +310,7 @@ class Portfolio::Performance
         # The rule #money_weighted_supported? applies to each account.
         flows_known: return_scopes.values.all? { |scope| scope.balance_days.zero? || scope.supports_money_weighted_return? },
         rate_missing: rate_missing,
+        rate_approximate: daily_returns.rate_approximate?,
         suppressed_dates: rows.select(&:suppressed).map(&:date),
         day_count: rows.size
       }

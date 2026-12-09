@@ -19,12 +19,16 @@
       place in the series, so it is an omission for the chained TWR only.
       Volatility still counts it as an observation of zero and its flows still
       enter the money-weighted series. %>
-  <% if performance.rate_missing? || performance.suppressed_dates.any? %>
+  <% if performance.rate_missing? || performance.rate_approximate? || performance.suppressed_dates.any? %>
     <div class="px-4">
       <%= render DS::Alert.new(title: t("portfolios.performance.incomplete_title"), variant: :warning) do %>
         <ul class="text-xs text-secondary space-y-1">
           <% if performance.rate_missing? %>
             <li><%= t("portfolios.performance.rate_missing") %></li>
+          <% end %>
+          <%# Withheld figures are not approximate ones, so a missing rate's note stands alone. %>
+          <% if performance.rate_approximate? && !performance.rate_missing? %>
+            <li><%= t("portfolios.performance.rate_approximate") %></li>
           <% end %>
           <% if performance.suppressed_dates.any? %>
             <li><%= t("portfolios.performance.suppressed_days", count: performance.suppressed_dates.count) %></li>

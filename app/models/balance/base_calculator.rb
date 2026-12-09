@@ -72,10 +72,12 @@ class Balance::BaseCalculator
     end
 
     # Cash taken from a total is the total less that day's holdings, so a
-    # holding valued at 1:1 there skews the cash too, and every day carried on
-    # from it, until the next total resets it (see #build_balance).
+    # holding valued at 1:1 or at an approximate rate there skews the cash
+    # too, and every day carried on from it, until the next total resets it
+    # (see #build_balance).
     def derive_cash_balance_on_date_from_total(total_balance:, date:)
       @cash_at_parity = account.balance_type == :investment && sync_cache.holdings_valued_at_parity?(date)
+      @cash_at_approximate_rate = account.balance_type == :investment && sync_cache.holdings_valued_at_approximate_rate?(date)
 
       if account.balance_type == :investment
         total_balance - holdings_value_for_date(date)
@@ -211,7 +213,9 @@ class Balance::BaseCalculator
         non_cash_adjustments: args[:non_cash_adjustments] || 0,
         net_market_flows: args[:net_market_flows] || 0,
         flows_factor: flows_factor,
-        holdings_valued_at_parity: account.balance_type == :investment && (sync_cache.holdings_valued_at_parity?(date) || @cash_at_parity == true)
+        holdings_valued_at_parity: account.balance_type == :investment && (sync_cache.holdings_valued_at_parity?(date) || @cash_at_parity == true),
+        holdings_valued_at_approximate_rate: account.balance_type == :investment &&
+          (sync_cache.holdings_valued_at_approximate_rate?(date) || @cash_at_approximate_rate == true)
       )
     end
 end

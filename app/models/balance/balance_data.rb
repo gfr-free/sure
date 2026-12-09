@@ -5,11 +5,12 @@ Balance::BalanceData = Struct.new(
   :non_cash_inflows, :non_cash_outflows,
   :cash_adjustments, :non_cash_adjustments,
   :net_market_flows, :flows_factor,
-  :holdings_valued_at_parity,
+  :holdings_valued_at_parity, :holdings_valued_at_approximate_rate,
   keyword_init: true
 ) do
-  # False unless the calculator says a holding was valued at 1:1.
-  def initialize(holdings_valued_at_parity: false, **attributes)
+  # False unless the calculator says a holding was valued at 1:1, or at the
+  # nearest stored rate for want of the day's own.
+  def initialize(holdings_valued_at_parity: false, holdings_valued_at_approximate_rate: false, **attributes)
     super
   end
 end

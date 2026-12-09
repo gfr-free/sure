@@ -99,107 +99,6 @@ class InvestmentFlowStatementTest < ActiveSupport::TestCase
     assert_equal Money.new(0, "USD"), totals.contributions
   end
 
-  test "money moved from a locked deposit into a brokerage account is not a contribution" do
-    family = families(:dylan_family)
-    period = Period.custom(start_date: Date.current, end_date: Date.current)
-    term_deposit = family.accounts.create!(
-      name: "Term deposit", balance: 0, currency: "USD",
-      accountable: Depository.new(subtype: "cd"), available_on: 1.year.from_now.to_date
-    )
-
-    inflow = accounts(:investment).entries.create!(
-      name: "Contribution", amount: -400, date: Date.current, currency: "USD",
-      entryable: Transaction.new(kind: "funds_movement", investment_activity_label: "Contribution")
-    )
-    outflow = term_deposit.entries.create!(
-      name: "To brokerage", amount: 400, date: Date.current, currency: "USD",
-      entryable: Transaction.new(kind: "funds_movement")
-    )
-    Transfer.create!(inflow_transaction: inflow.transaction, outflow_transaction: outflow.transaction, status: "confirmed")
-
-    totals = InvestmentFlowStatement.new(family).period_totals(period: period)
-    assert_equal Money.new(0, "USD"), totals.contributions
-  end
-
-  test "money moved from a matured deposit into a brokerage account is not a contribution" do
-    family = families(:dylan_family)
-    period = Period.custom(start_date: Date.current, end_date: Date.current)
-    matured = family.accounts.create!(
-      name: "Matured deposit", balance: 0, currency: "USD",
-      accountable: Depository.new(subtype: "cd"), available_on: 1.month.ago.to_date
-    )
-
-    inflow = accounts(:investment).entries.create!(
-      name: "Contribution", amount: -400, date: Date.current, currency: "USD",
-      entryable: Transaction.new(kind: "funds_movement", investment_activity_label: "Contribution")
-    )
-    outflow = matured.entries.create!(
-      name: "To brokerage", amount: 400, date: Date.current, currency: "USD",
-      entryable: Transaction.new(kind: "funds_movement")
-    )
-    Transfer.create!(inflow_transaction: inflow.transaction, outflow_transaction: outflow.transaction, status: "confirmed")
-
-    totals = InvestmentFlowStatement.new(family).period_totals(period: period)
-    assert_equal Money.new(0, "USD"), totals.contributions
-  end
-
-  test "movements between investment and crypto accounts are not contributions" do
-    family = families(:dylan_family)
-    period = Period.custom(start_date: Date.current, end_date: Date.current)
-
-    inflow = create_matched_contribution(family, from: accounts(:crypto), to: accounts(:investment))
-    assert_equal "funds_movement", inflow.transaction.kind
-
-    totals = InvestmentFlowStatement.new(family).period_totals(period: period)
-    assert_equal Money.new(0, "USD"), totals.contributions
-  end
-
-  test "a matched contribution respects the viewer's account visibility" do
-    family = families(:dylan_family)
-    period = Period.custom(start_date: Date.current, end_date: Date.current)
-    create_matched_contribution(family, from: accounts(:depository), to: accounts(:investment))
-
-    member = users(:family_member)
-    assert_not family.accounts.included_in_finances_for(member).include?(accounts(:investment))
-
-    assert_equal Money.new(250, "USD"), InvestmentFlowStatement.new(family).period_totals(period: period).contributions
-    assert_equal Money.new(0, "USD"), InvestmentFlowStatement.new(family, user: member).period_totals(period: period).contributions
-  end
-
-  test "period totals convert foreign currency flows to the family currency" do
-    @family.update!(currency: "GBP")
-    period = Period.custom(start_date: Date.new(2026, 3, 1), end_date: Date.new(2026, 3, 31))
-
-    ExchangeRate.create!(from_currency: "USD", to_currency: "GBP", date: Date.new(2026, 3, 5), rate: 0.8)
-    ExchangeRate.create!(from_currency: "SEK", to_currency: "GBP", date: Date.new(2026, 3, 1), rate: 0.075)
-
-    create_flow(label: "Contribution", amount: -100, date: Date.new(2026, 3, 5), currency: "GBP")
-    create_flow(label: "Contribution", amount: -100, date: Date.new(2026, 3, 5), currency: "USD")
-    create_flow(label: "Contribution", amount: -1000, date: Date.new(2026, 3, 10), currency: "SEK")
-    create_flow(label: "Withdrawal", amount: 50, date: Date.new(2026, 3, 5), currency: "USD")
-
-    totals = InvestmentFlowStatement.new(@family, user: @user).period_totals(period: period)
-
-    assert_equal Money.new(255, "GBP"), totals.contributions
-    assert_equal Money.new(40, "GBP"), totals.withdrawals
-    assert_equal Money.new(215, "GBP"), totals.net_flow
-  end
-
-  test "period totals omit foreign currency flows without a stored exchange rate" do
-    @family.update!(currency: "GBP")
-    period = Period.custom(start_date: Date.new(2026, 4, 1), end_date: Date.new(2026, 4, 30))
-
-    create_flow(label: "Contribution", amount: -100, date: Date.new(2026, 4, 5), currency: "GBP")
-    create_flow(label: "Contribution", amount: -10000, date: Date.new(2026, 4, 5), currency: "JPY")
-    create_flow(label: "Withdrawal", amount: 5000, date: Date.new(2026, 4, 5), currency: "JPY")
-
-    totals = InvestmentFlowStatement.new(@family, user: @user).period_totals(period: period)
-
-    assert_equal Money.new(100, "GBP"), totals.contributions
-    assert_equal Money.new(0, "GBP"), totals.withdrawals
-    assert_equal Money.new(100, "GBP"), totals.net_flow
-  end
-
   test "a split contribution counts once" do
     period = Period.custom(start_date: Date.current.beginning_of_month, end_date: Date.current.end_of_month)
     contribution = create_flow(label: "Contribution", amount: -100, date: period.start_date)
@@ -302,6 +201,107 @@ class InvestmentFlowStatementTest < ActiveSupport::TestCase
 
     totals = InvestmentFlowStatement.new(family).period_totals(period: period)
     assert_equal Money.new(250, "USD"), totals.contributions
+  end
+
+  test "money moved from a locked deposit into a brokerage account is not a contribution" do
+    family = families(:dylan_family)
+    period = Period.custom(start_date: Date.current, end_date: Date.current)
+    term_deposit = family.accounts.create!(
+      name: "Term deposit", balance: 0, currency: "USD",
+      accountable: Depository.new(subtype: "cd"), available_on: 1.year.from_now.to_date
+    )
+
+    inflow = accounts(:investment).entries.create!(
+      name: "Contribution", amount: -400, date: Date.current, currency: "USD",
+      entryable: Transaction.new(kind: "funds_movement", investment_activity_label: "Contribution")
+    )
+    outflow = term_deposit.entries.create!(
+      name: "To brokerage", amount: 400, date: Date.current, currency: "USD",
+      entryable: Transaction.new(kind: "funds_movement")
+    )
+    Transfer.create!(inflow_transaction: inflow.transaction, outflow_transaction: outflow.transaction, status: "confirmed")
+
+    totals = InvestmentFlowStatement.new(family).period_totals(period: period)
+    assert_equal Money.new(0, "USD"), totals.contributions
+  end
+
+  test "money moved from a matured deposit into a brokerage account is not a contribution" do
+    family = families(:dylan_family)
+    period = Period.custom(start_date: Date.current, end_date: Date.current)
+    matured = family.accounts.create!(
+      name: "Matured deposit", balance: 0, currency: "USD",
+      accountable: Depository.new(subtype: "cd"), available_on: 1.month.ago.to_date
+    )
+
+    inflow = accounts(:investment).entries.create!(
+      name: "Contribution", amount: -400, date: Date.current, currency: "USD",
+      entryable: Transaction.new(kind: "funds_movement", investment_activity_label: "Contribution")
+    )
+    outflow = matured.entries.create!(
+      name: "To brokerage", amount: 400, date: Date.current, currency: "USD",
+      entryable: Transaction.new(kind: "funds_movement")
+    )
+    Transfer.create!(inflow_transaction: inflow.transaction, outflow_transaction: outflow.transaction, status: "confirmed")
+
+    totals = InvestmentFlowStatement.new(family).period_totals(period: period)
+    assert_equal Money.new(0, "USD"), totals.contributions
+  end
+
+  test "movements between investment and crypto accounts are not contributions" do
+    family = families(:dylan_family)
+    period = Period.custom(start_date: Date.current, end_date: Date.current)
+
+    inflow = create_matched_contribution(family, from: accounts(:crypto), to: accounts(:investment))
+    assert_equal "funds_movement", inflow.transaction.kind
+
+    totals = InvestmentFlowStatement.new(family).period_totals(period: period)
+    assert_equal Money.new(0, "USD"), totals.contributions
+  end
+
+  test "a matched contribution respects the viewer's account visibility" do
+    family = families(:dylan_family)
+    period = Period.custom(start_date: Date.current, end_date: Date.current)
+    create_matched_contribution(family, from: accounts(:depository), to: accounts(:investment))
+
+    member = users(:family_member)
+    assert_not family.accounts.included_in_finances_for(member).include?(accounts(:investment))
+
+    assert_equal Money.new(250, "USD"), InvestmentFlowStatement.new(family).period_totals(period: period).contributions
+    assert_equal Money.new(0, "USD"), InvestmentFlowStatement.new(family, user: member).period_totals(period: period).contributions
+  end
+
+  test "period totals convert foreign currency flows to the family currency" do
+    @family.update!(currency: "GBP")
+    period = Period.custom(start_date: Date.new(2026, 3, 1), end_date: Date.new(2026, 3, 31))
+
+    ExchangeRate.create!(from_currency: "USD", to_currency: "GBP", date: Date.new(2026, 3, 5), rate: 0.8)
+    ExchangeRate.create!(from_currency: "SEK", to_currency: "GBP", date: Date.new(2026, 3, 1), rate: 0.075)
+
+    create_flow(label: "Contribution", amount: -100, date: Date.new(2026, 3, 5), currency: "GBP")
+    create_flow(label: "Contribution", amount: -100, date: Date.new(2026, 3, 5), currency: "USD")
+    create_flow(label: "Contribution", amount: -1000, date: Date.new(2026, 3, 10), currency: "SEK")
+    create_flow(label: "Withdrawal", amount: 50, date: Date.new(2026, 3, 5), currency: "USD")
+
+    totals = InvestmentFlowStatement.new(@family, user: @user).period_totals(period: period)
+
+    assert_equal Money.new(255, "GBP"), totals.contributions
+    assert_equal Money.new(40, "GBP"), totals.withdrawals
+    assert_equal Money.new(215, "GBP"), totals.net_flow
+  end
+
+  test "period totals omit foreign currency flows without a stored exchange rate" do
+    @family.update!(currency: "GBP")
+    period = Period.custom(start_date: Date.new(2026, 4, 1), end_date: Date.new(2026, 4, 30))
+
+    create_flow(label: "Contribution", amount: -100, date: Date.new(2026, 4, 5), currency: "GBP")
+    create_flow(label: "Contribution", amount: -10000, date: Date.new(2026, 4, 5), currency: "JPY")
+    create_flow(label: "Withdrawal", amount: 5000, date: Date.new(2026, 4, 5), currency: "JPY")
+
+    totals = InvestmentFlowStatement.new(@family, user: @user).period_totals(period: period)
+
+    assert_equal Money.new(100, "GBP"), totals.contributions
+    assert_equal Money.new(0, "GBP"), totals.withdrawals
+    assert_equal Money.new(100, "GBP"), totals.net_flow
   end
 
   private

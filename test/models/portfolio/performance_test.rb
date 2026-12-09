@@ -204,6 +204,20 @@ class Portfolio::PerformanceTest < ActiveSupport::TestCase
     assert_in_delta 0.1, unflagged.twr.to_f, 0.000001
   end
 
+  # A balance valued at the nearest stored rate is approximate: the ratios are
+  # shown, and the UI says they are approximate.
+  test "ratios are shown and reported approximate when a balance was valued at an approximate rate" do
+    lay_balance account: @account, date: @day_one, opening: 1_000, closing: 1_000
+    lay_balance account: @account, date: @day_two, opening: 1_000, closing: 1_100, market_flow: 100,
+                holdings_valued_at_approximate_rate: true
+
+    result = performance(account_ids: [ @account.id ])
+
+    assert result.rate_approximate?
+    assert_not result.rate_missing?
+    assert_in_delta 0.1, result.twr.to_f, 0.000001
+  end
+
   # A caller that builds a Performance only to read index_series must not pay
   # for income. Income carries a by-security read of its own, so if it rode
   # along in the shared metrics every such caller would run it for a figure it

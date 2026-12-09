@@ -31,7 +31,8 @@ class Portfolio::DailyReturns
     :date, :value_open, :value_close, :external_flow, :composition_flow,
     :income, :fees, :market, :revaluations, :fx_effect,
     :rate_missing, :suppressed, :unvalued_journal,
-    :contribution_rate_missing, :contribution_journal_unpriced
+    :contribution_rate_missing, :contribution_journal_unpriced,
+    :rate_approximate
   ) do
     # unvalued_journal says WHY a day is suppressed when the reason is a
     # journal the series could not value, as opposed to a non-positive
@@ -43,7 +44,11 @@ class Portfolio::DailyReturns
     # deposits and withdrawals external_flow counts: a reader of net
     # contributions is not short of anything when an internal move, a
     # dividend or a fee could not be valued.
-    def initialize(unvalued_journal: false, contribution_rate_missing: false, contribution_journal_unpriced: false, **fields)
+    #
+    # rate_approximate says a balance behind the day was valued at the nearest
+    # stored exchange rate, not the day's own. The figures stand, unlike a
+    # missing rate's.
+    def initialize(unvalued_journal: false, contribution_rate_missing: false, contribution_journal_unpriced: false, rate_approximate: false, **fields)
       super
     end
 
@@ -165,7 +170,8 @@ class Portfolio::DailyReturns
           suppressed: !denominator.positive? || raw["journal_unpriced"] == true,
           unvalued_journal: raw["journal_unpriced"] == true,
           contribution_rate_missing: raw["contribution_rate_missing"] == true,
-          contribution_journal_unpriced: raw["contribution_journal_unpriced"] == true
+          contribution_journal_unpriced: raw["contribution_journal_unpriced"] == true,
+          rate_approximate: raw["rate_approximate"] == true
         )
       end
     end
@@ -198,6 +204,13 @@ class Portfolio::DailyReturns
   # any figure, and must not blank the whole portfolio's performance.
   def rate_missing?
     rows.any?(&:rate_missing)
+  end
+
+  # True when a balance behind a day was valued at the nearest stored rate
+  # rather than the day's own. The figures are still computed; the UI says
+  # they are approximate.
+  def rate_approximate?
+    rows.any?(&:rate_approximate)
   end
 
   def any?
@@ -426,12 +439,13 @@ class Portfolio::DailyReturns
             (sa.active_until_date + 1)::date AS date,
             COALESCE(SUM(lb.end_balance * lb.flows_factor * er.rate), 0) AS departed_value,
             COALESCE(BOOL_OR(lb.holdings_valued_at_parity), false) AS departed_at_parity,
+            COALESCE(BOOL_OR(lb.holdings_valued_at_approximate_rate), false) AS departed_at_approximate_rate,
             -- composition_flow moves the net contributions line, so a value
             -- carried out at no rate leaves that line short on this day.
             BOOL_OR(lb.end_balance <> 0 AND sa.currency <> :target_currency AND er.rate IS NULL) AS departure_rate_missing
           FROM scoped_accounts sa
           LEFT JOIN LATERAL (
-            SELECT b.end_balance, b.flows_factor, b.holdings_valued_at_parity
+            SELECT b.end_balance, b.flows_factor, b.holdings_valued_at_parity, b.holdings_valued_at_approximate_rate
             FROM balances b
             WHERE b.account_id = sa.id
               AND b.currency = sa.currency
@@ -490,10 +504,10 @@ class Portfolio::DailyReturns
         -- The row before the period each account opens it at, read once; see
         -- holdings_at_parity below.
         opening_rows AS (
-          SELECT sa.id AS account_id, ob.holdings_valued_at_parity
+          SELECT sa.id AS account_id, ob.holdings_valued_at_parity, ob.holdings_valued_at_approximate_rate
           FROM scoped_accounts sa
           JOIN LATERAL (
-            SELECT b.holdings_valued_at_parity
+            SELECT b.holdings_valued_at_parity, b.holdings_valued_at_approximate_rate
             FROM balances b
             WHERE b.account_id = sa.id
               AND b.currency = sa.currency
@@ -551,12 +565,17 @@ class Portfolio::DailyReturns
             -- when that row is dated that day, the row before it (ob), whose
             -- close the day opens at; a carried row is its own opening. Later
             -- days open at the previous day's close, which flagged that day.
-            BOOL_OR(lb.holdings_valued_at_parity OR ob.holdings_valued_at_parity) AS holdings_at_parity
+            BOOL_OR(lb.holdings_valued_at_parity OR ob.holdings_valued_at_parity) AS holdings_at_parity,
+            -- The same rows, valued at the nearest stored rate for want of the
+            -- day's own (Balance::SyncCache#holdings_valued_at_approximate_rate?).
+            -- Unlike a 1:1 value this withholds nothing; it is reported beside it.
+            BOOL_OR(lb.holdings_valued_at_approximate_rate OR ob.holdings_valued_at_approximate_rate) AS holdings_at_approximate_rate
           FROM dates d
           LEFT JOIN scoped_accounts sa
             ON sa.active_until_date IS NULL OR d.date <= sa.active_until_date
           LEFT JOIN LATERAL (
-            SELECT b.date, b.end_balance, b.start_balance, b.flows_factor, b.holdings_valued_at_parity
+            SELECT b.date, b.end_balance, b.start_balance, b.flows_factor, b.holdings_valued_at_parity,
+                   b.holdings_valued_at_approximate_rate
             FROM balances b
             WHERE b.account_id = sa.id
               AND b.currency = sa.currency
@@ -1073,11 +1092,12 @@ class Portfolio::DailyReturns
             -- that opened is unknown. Kept apart from opening_rate_missing,
             -- which rate_missing already has from holdings_at_parity.
             BOOL_OR(fb.holdings_valued_at_parity) AS opening_at_parity,
+            BOOL_OR(fb.holdings_valued_at_approximate_rate) AS opening_at_approximate_rate,
             BOOL_OR(COALESCE(fa.traded_unpriced, false)) AS opening_journal_unpriced
           FROM scoped_accounts sa
           JOIN LATERAL (
             SELECT b.date, b.start_non_cash_balance, b.non_cash_inflows, b.non_cash_outflows, b.net_market_flows, b.flows_factor,
-                   b.holdings_valued_at_parity
+                   b.holdings_valued_at_parity, b.holdings_valued_at_approximate_rate
             FROM balances b
             WHERE b.account_id = sa.id
               AND b.currency = sa.currency
@@ -1120,6 +1140,10 @@ class Portfolio::DailyReturns
           (b.rate_missing OR COALESCE(f.flow_rate_missing, false) OR COALESCE(cj.carry_rate_missing, false)
            OR COALESCE(b.holdings_at_parity, false) OR COALESCE(dep.departed_at_parity, false)
            OR COALESCE(o.opening_rate_missing, false)) AS rate_missing,
+          -- Valued at the nearest stored rate, not the day's own: the figures
+          -- stand, but are approximate until a sync recomputes them.
+          (COALESCE(b.holdings_at_approximate_rate, false) OR COALESCE(dep.departed_at_approximate_rate, false)
+           OR COALESCE(o.opening_at_approximate_rate, false)) AS rate_approximate,
           -- Only the deposits and withdrawals external_flow counts. A carry
           -- settles external journals alone, so its missing rate is one; of
           -- what else it repriced from zero, only the external journals' own

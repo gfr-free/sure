@@ -22,6 +22,7 @@ class Holding::PortfolioCache
     @use_holdings = use_holdings
     @security_ids = security_ids
     @prices_at_parity = Set.new
+    @prices_at_approximate_rate = Set.new
     load_prices
   end
 
@@ -50,18 +51,25 @@ class Holding::PortfolioCache
 
     price_money = Money.new(price.price, price.currency)
 
+    key = [ security_id, date, source ]
+
     begin
       converted_amount = price_money.exchange_to(account.currency, date: date).amount
-      # A calculated row priced at 1:1 is stored in the account's currency, so
-      # its price converts here at no rate; the row's mark carries over.
-      if price_with_priority.at_parity
-        @prices_at_parity << [ security_id, date, source ]
-      else
-        @prices_at_parity.delete([ security_id, date, source ])
-      end
+      # A calculated row priced at 1:1 or at an approximate rate is stored in
+      # the account's currency, so its price converts here at no rate; the
+      # row's marks carry over.
+      mark_price(key, at_parity: price_with_priority.at_parity, at_approximate_rate: price_with_priority.at_approximate_rate)
     rescue Money::ConversionError
-      converted_amount = convert_at_nearest_stored_rate(price_money, date)
-      @prices_at_parity << [ security_id, date, source ]
+      # No rate close to the date. The nearest stored one, however far, is
+      # closer to the truth than 1, as ExchangeRate.rate_sql already takes it,
+      # but it is still not the day's own rate, so the price is marked as
+      # approximate; ExchangeRate::BalanceRefresh resyncs the account once that
+      # rate arrives. Only a currency with no stored rate at all keeps the raw
+      # price at 1:1: a holding left out would come back as cash wherever cash
+      # is derived from the total balance (see Balance::SyncCache#holdings_valuation).
+      rate = nearest_stored_rate(price_money.currency.iso_code, date)
+      converted_amount = rate ? price_money.amount * rate : price_money.amount
+      mark_price(key, at_parity: rate.nil?, at_approximate_rate: rate.present?)
     end
 
     Security::Price.new(
@@ -77,6 +85,12 @@ class Holding::PortfolioCache
   # this is the only place that knows.
   def price_at_parity?(security_id, date, source: nil)
     @prices_at_parity.include?([ security_id, date, source ])
+  end
+
+  # True when #get_price converted this price at the nearest stored rate,
+  # not the day's own, because none was stored close to its date.
+  def price_at_approximate_rate?(security_id, date, source: nil)
+    @prices_at_approximate_rate.include?([ security_id, date, source ])
   end
 
   def get_securities
@@ -114,24 +128,21 @@ class Holding::PortfolioCache
   end
 
   private
-    # No rate close to the date: the nearest stored one, however far, is
-    # closer to the truth than 1, as ExchangeRate.rate_sql already takes it.
-    # The price stays marked, because it is still not the day's own rate, and
-    # ExchangeRate::BalanceRefresh resyncs the account once that rate arrives.
-    # Only a currency with no stored rate at all keeps the raw price: a
-    # holding left out would come back as cash wherever cash is derived from
-    # the total balance (see Balance::SyncCache#holdings_valuation).
-    def convert_at_nearest_stored_rate(price_money, date)
-      @stored_rates ||= {}
-      key = [ price_money.currency.iso_code, date ]
-      rate = @stored_rates.fetch(key) do
-        @stored_rates[key] = ExchangeRate.find_stored_rate(from: key.first, to: account.currency, date: date)&.rate
-      end
-      rate ? price_money.amount * rate : price_money.amount
+    # A later conversion of the same key replaces an earlier one's marks.
+    def mark_price(key, at_parity:, at_approximate_rate:)
+      at_parity ? @prices_at_parity << key : @prices_at_parity.delete(key)
+      at_approximate_rate ? @prices_at_approximate_rate << key : @prices_at_approximate_rate.delete(key)
     end
 
-    PriceWithPriority = Data.define(:price, :priority, :source, :at_parity) do
-      def initialize(price:, priority:, source:, at_parity: false)
+    def nearest_stored_rate(currency, date)
+      @nearest_stored_rates ||= {}
+      @nearest_stored_rates.fetch([ currency, date ]) do |key|
+        @nearest_stored_rates[key] = ExchangeRate.find_stored_rate(from: currency, to: account.currency, date: date)&.rate
+      end
+    end
+
+    PriceWithPriority = Data.define(:price, :priority, :source, :at_parity, :at_approximate_rate) do
+      def initialize(price:, priority:, source:, at_parity: false, at_approximate_rate: false)
         super
       end
     end
@@ -325,7 +336,8 @@ class Holding::PortfolioCache
               ),
               priority: 3,
               source: "holding",
-              at_parity: holding.price_at_parity
+              at_parity: holding.price_at_parity,
+              at_approximate_rate: holding.price_at_approximate_rate
             )
           end
         else

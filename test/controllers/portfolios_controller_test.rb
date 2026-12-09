@@ -457,6 +457,25 @@ class PortfoliosControllerTest < ActionDispatch::IntegrationTest
     assert_no_match(/\$0\.21/, response.body, "a rate must not be formatted as currency")
   end
 
+  # A period valued in part at the nearest stored exchange rate still shows
+  # its return, and says the figures are approximate; it does not say a rate
+  # was missing.
+  test "an approximate rate shows the return with a note" do
+    Portfolio::Performance.any_instance.stubs(:time_weighted_return).returns(BigDecimal("0.05"))
+    Portfolio::Performance.any_instance.stubs(:rate_missing?).returns(false)
+    Portfolio::Performance.any_instance.stubs(:rate_approximate?).returns(true)
+    Portfolio::Performance.any_instance.stubs(:suppressed_dates).returns([])
+
+    get portfolio_path
+
+    assert_response :success
+    assert_select "#portfolio-performance" do
+      assert_select "li", text: I18n.t("portfolios.performance.rate_approximate")
+      assert_select "li", text: I18n.t("portfolios.performance.rate_missing"), count: 0
+      assert_select "p", text: /5\.00%/
+    end
+  end
+
   # The money-weighted return is solved per unit of the PERIOD'S SPAN, not as a
   # holding-period figure. Capital that arrives part-way through is therefore
   # expressed over the whole period: money invested for half of a ten-day

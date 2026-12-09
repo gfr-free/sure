@@ -566,6 +566,27 @@ class Balance::ForwardCalculatorTest < ActiveSupport::TestCase
     assert_equal true, parity[1.day.ago.to_date]
   end
 
+  # A stored rate a month old is closer than 1:1, so the holding is valued at
+  # it, and the day is marked approximate rather than 1:1.
+  test "a balance built from a holding at the nearest stored rate is marked approximate" do
+    ExchangeRate.stubs(:find_or_fetch_rate).returns(nil)
+    account = create_account_with_ledger(
+      account: { type: Investment, currency: "USD" },
+      entries: [ { type: "opening_anchor", date: 2.days.ago.to_date, balance: 5000 } ]
+    )
+    ExchangeRate.create!(from_currency: "EUR", to_currency: "USD", date: 30.days.ago.to_date, rate: 1.2)
+    security = Security.create!(ticker: "EURH", name: "Euro holding")
+    account.holdings.create!(security: security, date: 1.day.ago.to_date, qty: 1, price: 100, amount: 100, currency: "EUR")
+
+    calculated = Balance::ForwardCalculator.new(account).calculate
+    day = calculated.find { |balance| balance.date == 1.day.ago.to_date }
+
+    assert_equal 120, day.net_market_flows, "the holding's 100 EUR at the stored 1.2"
+    assert_equal true, day.holdings_valued_at_approximate_rate
+    assert_equal false, day.holdings_valued_at_parity
+    assert_equal false, calculated.find { |balance| balance.date == 2.days.ago.to_date }.holdings_valued_at_approximate_rate
+  end
+
   # Anchor cash is the total less the day's holdings, so a holding at 1:1
   # there skews every later day's cash until a valuation resets it.
   test "cash derived from a 1:1 anchor stays marked until a valuation resets it" do
@@ -934,6 +955,29 @@ class Balance::ForwardCalculatorTest < ActiveSupport::TestCase
     incremental = calculator.calculate
 
     assert_equal full, incremental.select { |balance| balance.date >= 2.days.ago.to_date }.sort_by(&:date).map(&:holdings_valued_at_parity)
+    assert_not calculator.incremental?
+  end
+
+  test "incremental sync keeps the approximate-rate mark carried in a seeded balance" do
+    account = create_account_with_ledger(
+      account: { type: Investment, currency: "USD" },
+      entries: [
+        { type: "opening_anchor", date: 4.days.ago.to_date, balance: 1000 },
+        { type: "transaction", date: 1.day.ago.to_date, amount: -50 }
+      ]
+    )
+    security = Security.create!(ticker: "APRX", name: "Approximate holding")
+    account.holdings.create!(security: security, date: 4.days.ago.to_date, qty: 1, price: 100, amount: 100, currency: "USD", price_at_approximate_rate: true)
+    account.holdings.create!(security: security, date: 3.days.ago.to_date, qty: 0, price: 100, amount: 0, currency: "USD", price_at_approximate_rate: true)
+    Holding::Materializer.any_instance.stubs(:materialize_holdings).returns(account.holdings.to_a)
+    Balance::Materializer.new(account, strategy: :forward).materialize_balances
+    full = account.balances.where(date: 2.days.ago.to_date..).order(:date).pluck(:holdings_valued_at_approximate_rate)
+    assert_equal [ true, true ], full
+
+    calculator = Balance::ForwardCalculator.new(account, window_start_date: 2.days.ago.to_date)
+    incremental = calculator.calculate
+
+    assert_equal full, incremental.select { |balance| balance.date >= 2.days.ago.to_date }.sort_by(&:date).map(&:holdings_valued_at_approximate_rate)
     assert_not calculator.incremental?
   end
 

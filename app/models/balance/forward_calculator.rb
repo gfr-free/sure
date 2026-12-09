@@ -71,8 +71,9 @@ class Balance::ForwardCalculator < Balance::BaseCalculator
     #   - The prior balance has a non-zero non-cash component (e.g. investment holdings)
     #     because Holding::Materializer always does a full recalc, which could make the
     #     persisted non-cash seed stale relative to freshly-computed holding prices, or
-    #   - The prior balance is marked holdings_valued_at_parity, because its cash may
-    #     carry a 1:1 valuation forward, and only a full run carries that mark with it.
+    #   - The prior balance is marked holdings_valued_at_parity or
+    #     holdings_valued_at_approximate_rate, because its cash may carry that
+    #     valuation forward, and only a full run carries the mark with it.
     def resolve_starting_balances
       if @window_start_date.present?
         if multi_currency_account?
@@ -83,12 +84,12 @@ class Balance::ForwardCalculator < Balance::BaseCalculator
 
         prior = prior_balance
 
-        if prior && (prior.end_non_cash_balance || 0).zero? && !prior.holdings_valued_at_parity
+        if prior && (prior.end_non_cash_balance || 0).zero? && !prior.holdings_valued_at_parity && !prior.holdings_valued_at_approximate_rate
           Rails.logger.info("Incremental sync from #{@window_start_date}, seeding from persisted balance on #{prior.date}")
           @fell_back = false
           return [ prior.end_cash_balance, prior.end_non_cash_balance ]
         elsif prior
-          Rails.logger.info("Prior balance has non-cash component or a parity mark, falling back to full recalculation")
+          Rails.logger.info("Prior balance has non-cash component or a parity or approximate-rate mark, falling back to full recalculation")
         else
           Rails.logger.info("No persisted balance found for #{@window_start_date - 1}, falling back to full recalculation")
         end

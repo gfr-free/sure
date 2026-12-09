@@ -61,6 +61,49 @@ class Holding::PortfolioCacheTest < ActiveSupport::TestCase
     assert_equal false, Holding::HoldingData.new(security_id: @security.id, date: date).price_at_parity
   end
 
+  # The marks are the last conversion's, so a day's rate found later clears
+  # an approximate one, and no stored rate at all is 1:1, not approximate.
+  test "a price converted at the day's rate after an approximate one is no longer marked" do
+    date = 1.day.ago.to_date
+    Security::Price.create!(security: @security, date: date, price: 100, currency: "EUR")
+    ExchangeRate.create!(from_currency: "EUR", to_currency: "USD", date: date - 30.days, rate: 1.2)
+    cache = Holding::PortfolioCache.new(@account)
+
+    ExchangeRate.stubs(:find_or_fetch_rate).returns(nil)
+    assert_equal 120, cache.get_price(@security.id, date).price
+    assert cache.price_at_approximate_rate?(@security.id, date)
+    refute cache.price_at_parity?(@security.id, date)
+
+    ExchangeRate.stubs(:find_or_fetch_rate).returns(OpenStruct.new(rate: 1.1))
+    assert_equal 110, cache.get_price(@security.id, date).price
+    refute cache.price_at_approximate_rate?(@security.id, date)
+
+    assert_equal false, Holding::HoldingData.new(security_id: @security.id, date: date).price_at_approximate_rate
+  end
+
+  test "a price with no stored rate at all is kept at 1:1, not marked approximate" do
+    date = 1.day.ago.to_date
+    Security::Price.create!(security: @security, date: date, price: 100, currency: "EUR")
+    ExchangeRate.stubs(:find_or_fetch_rate).returns(nil)
+    cache = Holding::PortfolioCache.new(@account)
+
+    assert_equal 100, cache.get_price(@security.id, date).price
+    assert cache.price_at_parity?(@security.id, date)
+    refute cache.price_at_approximate_rate?(@security.id, date)
+  end
+
+  # A calculated row is stored in the account's currency, so reusing it needs
+  # no rate; the row's own mark is what says its price was approximate.
+  test "a reused calculated price keeps its approximate-rate mark" do
+    date = 1.day.ago.to_date
+    @account.holdings.create!(security: @security, date: date, qty: 1, price: 120, amount: 120, currency: "USD", price_at_approximate_rate: true)
+    cache = Holding::PortfolioCache.new(@account, use_holdings: true)
+
+    assert_equal 120, cache.get_price(@security.id, date, source: "holding").price
+    assert cache.price_at_approximate_rate?(@security.id, date, source: "holding")
+    refute cache.price_at_parity?(@security.id, date, source: "holding")
+  end
+
   test "gets price from DB if available" do
     db_price = 210
 
@@ -620,7 +663,8 @@ class Holding::PortfolioCacheTest < ActiveSupport::TestCase
 
     assert_equal BigDecimal("80.0"), price.price
     assert_equal "CHF", price.currency
-    assert cache.price_at_parity?(@security.id, price_date), "a price at a stale rate stays marked until the day's rate arrives"
+    assert cache.price_at_approximate_rate?(@security.id, price_date), "a price at a stale rate stays marked until the day's rate arrives"
+    assert_not cache.price_at_parity?(@security.id, price_date)
   end
 
   test "converts a price dated before every stored rate at the earliest one" do

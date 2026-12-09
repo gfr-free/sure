@@ -75,6 +75,7 @@ id:
       mwr: "Imbal hasil tertimbang uang (periode)"
       mwr_ambiguous_hint: "Dana yang disetor dan ditarik berubah arah lebih dari sekali, sehingga lebih dari satu tingkat imbal hasil dapat cocok dengan arus kas ini. Ini salah satunya."
       mwr_hint: "Tertimbang uang, selama periode ini. Mencerminkan kapan dana diinvestasikan, sehingga dana yang masuk di tengah periode dinyatakan atas seluruh periode — itulah sebabnya angka ini dapat berbeda dari angka periode kepemilikan pialang."
+      rate_approximate: "Untuk sebagian periode ini tidak ada nilai tukar yang tersimpan untuk hari itu sendiri, sehingga nilai tukar tersimpan terdekat digunakan. Angka ini merupakan perkiraan sampai nilai tukar hari itu tersedia."
       rate_missing: "Nilai tukar tidak tersedia untuk sebagian periode ini, sehingga angka yang terdampak tidak ditampilkan alih-alih dikonversi dengan paritas."
       suppressed_days:
         one: "Satu hari dihitung sebagai imbal hasil nol karena tidak dapat diukur."

@@ -476,6 +476,20 @@ class Holding::ForwardCalculatorTest < ActiveSupport::TestCase
     refute calculated.select { |h| h.security_id == dollar.id }.any?(&:price_at_parity)
   end
 
+  test "a price at the nearest stored rate stays marked approximate on every day it is carried to" do
+    ExchangeRate.stubs(:find_or_fetch_rate).returns(nil)
+    ExchangeRate.create!(from_currency: "EUR", to_currency: @account.currency, date: 40.days.ago.to_date, rate: 1.2)
+    euro = Security.create!(ticker: "EURA", name: "Euro listed")
+    Security::Price.create!(security: euro, date: 5.days.ago.to_date, price: 100, currency: "EUR")
+    create_trade(euro, qty: 10, date: 5.days.ago.to_date, price: 100, account: @account)
+
+    calculated = Holding::ForwardCalculator.new(@account).calculate.select { |h| h.security_id == euro.id }
+
+    assert calculated.all?(&:price_at_approximate_rate), "priced day and carried days"
+    refute calculated.any?(&:price_at_parity)
+    assert_equal 120, calculated.max_by(&:date).price
+  end
+
   # Security::Split.scale used to keep more precision than the qty column can
   # hold, so a position sold down to the last share the column can express kept
   # about 3e-31 of a share. The forward calculator decides a liquidation by an

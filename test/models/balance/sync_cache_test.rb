@@ -339,7 +339,8 @@ class Balance::SyncCacheTest < ActiveSupport::TestCase
       assert_equal 150.0, sync_cache.get_holdings_value(1.day.ago.to_date)
     end
     assert_equal 0, sync_cache.unconvertible_holding_count
-    assert sync_cache.holdings_valued_at_parity?(Date.current), "a value at a stale rate stays marked until the day's rate arrives"
+    assert sync_cache.holdings_valued_at_approximate_rate?(Date.current), "a value at a stale rate stays marked until the day's rate arrives"
+    assert_not sync_cache.holdings_valued_at_parity?(Date.current)
   end
 
   test "values a foreign currency holding at the earliest later rate when none is stored before it" do
@@ -353,7 +354,8 @@ class Balance::SyncCacheTest < ActiveSupport::TestCase
 
     assert_equal 120.0, sync_cache.get_holdings_value(30.days.ago.to_date)
     assert_equal 0, sync_cache.unconvertible_holding_count
-    assert sync_cache.holdings_valued_at_parity?(30.days.ago.to_date)
+    assert sync_cache.holdings_valued_at_approximate_rate?(30.days.ago.to_date)
+    assert_not sync_cache.holdings_valued_at_parity?(30.days.ago.to_date)
   end
 
   test "falls back to 1:1 conversion rate when exchange rate is missing for a foreign currency holding" do
@@ -410,6 +412,22 @@ class Balance::SyncCacheTest < ActiveSupport::TestCase
     log = DebugLogEntry.order(:created_at).last
     assert_equal 1, log.metadata["priced_at_parity_holding_count"]
     assert_equal 0, log.metadata["unconvertible_holding_count"]
+  end
+
+  # The calculator already converted the row at the nearest stored rate, so
+  # only its mark says so. That is not a missing rate: nothing is reported.
+  test "a holding the calculator priced at an approximate rate marks its date without a report" do
+    security = Security.create!(ticker: "TST", name: "Test")
+    @account.holdings.create!(security: security, date: 1.day.ago.to_date, qty: 0, price: 120, amount: 0, currency: "USD", price_at_approximate_rate: true)
+    @account.holdings.create!(security: security, date: Date.current, qty: 1, price: 120, amount: 120, currency: "USD", price_at_approximate_rate: true)
+
+    sync_cache = Balance::SyncCache.new(@account)
+
+    assert_no_difference "DebugLogEntry.count" do
+      assert sync_cache.holdings_valued_at_approximate_rate?(Date.current)
+    end
+    refute sync_cache.holdings_valued_at_parity?(Date.current)
+    refute sync_cache.holdings_valued_at_approximate_rate?(1.day.ago.to_date), "a zero-amount row misstates nothing"
   end
 
   # A position of nothing is worth nothing at any rate, so a zero-amount row

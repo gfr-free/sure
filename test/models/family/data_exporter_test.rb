@@ -1438,9 +1438,8 @@ class Family::DataExporterTest < ActiveSupport::TestCase
       { name: "Dividend part", amount: -6 },
       { name: "Other part", amount: -4 }
     ]).first
-    # Split children take the parent's activity label but start without the
-    # provider fields; a provider or a later edit can store them, as on any
-    # other row.
+    # Split children take the parent's label; a provider or a later edit can
+    # store the other fields, as on any other row.
     child.update_columns(source: "ibkr")
     child.entryable.update_columns(
       investment_activity_label: "Dividend",

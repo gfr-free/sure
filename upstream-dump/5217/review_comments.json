@@ -1,0 +1,147 @@
+[
+  {
+    "url": "https://api.github.com/repos/we-promise/sure/pulls/comments/4603462014",
+    "pull_request_review_id": 5943568310,
+    "id": 4603462014,
+    "node_id": "PRRC_kwDOPRMXr88AAAABEmNBfg",
+    "diff_hunk": "@@ -0,0 +1,82 @@\n+# Release reminders for locked money in the feed: a term\n+# deposit or similar account is released soon, has been released, or is\n+# about to renew by itself.\n+#\n+# The feed belongs to the family. The generator looks only at accounts that\n+# count in the finances of at least one active member with preview features,\n+# and leaves out accounts that not every active member can see: the name and\n+# balance in a reminder must not reach someone without access. Reminders\n+# use a fixed lead time (Account::ReleaseReminder::DEFAULT_LEAD_DAYS); a\n+# per-person delivery setting waits for a shared notification preference.\n+#\n+# The dedup key carries the account, the kind and the release date, so each\n+# reminder appears once per date and a new release date is a new reminder.\n+class Insight::Generators::AccountReleaseGenerator < Insight::Generator\n+  produces \"account_release\"\n+\n+  MAX_INSIGHTS = 5\n+\n+  def generate\n+    return [] if recipients.empty?\n+\n+    reminders.first(MAX_INSIGHTS).map { |reminder| insight_for(reminder) }",
+    "path": "app/models/insight/generators/account_release_generator.rb",
+    "commit_id": "1648f9aba42eb04e20c31e1da154d3bdec38c042",
+    "original_commit_id": "663c9dc994154b7db359e3ff188e4fa92af953f4",
+    "user": {
+      "login": "chatgpt-codex-connector[bot]",
+      "id": 199175422,
+      "node_id": "BOT_kgDOC98s_g",
+      "avatar_url": "https://avatars.githubusercontent.com/in/1144995?v=4",
+      "gravatar_id": "",
+      "url": "https://api.github.com/users/chatgpt-codex-connector%5Bbot%5D",
+      "html_url": "https://github.com/apps/chatgpt-codex-connector",
+      "followers_url": "https://api.github.com/users/chatgpt-codex-connector%5Bbot%5D/followers",
+      "following_url": "https://api.github.com/users/chatgpt-codex-connector%5Bbot%5D/following{/other_user}",
+      "gists_url": "https://api.github.com/users/chatgpt-codex-connector%5Bbot%5D/gists{/gist_id}",
+      "starred_url": "https://api.github.com/users/chatgpt-codex-connector%5Bbot%5D/starred{/owner}{/repo}",
+      "subscriptions_url": "https://api.github.com/users/chatgpt-codex-connector%5Bbot%5D/subscriptions",
+      "organizations_url": "https://api.github.com/users/chatgpt-codex-connector%5Bbot%5D/orgs",
+      "repos_url": "https://api.github.com/users/chatgpt-codex-connector%5Bbot%5D/repos",
+      "events_url": "https://api.github.com/users/chatgpt-codex-connector%5Bbot%5D/events{/privacy}",
+      "received_events_url": "https://api.github.com/users/chatgpt-codex-connector%5Bbot%5D/received_events",
+      "type": "Bot",
+      "user_view_type": "public",
+      "site_admin": false
+    },
+    "body": "**<sub><sub>![P2 Badge](https://img.shields.io/badge/P2-yellow?style=flat)</sub></sub>  Keep the earliest release in the dashboard feed**\n\nWhen a family has four upcoming reminders with distinct release dates and no high-priority cards, `Account::ReleaseReminder.for` returns them earliest-first and this loop forwards that order to `GenerateInsightsJob#upsert_insights`, which stamps each row with a successively later `Time.current`; `Insight.ordered` then sorts descending and the dashboard keeps only three rows. The later three reminders therefore displace the imminent release, so persist a release-aware sort key or reverse the selected rows before upserting.\n\nUseful? React with 👍 / 👎.\n\n<!-- codex-code-review-finding:v1 -->",
+    "created_at": "2026-11-17T17:42:17Z",
+    "updated_at": "2026-11-17T17:42:17Z",
+    "html_url": "https://github.com/we-promise/sure/pull/5217#discussion_r4603462014",
+    "pull_request_url": "https://api.github.com/repos/we-promise/sure/pulls/5217",
+    "_links": {
+      "self": {
+        "href": "https://api.github.com/repos/we-promise/sure/pulls/comments/4603462014"
+      },
+      "html": {
+        "href": "https://github.com/we-promise/sure/pull/5217#discussion_r4603462014"
+      },
+      "pull_request": {
+        "href": "https://api.github.com/repos/we-promise/sure/pulls/5217"
+      }
+    },
+    "reactions": {
+      "url": "https://api.github.com/repos/we-promise/sure/pulls/comments/4603462014/reactions",
+      "total_count": 0,
+      "+1": 0,
+      "-1": 0,
+      "laugh": 0,
+      "hooray": 0,
+      "confused": 0,
+      "heart": 0,
+      "rocket": 0,
+      "eyes": 0
+    },
+    "start_line": null,
+    "original_start_line": null,
+    "start_side": null,
+    "line": null,
+    "original_line": 22,
+    "side": "RIGHT",
+    "author_association": "NONE",
+    "original_position": 22,
+    "position": 1,
+    "subject_type": "line",
+    "is_copilot_code_review": false,
+    "copilot_code_review_severity": null,
+    "copilot_code_review_sources": []
+  },
+  {
+    "url": "https://api.github.com/repos/we-promise/sure/pulls/comments/4626236550",
+    "pull_request_review_id": 5971769661,
+    "id": 4626236550,
+    "node_id": "PRRC_kwDOPRMXr88AAAABE77Ehg",
+    "diff_hunk": "@@ -0,0 +1,82 @@\n+# Release reminders for locked money in the feed: a term\n+# deposit or similar account is released soon, has been released, or is\n+# about to renew by itself.\n+#\n+# The feed belongs to the family. The generator looks only at accounts that\n+# count in the finances of at least one active member with preview features,\n+# and leaves out accounts that not every active member can see: the name and\n+# balance in a reminder must not reach someone without access. Reminders\n+# use a fixed lead time (Account::ReleaseReminder::DEFAULT_LEAD_DAYS); a\n+# per-person delivery setting waits for a shared notification preference.\n+#\n+# The dedup key carries the account, the kind and the release date, so each\n+# reminder appears once per date and a new release date is a new reminder.\n+class Insight::Generators::AccountReleaseGenerator < Insight::Generator\n+  produces \"account_release\"\n+\n+  MAX_INSIGHTS = 5\n+\n+  def generate\n+    return [] if recipients.empty?\n+\n+    reminders.first(MAX_INSIGHTS).map { |reminder| insight_for(reminder) }",
+    "path": "app/models/insight/generators/account_release_generator.rb",
+    "commit_id": "1648f9aba42eb04e20c31e1da154d3bdec38c042",
+    "original_commit_id": "663c9dc994154b7db359e3ff188e4fa92af953f4",
+    "user": {
+      "login": "gfr-free",
+      "id": 248542187,
+      "node_id": "U_kgDODtBz6w",
+      "avatar_url": "https://avatars.githubusercontent.com/u/248542187?v=4",
+      "gravatar_id": "",
+      "url": "https://api.github.com/users/gfr-free",
+      "html_url": "https://github.com/gfr-free",
+      "followers_url": "https://api.github.com/users/gfr-free/followers",
+      "following_url": "https://api.github.com/users/gfr-free/following{/other_user}",
+      "gists_url": "https://api.github.com/users/gfr-free/gists{/gist_id}",
+      "starred_url": "https://api.github.com/users/gfr-free/starred{/owner}{/repo}",
+      "subscriptions_url": "https://api.github.com/users/gfr-free/subscriptions",
+      "organizations_url": "https://api.github.com/users/gfr-free/orgs",
+      "repos_url": "https://api.github.com/users/gfr-free/repos",
+      "events_url": "https://api.github.com/users/gfr-free/events{/privacy}",
+      "received_events_url": "https://api.github.com/users/gfr-free/received_events",
+      "type": "User",
+      "user_view_type": "public",
+      "site_admin": false
+    },
+    "body": "Fixed. The generator returns the reminders latest-first, so the most imminent release is stamped last by the job and stays among the three cards on the dashboard.\n\n---\n_Generated by [Claude Code](https://claude.ai/code)_",
+    "created_at": "2026-11-19T08:39:42Z",
+    "updated_at": "2026-11-19T08:39:42Z",
+    "html_url": "https://github.com/we-promise/sure/pull/5217#discussion_r4626236550",
+    "pull_request_url": "https://api.github.com/repos/we-promise/sure/pulls/5217",
+    "_links": {
+      "self": {
+        "href": "https://api.github.com/repos/we-promise/sure/pulls/comments/4626236550"
+      },
+      "html": {
+        "href": "https://github.com/we-promise/sure/pull/5217#discussion_r4626236550"
+      },
+      "pull_request": {
+        "href": "https://api.github.com/repos/we-promise/sure/pulls/5217"
+      }
+    },
+    "reactions": {
+      "url": "https://api.github.com/repos/we-promise/sure/pulls/comments/4626236550/reactions",
+      "total_count": 0,
+      "+1": 0,
+      "-1": 0,
+      "laugh": 0,
+      "hooray": 0,
+      "confused": 0,
+      "heart": 0,
+      "rocket": 0,
+      "eyes": 0
+    },
+    "start_line": null,
+    "original_start_line": null,
+    "start_side": null,
+    "line": null,
+    "original_line": 22,
+    "side": "RIGHT",
+    "in_reply_to_id": 4603462014,
+    "author_association": "COLLABORATOR",
+    "original_position": 22,
+    "position": 1,
+    "subject_type": "line",
+    "is_copilot_code_review": false,
+    "copilot_code_review_severity": null,
+    "copilot_code_review_sources": []
+  }
+]

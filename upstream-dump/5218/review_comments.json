@@ -1,0 +1,582 @@
+[
+  {
+    "url": "https://api.github.com/repos/we-promise/sure/pulls/comments/4603477536",
+    "pull_request_review_id": 5943587063,
+    "id": 4603477536,
+    "node_id": "PRRC_kwDOPRMXr88AAAABEmN-IA",
+    "diff_hunk": "@@ -0,0 +1,42 @@\n+# Brings the stored kinds of transfers into locked or long-term bank accounts\n+# in line with Transfer#kind_for_leg after a transfer from available money\n+# into such an account started counting as saving (investment_contribution).\n+# Kinds are stored per transaction, so transfers booked before that rule keep\n+# funds_movement until this runs; the same movement would otherwise be\n+# classified differently before and after the upgrade.\n+#\n+# Same guarantees as Transfer::InvestmentKindReconciler (only transfer kinds,\n+# no excluded entries or locked kinds, idempotent). Unlike it, only confirmed\n+# transfers are touched (a pending suggestion must not move budgets) and the\n+# Investment Contributions category follows the kind, as on confirm!. Transfers into investment and crypto accounts, including those whose\n+# source is now a locked deposit, are that reconciler's job.\n+class Transfer::SavingsKindReconciler < Transfer::InvestmentKindReconciler\n+  private\n+    def transfers\n+      scope\n+        .joins(inflow_transaction: { entry: :account })\n+        .where(status: \"confirmed\")\n+        .where(accounts: { accountable_type: \"Depository\", liquidity: Account::Liquidity::BOUND_LEVELS })",
+    "path": "app/models/transfer/savings_kind_reconciler.rb",
+    "commit_id": "357fd0befcf425dfacf27ea1d3dc8dd02a7134b9",
+    "original_commit_id": "11b8495e3b0957a0f3778a3e99d8996421b2b008",
+    "user": {
+      "login": "chatgpt-codex-connector[bot]",
+      "id": 199175422,
+      "node_id": "BOT_kgDOC98s_g",
+      "avatar_url": "https://avatars.githubusercontent.com/in/1144995?v=4",
+      "gravatar_id": "",
+      "url": "https://api.github.com/users/chatgpt-codex-connector%5Bbot%5D",
+      "html_url": "https://github.com/apps/chatgpt-codex-connector",
+      "followers_url": "https://api.github.com/users/chatgpt-codex-connector%5Bbot%5D/followers",
+      "following_url": "https://api.github.com/users/chatgpt-codex-connector%5Bbot%5D/following{/other_user}",
+      "gists_url": "https://api.github.com/users/chatgpt-codex-connector%5Bbot%5D/gists{/gist_id}",
+      "starred_url": "https://api.github.com/users/chatgpt-codex-connector%5Bbot%5D/starred{/owner}{/repo}",
+      "subscriptions_url": "https://api.github.com/users/chatgpt-codex-connector%5Bbot%5D/subscriptions",
+      "organizations_url": "https://api.github.com/users/chatgpt-codex-connector%5Bbot%5D/orgs",
+      "repos_url": "https://api.github.com/users/chatgpt-codex-connector%5Bbot%5D/repos",
+      "events_url": "https://api.github.com/users/chatgpt-codex-connector%5Bbot%5D/events{/privacy}",
+      "received_events_url": "https://api.github.com/users/chatgpt-codex-connector%5Bbot%5D/received_events",
+      "type": "Bot",
+      "user_view_type": "public",
+      "site_admin": false
+    },
+    "body": "**<sub><sub>![P2 Badge](https://img.shields.io/badge/P2-yellow?style=flat)</sub></sub>  Reconcile transfers after accounts become available**\n\nWhen a destination was locked/long-term when its transfer was classified but the user later changes it to `immediate` or `short_term`, this predicate excludes the account from the task before `kind_for_leg` can return `funds_movement`. Consequently, the documented rerun after an availability change (`docs/llm-guides/account-availability.md:98-100`) cannot remove the stored contribution kind/category, and budgets and reports remain stale; `Transfer::InvestmentKindReconciler` does not scan depository destinations either. Scan all depository destinations and let the expected-kind comparison decide which rows change.\n\nUseful? React with 👍 / 👎.\n\n<!-- codex-code-review-finding:v1 -->",
+    "created_at": "2026-11-17T17:43:37Z",
+    "updated_at": "2026-11-17T17:43:37Z",
+    "html_url": "https://github.com/we-promise/sure/pull/5218#discussion_r4603477536",
+    "pull_request_url": "https://api.github.com/repos/we-promise/sure/pulls/5218",
+    "_links": {
+      "self": {
+        "href": "https://api.github.com/repos/we-promise/sure/pulls/comments/4603477536"
+      },
+      "html": {
+        "href": "https://github.com/we-promise/sure/pull/5218#discussion_r4603477536"
+      },
+      "pull_request": {
+        "href": "https://api.github.com/repos/we-promise/sure/pulls/5218"
+      }
+    },
+    "reactions": {
+      "url": "https://api.github.com/repos/we-promise/sure/pulls/comments/4603477536/reactions",
+      "total_count": 0,
+      "+1": 0,
+      "-1": 0,
+      "laugh": 0,
+      "hooray": 0,
+      "confused": 0,
+      "heart": 0,
+      "rocket": 0,
+      "eyes": 0
+    },
+    "start_line": null,
+    "original_start_line": null,
+    "start_side": null,
+    "line": null,
+    "original_line": 19,
+    "side": "RIGHT",
+    "author_association": "NONE",
+    "original_position": 19,
+    "position": 1,
+    "subject_type": "line",
+    "is_copilot_code_review": false,
+    "copilot_code_review_severity": null,
+    "copilot_code_review_sources": []
+  },
+  {
+    "url": "https://api.github.com/repos/we-promise/sure/pulls/comments/4603477547",
+    "pull_request_review_id": 5943587063,
+    "id": 4603477547,
+    "node_id": "PRRC_kwDOPRMXr88AAAABEmN-Kw",
+    "diff_hunk": "@@ -25,26 +25,52 @@ class << self\n     # The outflow leg's kind for a transfer into this account. Transfer::Creator,\n     # Family::DataImporter, auto-matching, rules and manual matches all call\n     # it (the inflow leg is always funds_movement, see kind_for_leg).\n-    # from_account: an investment/crypto destination only counts as a\n-    # contribution when the source isn't itself an investment/crypto account,\n-    # otherwise it's a plain funds movement.\n-    def kind_for_account(account, from_account: nil)\n+    # `from_account` and `date` are the outflow leg's account and booking\n+    # date. An investment/crypto destination only counts as a contribution\n+    # when the source isn't itself a savings account (investment, crypto or\n+    # bound on that date); otherwise it's a plain funds movement. They also\n+    # decide whether money moved into a bound bank account counts as saving.\n+    def kind_for_account(account, from_account: nil, date: nil)\n+      # Forms hand the booking date over as a string.\n+      date = date.presence&.to_date\n       if account.loan?\n         \"loan_payment\"\n       elsif account.credit_card?\n         \"cc_payment\"\n-      elsif account.investment? || account.crypto?\n-        if from_account && (from_account.investment? || from_account.crypto?)\n-          \"funds_movement\"\n-        else\n-          \"investment_contribution\"\n-        end\n+      elsif (account.investment? || account.crypto?) && (from_account.nil? || !savings_account?(from_account, date))\n+        \"investment_contribution\"\n       elsif account.liability?\n         \"cc_payment\"\n+      elsif saving_into?(account, source: from_account, date: date)\n+        \"investment_contribution\"\n       else\n         \"funds_movement\"\n       end\n     end\n+\n+    # Money moved from available money into a bank account that is locked or\n+    # long-term on the booking date (term deposit, building savings, HSA)\n+    # counts as saving, like a contribution to a brokerage account. Property,\n+    # vehicles and other assets stay out: a down payment or money lent to a\n+    # friend is not saving. A locked account past its release date is\n+    # available again, so a transfer into it stays a plain funds movement.\n+    # Moving money between two savings accounts is not new saving either, and\n+    # neither is borrowed money (a loan or credit card as the source).\n+    def saving_into?(destination, source: nil, date: nil)\n+      return false unless bound_savings_account?(destination, date)\n+      return true if source.nil?\n+\n+      source.available_on?(date || source.liquidity_today) && !savings_account?(source, date)\n+    end\n+\n+    def savings_account?(account, date = nil)\n+      account.investment? || account.crypto? || bound_savings_account?(account, date)",
+    "path": "app/models/transfer.rb",
+    "commit_id": "357fd0befcf425dfacf27ea1d3dc8dd02a7134b9",
+    "original_commit_id": "11b8495e3b0957a0f3778a3e99d8996421b2b008",
+    "user": {
+      "login": "chatgpt-codex-connector[bot]",
+      "id": 199175422,
+      "node_id": "BOT_kgDOC98s_g",
+      "avatar_url": "https://avatars.githubusercontent.com/in/1144995?v=4",
+      "gravatar_id": "",
+      "url": "https://api.github.com/users/chatgpt-codex-connector%5Bbot%5D",
+      "html_url": "https://github.com/apps/chatgpt-codex-connector",
+      "followers_url": "https://api.github.com/users/chatgpt-codex-connector%5Bbot%5D/followers",
+      "following_url": "https://api.github.com/users/chatgpt-codex-connector%5Bbot%5D/following{/other_user}",
+      "gists_url": "https://api.github.com/users/chatgpt-codex-connector%5Bbot%5D/gists{/gist_id}",
+      "starred_url": "https://api.github.com/users/chatgpt-codex-connector%5Bbot%5D/starred{/owner}{/repo}",
+      "subscriptions_url": "https://api.github.com/users/chatgpt-codex-connector%5Bbot%5D/subscriptions",
+      "organizations_url": "https://api.github.com/users/chatgpt-codex-connector%5Bbot%5D/orgs",
+      "repos_url": "https://api.github.com/users/chatgpt-codex-connector%5Bbot%5D/repos",
+      "events_url": "https://api.github.com/users/chatgpt-codex-connector%5Bbot%5D/events{/privacy}",
+      "received_events_url": "https://api.github.com/users/chatgpt-codex-connector%5Bbot%5D/received_events",
+      "type": "Bot",
+      "user_view_type": "public",
+      "site_admin": false
+    },
+    "body": "**<sub><sub>![P2 Badge](https://img.shields.io/badge/P2-yellow?style=flat)</sub></sub>  Keep matured savings neutral on direct rollovers**\n\nWhen a term deposit's `available_on` is on or before the transfer date, `bound_savings_account?` returns false, so this predicate no longer regards the source as savings; a direct rollover from that deposit into a brokerage/crypto account or another locked deposit is therefore recorded as a fresh `investment_contribution`. The account still has locked-deposit liquidity and the stated savings-to-savings rule (`docs/llm-guides/account-availability.md:82-85`) says such principal remains a `funds_movement`; `BOUND_DEPOSIT_ON_ENTRY_DATE_SQL` repeats the same misclassification in investment-flow totals. Use a source-savings predicate distinct from the destination's availability-on-date predicate.\n\nUseful? React with 👍 / 👎.\n\n<!-- codex-code-review-finding:v1 -->",
+    "created_at": "2026-11-17T17:43:37Z",
+    "updated_at": "2026-11-17T17:43:37Z",
+    "html_url": "https://github.com/we-promise/sure/pull/5218#discussion_r4603477547",
+    "pull_request_url": "https://api.github.com/repos/we-promise/sure/pulls/5218",
+    "_links": {
+      "self": {
+        "href": "https://api.github.com/repos/we-promise/sure/pulls/comments/4603477547"
+      },
+      "html": {
+        "href": "https://github.com/we-promise/sure/pull/5218#discussion_r4603477547"
+      },
+      "pull_request": {
+        "href": "https://api.github.com/repos/we-promise/sure/pulls/5218"
+      }
+    },
+    "reactions": {
+      "url": "https://api.github.com/repos/we-promise/sure/pulls/comments/4603477547/reactions",
+      "total_count": 0,
+      "+1": 0,
+      "-1": 0,
+      "laugh": 0,
+      "hooray": 0,
+      "confused": 0,
+      "heart": 0,
+      "rocket": 0,
+      "eyes": 0
+    },
+    "start_line": null,
+    "original_start_line": null,
+    "start_side": null,
+    "line": null,
+    "original_line": 67,
+    "side": "RIGHT",
+    "author_association": "NONE",
+    "original_position": 53,
+    "position": 1,
+    "subject_type": "line",
+    "is_copilot_code_review": false,
+    "copilot_code_review_severity": null,
+    "copilot_code_review_sources": []
+  },
+  {
+    "url": "https://api.github.com/repos/we-promise/sure/pulls/comments/4603477556",
+    "pull_request_review_id": 5943587063,
+    "id": 4603477556,
+    "node_id": "PRRC_kwDOPRMXr88AAAABEmN-NA",
+    "diff_hunk": "@@ -25,26 +25,52 @@ class << self\n     # The outflow leg's kind for a transfer into this account. Transfer::Creator,\n     # Family::DataImporter, auto-matching, rules and manual matches all call\n     # it (the inflow leg is always funds_movement, see kind_for_leg).\n-    # from_account: an investment/crypto destination only counts as a\n-    # contribution when the source isn't itself an investment/crypto account,\n-    # otherwise it's a plain funds movement.\n-    def kind_for_account(account, from_account: nil)\n+    # `from_account` and `date` are the outflow leg's account and booking\n+    # date. An investment/crypto destination only counts as a contribution\n+    # when the source isn't itself a savings account (investment, crypto or\n+    # bound on that date); otherwise it's a plain funds movement. They also\n+    # decide whether money moved into a bound bank account counts as saving.\n+    def kind_for_account(account, from_account: nil, date: nil)\n+      # Forms hand the booking date over as a string.\n+      date = date.presence&.to_date\n       if account.loan?\n         \"loan_payment\"\n       elsif account.credit_card?\n         \"cc_payment\"\n-      elsif account.investment? || account.crypto?\n-        if from_account && (from_account.investment? || from_account.crypto?)\n-          \"funds_movement\"\n-        else\n-          \"investment_contribution\"\n-        end\n+      elsif (account.investment? || account.crypto?) && (from_account.nil? || !savings_account?(from_account, date))",
+    "path": "app/models/transfer.rb",
+    "commit_id": "357fd0befcf425dfacf27ea1d3dc8dd02a7134b9",
+    "original_commit_id": "11b8495e3b0957a0f3778a3e99d8996421b2b008",
+    "user": {
+      "login": "chatgpt-codex-connector[bot]",
+      "id": 199175422,
+      "node_id": "BOT_kgDOC98s_g",
+      "avatar_url": "https://avatars.githubusercontent.com/in/1144995?v=4",
+      "gravatar_id": "",
+      "url": "https://api.github.com/users/chatgpt-codex-connector%5Bbot%5D",
+      "html_url": "https://github.com/apps/chatgpt-codex-connector",
+      "followers_url": "https://api.github.com/users/chatgpt-codex-connector%5Bbot%5D/followers",
+      "following_url": "https://api.github.com/users/chatgpt-codex-connector%5Bbot%5D/following{/other_user}",
+      "gists_url": "https://api.github.com/users/chatgpt-codex-connector%5Bbot%5D/gists{/gist_id}",
+      "starred_url": "https://api.github.com/users/chatgpt-codex-connector%5Bbot%5D/starred{/owner}{/repo}",
+      "subscriptions_url": "https://api.github.com/users/chatgpt-codex-connector%5Bbot%5D/subscriptions",
+      "organizations_url": "https://api.github.com/users/chatgpt-codex-connector%5Bbot%5D/orgs",
+      "repos_url": "https://api.github.com/users/chatgpt-codex-connector%5Bbot%5D/repos",
+      "events_url": "https://api.github.com/users/chatgpt-codex-connector%5Bbot%5D/events{/privacy}",
+      "received_events_url": "https://api.github.com/users/chatgpt-codex-connector%5Bbot%5D/received_events",
+      "type": "Bot",
+      "user_view_type": "public",
+      "site_admin": false
+    },
+    "body": "**<sub><sub>![P2 Badge](https://img.shields.io/badge/P2-yellow?style=flat)</sub></sub>  Apply the saving rule to Trade Republic settlement links**\n\nFor a Trade Republic cash connection attached to a Depository account that is locked or long-term on the settlement date, this new source-sensitive branch is bypassed: `TradeRepublicAccount::ActivitiesProcessor#import_order_settlement` hard-codes buy outflows as `investment_contribution` at line 440, and `link_settlement_counterpart!` creates the confirmed transfer directly at line 564 without calling `confirm!` or this helper. The initial import therefore stores a budget contribution for a savings-to-investment movement, and only a later provider replay might repair it; route that direct linker through the same classification path.\n\nUseful? React with 👍 / 👎.\n\n<!-- codex-code-review-finding:v1 -->",
+    "created_at": "2026-11-17T17:43:37Z",
+    "updated_at": "2026-11-17T17:43:37Z",
+    "html_url": "https://github.com/we-promise/sure/pull/5218#discussion_r4603477556",
+    "pull_request_url": "https://api.github.com/repos/we-promise/sure/pulls/5218",
+    "_links": {
+      "self": {
+        "href": "https://api.github.com/repos/we-promise/sure/pulls/comments/4603477556"
+      },
+      "html": {
+        "href": "https://github.com/we-promise/sure/pull/5218#discussion_r4603477556"
+      },
+      "pull_request": {
+        "href": "https://api.github.com/repos/we-promise/sure/pulls/5218"
+      }
+    },
+    "reactions": {
+      "url": "https://api.github.com/repos/we-promise/sure/pulls/comments/4603477556/reactions",
+      "total_count": 0,
+      "+1": 0,
+      "-1": 0,
+      "laugh": 0,
+      "hooray": 0,
+      "confused": 0,
+      "heart": 0,
+      "rocket": 0,
+      "eyes": 0
+    },
+    "start_line": null,
+    "original_start_line": null,
+    "start_side": null,
+    "line": null,
+    "original_line": 40,
+    "side": "RIGHT",
+    "author_association": "NONE",
+    "original_position": 26,
+    "position": 1,
+    "subject_type": "line",
+    "is_copilot_code_review": false,
+    "copilot_code_review_severity": null,
+    "copilot_code_review_sources": []
+  },
+  {
+    "url": "https://api.github.com/repos/we-promise/sure/pulls/comments/4603477572",
+    "pull_request_review_id": 5943587063,
+    "id": 4603477572,
+    "node_id": "PRRC_kwDOPRMXr88AAAABEmN-RA",
+    "diff_hunk": "@@ -225,7 +251,7 @@ def from_account\n \n   private\n     def contribution_by_default?\n-      to_account.present? && Transfer.kind_for_account(to_account, from_account: from_account) == \"investment_contribution\"\n+      to_account.present? && Transfer.kind_for_account(to_account, from_account: from_account, date: outflow_transaction&.entry&.date) == \"investment_contribution\"",
+    "path": "app/models/transfer.rb",
+    "commit_id": "97ae834d2d6409bffce71d4e3ad8b8e3b2a4c3c0",
+    "original_commit_id": "11b8495e3b0957a0f3778a3e99d8996421b2b008",
+    "user": {
+      "login": "chatgpt-codex-connector[bot]",
+      "id": 199175422,
+      "node_id": "BOT_kgDOC98s_g",
+      "avatar_url": "https://avatars.githubusercontent.com/in/1144995?v=4",
+      "gravatar_id": "",
+      "url": "https://api.github.com/users/chatgpt-codex-connector%5Bbot%5D",
+      "html_url": "https://github.com/apps/chatgpt-codex-connector",
+      "followers_url": "https://api.github.com/users/chatgpt-codex-connector%5Bbot%5D/followers",
+      "following_url": "https://api.github.com/users/chatgpt-codex-connector%5Bbot%5D/following{/other_user}",
+      "gists_url": "https://api.github.com/users/chatgpt-codex-connector%5Bbot%5D/gists{/gist_id}",
+      "starred_url": "https://api.github.com/users/chatgpt-codex-connector%5Bbot%5D/starred{/owner}{/repo}",
+      "subscriptions_url": "https://api.github.com/users/chatgpt-codex-connector%5Bbot%5D/subscriptions",
+      "organizations_url": "https://api.github.com/users/chatgpt-codex-connector%5Bbot%5D/orgs",
+      "repos_url": "https://api.github.com/users/chatgpt-codex-connector%5Bbot%5D/repos",
+      "events_url": "https://api.github.com/users/chatgpt-codex-connector%5Bbot%5D/events{/privacy}",
+      "received_events_url": "https://api.github.com/users/chatgpt-codex-connector%5Bbot%5D/received_events",
+      "type": "Bot",
+      "user_view_type": "public",
+      "site_admin": false
+    },
+    "body": "**<sub><sub>![P2 Badge](https://img.shields.io/badge/P2-yellow?style=flat)</sub></sub>  Update the contribution-switch contract for savings**\n\nFor a confirmed cash-to-locked/long-term Depository transfer, this now makes `investment_contribution_switchable?` true, but the model comment at lines 145-148, the drawer text in `config/locales/views/transfers/en.yml:36-38`, and `Assistant::Function::UpdateTransfer`'s description/schema at lines 23-29 and 53-55 all say that only investment/crypto transfers have this switch. An assistant following that contract will not offer a supported action, while the drawer gives users brokerage-only guidance; update the stale comments, tool contract, and localized copy for savings destinations.\n\nAGENTS.md reference: [AGENTS.md:L10-L10](https://github.com/we-promise/sure/blob/11b8495e3b0957a0f3778a3e99d8996421b2b008/AGENTS.md#L10-L10)\n\nUseful? React with 👍 / 👎.\n\n<!-- codex-code-review-finding:v1 -->",
+    "created_at": "2026-11-17T17:43:37Z",
+    "updated_at": "2026-11-17T17:43:37Z",
+    "html_url": "https://github.com/we-promise/sure/pull/5218#discussion_r4603477572",
+    "pull_request_url": "https://api.github.com/repos/we-promise/sure/pulls/5218",
+    "_links": {
+      "self": {
+        "href": "https://api.github.com/repos/we-promise/sure/pulls/comments/4603477572"
+      },
+      "html": {
+        "href": "https://github.com/we-promise/sure/pull/5218#discussion_r4603477572"
+      },
+      "pull_request": {
+        "href": "https://api.github.com/repos/we-promise/sure/pulls/5218"
+      }
+    },
+    "reactions": {
+      "url": "https://api.github.com/repos/we-promise/sure/pulls/comments/4603477572/reactions",
+      "total_count": 0,
+      "+1": 0,
+      "-1": 0,
+      "laugh": 0,
+      "hooray": 0,
+      "confused": 0,
+      "heart": 0,
+      "rocket": 0,
+      "eyes": 0
+    },
+    "start_line": null,
+    "original_start_line": null,
+    "start_side": null,
+    "line": 321,
+    "original_line": 254,
+    "side": "RIGHT",
+    "author_association": "NONE",
+    "original_position": 86,
+    "position": 146,
+    "subject_type": "line",
+    "is_copilot_code_review": false,
+    "copilot_code_review_severity": null,
+    "copilot_code_review_sources": []
+  },
+  {
+    "url": "https://api.github.com/repos/we-promise/sure/pulls/comments/4626237135",
+    "pull_request_review_id": 5971770343,
+    "id": 4626237135,
+    "node_id": "PRRC_kwDOPRMXr88AAAABE77Gzw",
+    "diff_hunk": "@@ -0,0 +1,42 @@\n+# Brings the stored kinds of transfers into locked or long-term bank accounts\n+# in line with Transfer#kind_for_leg after a transfer from available money\n+# into such an account started counting as saving (investment_contribution).\n+# Kinds are stored per transaction, so transfers booked before that rule keep\n+# funds_movement until this runs; the same movement would otherwise be\n+# classified differently before and after the upgrade.\n+#\n+# Same guarantees as Transfer::InvestmentKindReconciler (only transfer kinds,\n+# no excluded entries or locked kinds, idempotent). Unlike it, only confirmed\n+# transfers are touched (a pending suggestion must not move budgets) and the\n+# Investment Contributions category follows the kind, as on confirm!. Transfers into investment and crypto accounts, including those whose\n+# source is now a locked deposit, are that reconciler's job.\n+class Transfer::SavingsKindReconciler < Transfer::InvestmentKindReconciler\n+  private\n+    def transfers\n+      scope\n+        .joins(inflow_transaction: { entry: :account })\n+        .where(status: \"confirmed\")\n+        .where(accounts: { accountable_type: \"Depository\", liquidity: Account::Liquidity::BOUND_LEVELS })",
+    "path": "app/models/transfer/savings_kind_reconciler.rb",
+    "commit_id": "357fd0befcf425dfacf27ea1d3dc8dd02a7134b9",
+    "original_commit_id": "11b8495e3b0957a0f3778a3e99d8996421b2b008",
+    "user": {
+      "login": "gfr-free",
+      "id": 248542187,
+      "node_id": "U_kgDODtBz6w",
+      "avatar_url": "https://avatars.githubusercontent.com/u/248542187?v=4",
+      "gravatar_id": "",
+      "url": "https://api.github.com/users/gfr-free",
+      "html_url": "https://github.com/gfr-free",
+      "followers_url": "https://api.github.com/users/gfr-free/followers",
+      "following_url": "https://api.github.com/users/gfr-free/following{/other_user}",
+      "gists_url": "https://api.github.com/users/gfr-free/gists{/gist_id}",
+      "starred_url": "https://api.github.com/users/gfr-free/starred{/owner}{/repo}",
+      "subscriptions_url": "https://api.github.com/users/gfr-free/subscriptions",
+      "organizations_url": "https://api.github.com/users/gfr-free/orgs",
+      "repos_url": "https://api.github.com/users/gfr-free/repos",
+      "events_url": "https://api.github.com/users/gfr-free/events{/privacy}",
+      "received_events_url": "https://api.github.com/users/gfr-free/received_events",
+      "type": "User",
+      "user_view_type": "public",
+      "site_admin": false
+    },
+    "body": "Fixed. The reconciler now checks transfers into every bank account, and changing a bank account's availability queues a job that runs it for that account's transfers. After an account is marked available, its earlier transfers lose the contribution kind and the category again. New tests.\n\n---\n_Generated by [Claude Code](https://claude.ai/code)_",
+    "created_at": "2026-11-19T08:39:46Z",
+    "updated_at": "2026-11-19T08:39:46Z",
+    "html_url": "https://github.com/we-promise/sure/pull/5218#discussion_r4626237135",
+    "pull_request_url": "https://api.github.com/repos/we-promise/sure/pulls/5218",
+    "_links": {
+      "self": {
+        "href": "https://api.github.com/repos/we-promise/sure/pulls/comments/4626237135"
+      },
+      "html": {
+        "href": "https://github.com/we-promise/sure/pull/5218#discussion_r4626237135"
+      },
+      "pull_request": {
+        "href": "https://api.github.com/repos/we-promise/sure/pulls/5218"
+      }
+    },
+    "reactions": {
+      "url": "https://api.github.com/repos/we-promise/sure/pulls/comments/4626237135/reactions",
+      "total_count": 0,
+      "+1": 0,
+      "-1": 0,
+      "laugh": 0,
+      "hooray": 0,
+      "confused": 0,
+      "heart": 0,
+      "rocket": 0,
+      "eyes": 0
+    },
+    "start_line": null,
+    "original_start_line": null,
+    "start_side": null,
+    "line": null,
+    "original_line": 19,
+    "side": "RIGHT",
+    "in_reply_to_id": 4603477536,
+    "author_association": "COLLABORATOR",
+    "original_position": 19,
+    "position": 1,
+    "subject_type": "line",
+    "is_copilot_code_review": false,
+    "copilot_code_review_severity": null,
+    "copilot_code_review_sources": []
+  },
+  {
+    "url": "https://api.github.com/repos/we-promise/sure/pulls/comments/4626237791",
+    "pull_request_review_id": 5971771189,
+    "id": 4626237791,
+    "node_id": "PRRC_kwDOPRMXr88AAAABE77JXw",
+    "diff_hunk": "@@ -25,26 +25,52 @@ class << self\n     # The outflow leg's kind for a transfer into this account. Transfer::Creator,\n     # Family::DataImporter, auto-matching, rules and manual matches all call\n     # it (the inflow leg is always funds_movement, see kind_for_leg).\n-    # from_account: an investment/crypto destination only counts as a\n-    # contribution when the source isn't itself an investment/crypto account,\n-    # otherwise it's a plain funds movement.\n-    def kind_for_account(account, from_account: nil)\n+    # `from_account` and `date` are the outflow leg's account and booking\n+    # date. An investment/crypto destination only counts as a contribution\n+    # when the source isn't itself a savings account (investment, crypto or\n+    # bound on that date); otherwise it's a plain funds movement. They also\n+    # decide whether money moved into a bound bank account counts as saving.\n+    def kind_for_account(account, from_account: nil, date: nil)\n+      # Forms hand the booking date over as a string.\n+      date = date.presence&.to_date\n       if account.loan?\n         \"loan_payment\"\n       elsif account.credit_card?\n         \"cc_payment\"\n-      elsif account.investment? || account.crypto?\n-        if from_account && (from_account.investment? || from_account.crypto?)\n-          \"funds_movement\"\n-        else\n-          \"investment_contribution\"\n-        end\n+      elsif (account.investment? || account.crypto?) && (from_account.nil? || !savings_account?(from_account, date))\n+        \"investment_contribution\"\n       elsif account.liability?\n         \"cc_payment\"\n+      elsif saving_into?(account, source: from_account, date: date)\n+        \"investment_contribution\"\n       else\n         \"funds_movement\"\n       end\n     end\n+\n+    # Money moved from available money into a bank account that is locked or\n+    # long-term on the booking date (term deposit, building savings, HSA)\n+    # counts as saving, like a contribution to a brokerage account. Property,\n+    # vehicles and other assets stay out: a down payment or money lent to a\n+    # friend is not saving. A locked account past its release date is\n+    # available again, so a transfer into it stays a plain funds movement.\n+    # Moving money between two savings accounts is not new saving either, and\n+    # neither is borrowed money (a loan or credit card as the source).\n+    def saving_into?(destination, source: nil, date: nil)\n+      return false unless bound_savings_account?(destination, date)\n+      return true if source.nil?\n+\n+      source.available_on?(date || source.liquidity_today) && !savings_account?(source, date)\n+    end\n+\n+    def savings_account?(account, date = nil)\n+      account.investment? || account.crypto? || bound_savings_account?(account, date)",
+    "path": "app/models/transfer.rb",
+    "commit_id": "357fd0befcf425dfacf27ea1d3dc8dd02a7134b9",
+    "original_commit_id": "11b8495e3b0957a0f3778a3e99d8996421b2b008",
+    "user": {
+      "login": "gfr-free",
+      "id": 248542187,
+      "node_id": "U_kgDODtBz6w",
+      "avatar_url": "https://avatars.githubusercontent.com/u/248542187?v=4",
+      "gravatar_id": "",
+      "url": "https://api.github.com/users/gfr-free",
+      "html_url": "https://github.com/gfr-free",
+      "followers_url": "https://api.github.com/users/gfr-free/followers",
+      "following_url": "https://api.github.com/users/gfr-free/following{/other_user}",
+      "gists_url": "https://api.github.com/users/gfr-free/gists{/gist_id}",
+      "starred_url": "https://api.github.com/users/gfr-free/starred{/owner}{/repo}",
+      "subscriptions_url": "https://api.github.com/users/gfr-free/subscriptions",
+      "organizations_url": "https://api.github.com/users/gfr-free/orgs",
+      "repos_url": "https://api.github.com/users/gfr-free/repos",
+      "events_url": "https://api.github.com/users/gfr-free/events{/privacy}",
+      "received_events_url": "https://api.github.com/users/gfr-free/received_events",
+      "type": "User",
+      "user_view_type": "public",
+      "site_admin": false
+    },
+    "body": "Fixed. On the source side, a locked or long-term bank account counts as savings even after its release date, so a rollover into a brokerage or a new deposit stays a funds movement. The investment flow SQL uses the same rule.\n\n---\n_Generated by [Claude Code](https://claude.ai/code)_",
+    "created_at": "2026-11-19T08:39:50Z",
+    "updated_at": "2026-11-19T08:39:50Z",
+    "html_url": "https://github.com/we-promise/sure/pull/5218#discussion_r4626237791",
+    "pull_request_url": "https://api.github.com/repos/we-promise/sure/pulls/5218",
+    "_links": {
+      "self": {
+        "href": "https://api.github.com/repos/we-promise/sure/pulls/comments/4626237791"
+      },
+      "html": {
+        "href": "https://github.com/we-promise/sure/pull/5218#discussion_r4626237791"
+      },
+      "pull_request": {
+        "href": "https://api.github.com/repos/we-promise/sure/pulls/5218"
+      }
+    },
+    "reactions": {
+      "url": "https://api.github.com/repos/we-promise/sure/pulls/comments/4626237791/reactions",
+      "total_count": 0,
+      "+1": 0,
+      "-1": 0,
+      "laugh": 0,
+      "hooray": 0,
+      "confused": 0,
+      "heart": 0,
+      "rocket": 0,
+      "eyes": 0
+    },
+    "start_line": null,
+    "original_start_line": null,
+    "start_side": null,
+    "line": null,
+    "original_line": 67,
+    "side": "RIGHT",
+    "in_reply_to_id": 4603477547,
+    "author_association": "COLLABORATOR",
+    "original_position": 53,
+    "position": 1,
+    "subject_type": "line",
+    "is_copilot_code_review": false,
+    "copilot_code_review_severity": null,
+    "copilot_code_review_sources": []
+  },
+  {
+    "url": "https://api.github.com/repos/we-promise/sure/pulls/comments/4626238177",
+    "pull_request_review_id": 5971771762,
+    "id": 4626238177,
+    "node_id": "PRRC_kwDOPRMXr88AAAABE77K4Q",
+    "diff_hunk": "@@ -25,26 +25,52 @@ class << self\n     # The outflow leg's kind for a transfer into this account. Transfer::Creator,\n     # Family::DataImporter, auto-matching, rules and manual matches all call\n     # it (the inflow leg is always funds_movement, see kind_for_leg).\n-    # from_account: an investment/crypto destination only counts as a\n-    # contribution when the source isn't itself an investment/crypto account,\n-    # otherwise it's a plain funds movement.\n-    def kind_for_account(account, from_account: nil)\n+    # `from_account` and `date` are the outflow leg's account and booking\n+    # date. An investment/crypto destination only counts as a contribution\n+    # when the source isn't itself a savings account (investment, crypto or\n+    # bound on that date); otherwise it's a plain funds movement. They also\n+    # decide whether money moved into a bound bank account counts as saving.\n+    def kind_for_account(account, from_account: nil, date: nil)\n+      # Forms hand the booking date over as a string.\n+      date = date.presence&.to_date\n       if account.loan?\n         \"loan_payment\"\n       elsif account.credit_card?\n         \"cc_payment\"\n-      elsif account.investment? || account.crypto?\n-        if from_account && (from_account.investment? || from_account.crypto?)\n-          \"funds_movement\"\n-        else\n-          \"investment_contribution\"\n-        end\n+      elsif (account.investment? || account.crypto?) && (from_account.nil? || !savings_account?(from_account, date))",
+    "path": "app/models/transfer.rb",
+    "commit_id": "357fd0befcf425dfacf27ea1d3dc8dd02a7134b9",
+    "original_commit_id": "11b8495e3b0957a0f3778a3e99d8996421b2b008",
+    "user": {
+      "login": "gfr-free",
+      "id": 248542187,
+      "node_id": "U_kgDODtBz6w",
+      "avatar_url": "https://avatars.githubusercontent.com/u/248542187?v=4",
+      "gravatar_id": "",
+      "url": "https://api.github.com/users/gfr-free",
+      "html_url": "https://github.com/gfr-free",
+      "followers_url": "https://api.github.com/users/gfr-free/followers",
+      "following_url": "https://api.github.com/users/gfr-free/following{/other_user}",
+      "gists_url": "https://api.github.com/users/gfr-free/gists{/gist_id}",
+      "starred_url": "https://api.github.com/users/gfr-free/starred{/owner}{/repo}",
+      "subscriptions_url": "https://api.github.com/users/gfr-free/subscriptions",
+      "organizations_url": "https://api.github.com/users/gfr-free/orgs",
+      "repos_url": "https://api.github.com/users/gfr-free/repos",
+      "events_url": "https://api.github.com/users/gfr-free/events{/privacy}",
+      "received_events_url": "https://api.github.com/users/gfr-free/received_events",
+      "type": "User",
+      "user_view_type": "public",
+      "site_admin": false
+    },
+    "body": "Fixed. Buys settled from a Trade Republic cash account now take the kind from the same rule: a cash account kept as savings gives a funds movement, otherwise an investment contribution as before. Round-ups too.\n\n---\n_Generated by [Claude Code](https://claude.ai/code)_",
+    "created_at": "2026-11-19T08:39:53Z",
+    "updated_at": "2026-11-19T08:39:53Z",
+    "html_url": "https://github.com/we-promise/sure/pull/5218#discussion_r4626238177",
+    "pull_request_url": "https://api.github.com/repos/we-promise/sure/pulls/5218",
+    "_links": {
+      "self": {
+        "href": "https://api.github.com/repos/we-promise/sure/pulls/comments/4626238177"
+      },
+      "html": {
+        "href": "https://github.com/we-promise/sure/pull/5218#discussion_r4626238177"
+      },
+      "pull_request": {
+        "href": "https://api.github.com/repos/we-promise/sure/pulls/5218"
+      }
+    },
+    "reactions": {
+      "url": "https://api.github.com/repos/we-promise/sure/pulls/comments/4626238177/reactions",
+      "total_count": 0,
+      "+1": 0,
+      "-1": 0,
+      "laugh": 0,
+      "hooray": 0,
+      "confused": 0,
+      "heart": 0,
+      "rocket": 0,
+      "eyes": 0
+    },
+    "start_line": null,
+    "original_start_line": null,
+    "start_side": null,
+    "line": null,
+    "original_line": 40,
+    "side": "RIGHT",
+    "in_reply_to_id": 4603477556,
+    "author_association": "COLLABORATOR",
+    "original_position": 26,
+    "position": 1,
+    "subject_type": "line",
+    "is_copilot_code_review": false,
+    "copilot_code_review_severity": null,
+    "copilot_code_review_sources": []
+  },
+  {
+    "url": "https://api.github.com/repos/we-promise/sure/pulls/comments/4626238648",
+    "pull_request_review_id": 5971772380,
+    "id": 4626238648,
+    "node_id": "PRRC_kwDOPRMXr88AAAABE77MuA",
+    "diff_hunk": "@@ -225,7 +251,7 @@ def from_account\n \n   private\n     def contribution_by_default?\n-      to_account.present? && Transfer.kind_for_account(to_account, from_account: from_account) == \"investment_contribution\"\n+      to_account.present? && Transfer.kind_for_account(to_account, from_account: from_account, date: outflow_transaction&.entry&.date) == \"investment_contribution\"",
+    "path": "app/models/transfer.rb",
+    "commit_id": "97ae834d2d6409bffce71d4e3ad8b8e3b2a4c3c0",
+    "original_commit_id": "11b8495e3b0957a0f3778a3e99d8996421b2b008",
+    "user": {
+      "login": "gfr-free",
+      "id": 248542187,
+      "node_id": "U_kgDODtBz6w",
+      "avatar_url": "https://avatars.githubusercontent.com/u/248542187?v=4",
+      "gravatar_id": "",
+      "url": "https://api.github.com/users/gfr-free",
+      "html_url": "https://github.com/gfr-free",
+      "followers_url": "https://api.github.com/users/gfr-free/followers",
+      "following_url": "https://api.github.com/users/gfr-free/following{/other_user}",
+      "gists_url": "https://api.github.com/users/gfr-free/gists{/gist_id}",
+      "starred_url": "https://api.github.com/users/gfr-free/starred{/owner}{/repo}",
+      "subscriptions_url": "https://api.github.com/users/gfr-free/subscriptions",
+      "organizations_url": "https://api.github.com/users/gfr-free/orgs",
+      "repos_url": "https://api.github.com/users/gfr-free/repos",
+      "events_url": "https://api.github.com/users/gfr-free/events{/privacy}",
+      "received_events_url": "https://api.github.com/users/gfr-free/received_events",
+      "type": "User",
+      "user_view_type": "public",
+      "site_admin": false
+    },
+    "body": "Fixed. The model comment, the UpdateTransfer description, schema and error text, and the drawer copy in every locale that has it now include locked and long-term bank accounts.\n\n---\n_Generated by [Claude Code](https://claude.ai/code)_",
+    "created_at": "2026-11-19T08:39:56Z",
+    "updated_at": "2026-11-19T08:39:56Z",
+    "html_url": "https://github.com/we-promise/sure/pull/5218#discussion_r4626238648",
+    "pull_request_url": "https://api.github.com/repos/we-promise/sure/pulls/5218",
+    "_links": {
+      "self": {
+        "href": "https://api.github.com/repos/we-promise/sure/pulls/comments/4626238648"
+      },
+      "html": {
+        "href": "https://github.com/we-promise/sure/pull/5218#discussion_r4626238648"
+      },
+      "pull_request": {
+        "href": "https://api.github.com/repos/we-promise/sure/pulls/5218"
+      }
+    },
+    "reactions": {
+      "url": "https://api.github.com/repos/we-promise/sure/pulls/comments/4626238648/reactions",
+      "total_count": 0,
+      "+1": 0,
+      "-1": 0,
+      "laugh": 0,
+      "hooray": 0,
+      "confused": 0,
+      "heart": 0,
+      "rocket": 0,
+      "eyes": 0
+    },
+    "start_line": null,
+    "original_start_line": null,
+    "start_side": null,
+    "line": 321,
+    "original_line": 254,
+    "side": "RIGHT",
+    "in_reply_to_id": 4603477572,
+    "author_association": "COLLABORATOR",
+    "original_position": 86,
+    "position": 146,
+    "subject_type": "line",
+    "is_copilot_code_review": false,
+    "copilot_code_review_severity": null,
+    "copilot_code_review_sources": []
+  }
+]

@@ -1,0 +1,582 @@
+[
+  {
+    "url": "https://api.github.com/repos/we-promise/sure/pulls/comments/4603434307",
+    "pull_request_review_id": 5943533896,
+    "id": 4603434307,
+    "node_id": "PRRC_kwDOPRMXr88AAAABEmLVQw",
+    "diff_hunk": "@@ -201,6 +201,7 @@ def account_params\n         :opening_balance_date,\n         :institution_name, :institution_domain, :notes, :exclude_from_reports,\n         :enable_category_matcher, :logo,\n+        :liquidity_choice, :available_on, :auto_renew, :renewal_term_months,",
+    "path": "app/controllers/concerns/accountable_resource.rb",
+    "commit_id": "af263f7293f689c5308a7abf5d925b0cbc9bbb58",
+    "original_commit_id": "c03d6bbc15abbaf99ba6349a15d0a709ac2662ca",
+    "user": {
+      "login": "chatgpt-codex-connector[bot]",
+      "id": 199175422,
+      "node_id": "BOT_kgDOC98s_g",
+      "avatar_url": "https://avatars.githubusercontent.com/in/1144995?v=4",
+      "gravatar_id": "",
+      "url": "https://api.github.com/users/chatgpt-codex-connector%5Bbot%5D",
+      "html_url": "https://github.com/apps/chatgpt-codex-connector",
+      "followers_url": "https://api.github.com/users/chatgpt-codex-connector%5Bbot%5D/followers",
+      "following_url": "https://api.github.com/users/chatgpt-codex-connector%5Bbot%5D/following{/other_user}",
+      "gists_url": "https://api.github.com/users/chatgpt-codex-connector%5Bbot%5D/gists{/gist_id}",
+      "starred_url": "https://api.github.com/users/chatgpt-codex-connector%5Bbot%5D/starred{/owner}{/repo}",
+      "subscriptions_url": "https://api.github.com/users/chatgpt-codex-connector%5Bbot%5D/subscriptions",
+      "organizations_url": "https://api.github.com/users/chatgpt-codex-connector%5Bbot%5D/orgs",
+      "repos_url": "https://api.github.com/users/chatgpt-codex-connector%5Bbot%5D/repos",
+      "events_url": "https://api.github.com/users/chatgpt-codex-connector%5Bbot%5D/events{/privacy}",
+      "received_events_url": "https://api.github.com/users/chatgpt-codex-connector%5Bbot%5D/received_events",
+      "type": "Bot",
+      "user_view_type": "public",
+      "site_admin": false
+    },
+    "body": "**<sub><sub>![P2 Badge](https://img.shields.io/badge/P2-yellow?style=flat)</sub></sub>  Restrict availability params to eligible preview accounts**\n\nBecause this shared permit list is unconditional, any owner/full-control caller can PATCH these fields when preview is disabled, and can also set them on account types for which `Account#liquidity_selectable?` is false. For example, `liquidity_choice=immediate` on a mortgage Loan survives `apply_liquidity` (Loan inherits `Accountable.liquidity_selectable? == true` even though its account is a liability), locks the override, and makes it enter `short_term_liabilities`; accept these params only when the current user has preview enabled and the account is selectable, or enforce the same invariant in the model.\n\nAGENTS.md reference: [AGENTS.md:L45-L45](https://github.com/we-promise/sure/blob/c03d6bbc15abbaf99ba6349a15d0a709ac2662ca/AGENTS.md#L45-L45)\n\nUseful? React with 👍 / 👎.\n\n<!-- codex-code-review-finding:v1 -->",
+    "created_at": "2026-11-17T17:39:49Z",
+    "updated_at": "2026-11-17T17:39:49Z",
+    "html_url": "https://github.com/we-promise/sure/pull/5215#discussion_r4603434307",
+    "pull_request_url": "https://api.github.com/repos/we-promise/sure/pulls/5215",
+    "_links": {
+      "self": {
+        "href": "https://api.github.com/repos/we-promise/sure/pulls/comments/4603434307"
+      },
+      "html": {
+        "href": "https://github.com/we-promise/sure/pull/5215#discussion_r4603434307"
+      },
+      "pull_request": {
+        "href": "https://api.github.com/repos/we-promise/sure/pulls/5215"
+      }
+    },
+    "reactions": {
+      "url": "https://api.github.com/repos/we-promise/sure/pulls/comments/4603434307/reactions",
+      "total_count": 0,
+      "+1": 0,
+      "-1": 0,
+      "laugh": 0,
+      "hooray": 0,
+      "confused": 0,
+      "heart": 0,
+      "rocket": 0,
+      "eyes": 0
+    },
+    "start_line": null,
+    "original_start_line": null,
+    "start_side": null,
+    "line": null,
+    "original_line": 204,
+    "side": "RIGHT",
+    "author_association": "NONE",
+    "original_position": 4,
+    "position": 1,
+    "subject_type": "line",
+    "is_copilot_code_review": false,
+    "copilot_code_review_severity": null,
+    "copilot_code_review_sources": []
+  },
+  {
+    "url": "https://api.github.com/repos/we-promise/sure/pulls/comments/4603434319",
+    "pull_request_review_id": 5943533896,
+    "id": 4603434319,
+    "node_id": "PRRC_kwDOPRMXr88AAAABEmLVTw",
+    "diff_hunk": "@@ -0,0 +1,72 @@\n+# What the account page's \"Details\" tab lists: each rule that applies to the\n+# account, its value, and where the value comes from (the subtype, the account\n+# type, or the user). Answers questions such as \"why does this account not\n+# count in my budget?\" without anyone reading code.\n+#\n+# Values and sources are symbols/raw values; the view turns them into text.\n+class Account::RuleDetails\n+  Row = Data.define(:key, :value, :source)\n+\n+  attr_reader :account, :date\n+\n+  def initialize(account, date: account.liquidity_today)\n+    @account = account\n+    @date = date\n+  end\n+\n+  def rows\n+    [\n+      liquidity_row,\n+      release_row,\n+      tax_treatment_row,\n+      budget_row,\n+      budget_cash_row\n+    ].compact\n+  end\n+\n+  def subtype_label\n+    account.subtype.present? ? account.long_subtype_label : nil\n+  end\n+\n+  private\n+    # Where a default comes from: the subtype when there is one, else the type.\n+    def default_source\n+      account.subtype.present? ? :subtype : :account_type\n+    end\n+\n+    def liquidity_row\n+      Row.new(\n+        key: :liquidity,\n+        value: account.effective_liquidity(date),\n+        source: account.liquidity_manual? ? :user : default_source\n+      )\n+    end\n+\n+    def release_row\n+      return nil unless account.liquidity == \"locked\"\n+\n+      Row.new(key: :release, value: account.next_release_date(date), source: :user)\n+    end\n+\n+    # Crypto keeps its tax treatment in a column the user sets; Investment and\n+    # Depository derive it from the subtype.\n+    def tax_treatment_row\n+      return nil if account.tax_treatment.nil?\n+\n+      source = account.crypto? ? :user : default_source\n+      Row.new(key: :tax_treatment, value: account.tax_treatment, source: source)\n+    end\n+\n+    # Whether the account's transactions count as income and spending.\n+    def budget_row\n+      Row.new(key: :counts_in_budget, value: !account.tax_advantaged?, source: :tax_treatment)\n+    end\n+\n+    # Whether the balance counts as money for this month's budget (\"really\n+    # free\"): only immediately available assets do.\n+    def budget_cash_row\n+      return nil unless account.asset?\n+\n+      Row.new(key: :counts_as_budget_cash, value: account.effective_liquidity(date) == \"immediate\", source: :liquidity)",
+    "path": "app/models/account/rule_details.rb",
+    "commit_id": "1fe2bdc98a52fb21dd1643e82d520168d4b1930a",
+    "original_commit_id": "c03d6bbc15abbaf99ba6349a15d0a709ac2662ca",
+    "user": {
+      "login": "chatgpt-codex-connector[bot]",
+      "id": 199175422,
+      "node_id": "BOT_kgDOC98s_g",
+      "avatar_url": "https://avatars.githubusercontent.com/in/1144995?v=4",
+      "gravatar_id": "",
+      "url": "https://api.github.com/users/chatgpt-codex-connector%5Bbot%5D",
+      "html_url": "https://github.com/apps/chatgpt-codex-connector",
+      "followers_url": "https://api.github.com/users/chatgpt-codex-connector%5Bbot%5D/followers",
+      "following_url": "https://api.github.com/users/chatgpt-codex-connector%5Bbot%5D/following{/other_user}",
+      "gists_url": "https://api.github.com/users/chatgpt-codex-connector%5Bbot%5D/gists{/gist_id}",
+      "starred_url": "https://api.github.com/users/chatgpt-codex-connector%5Bbot%5D/starred{/owner}{/repo}",
+      "subscriptions_url": "https://api.github.com/users/chatgpt-codex-connector%5Bbot%5D/subscriptions",
+      "organizations_url": "https://api.github.com/users/chatgpt-codex-connector%5Bbot%5D/orgs",
+      "repos_url": "https://api.github.com/users/chatgpt-codex-connector%5Bbot%5D/repos",
+      "events_url": "https://api.github.com/users/chatgpt-codex-connector%5Bbot%5D/events{/privacy}",
+      "received_events_url": "https://api.github.com/users/chatgpt-codex-connector%5Bbot%5D/received_events",
+      "type": "Bot",
+      "user_view_type": "public",
+      "site_admin": false
+    },
+    "body": "**<sub><sub>![P2 Badge](https://img.shields.io/badge/P2-yellow?style=flat)</sub></sub>  Use the actual budget scope for the cash detail**\n\nFor a visible, report-included CD in the viewer's household budget, `Budget#cash_accounts` includes it because it includes every Depository without consulting liquidity, yet this row renders “No” because the CD is locked; conversely, an `OtherAsset` manually marked immediate renders “Yes” here while that scope excludes it. Calculate this detail from the same account scope/predicate as the budget's `available_cash` figure rather than `effective_liquidity` alone.\n\nUseful? React with 👍 / 👎.\n\n<!-- codex-code-review-finding:v1 -->",
+    "created_at": "2026-11-17T17:39:49Z",
+    "updated_at": "2026-11-17T17:39:49Z",
+    "html_url": "https://github.com/we-promise/sure/pull/5215#discussion_r4603434319",
+    "pull_request_url": "https://api.github.com/repos/we-promise/sure/pulls/5215",
+    "_links": {
+      "self": {
+        "href": "https://api.github.com/repos/we-promise/sure/pulls/comments/4603434319"
+      },
+      "html": {
+        "href": "https://github.com/we-promise/sure/pull/5215#discussion_r4603434319"
+      },
+      "pull_request": {
+        "href": "https://api.github.com/repos/we-promise/sure/pulls/5215"
+      }
+    },
+    "reactions": {
+      "url": "https://api.github.com/repos/we-promise/sure/pulls/comments/4603434319/reactions",
+      "total_count": 0,
+      "+1": 0,
+      "-1": 0,
+      "laugh": 0,
+      "hooray": 0,
+      "confused": 0,
+      "heart": 0,
+      "rocket": 0,
+      "eyes": 0
+    },
+    "start_line": null,
+    "original_start_line": null,
+    "start_side": null,
+    "line": 74,
+    "original_line": 70,
+    "side": "RIGHT",
+    "author_association": "NONE",
+    "original_position": 70,
+    "position": 74,
+    "subject_type": "line",
+    "is_copilot_code_review": false,
+    "copilot_code_review_severity": null,
+    "copilot_code_review_sources": []
+  },
+  {
+    "url": "https://api.github.com/repos/we-promise/sure/pulls/comments/4603434331",
+    "pull_request_review_id": 5943533896,
+    "id": 4603434331,
+    "node_id": "PRRC_kwDOPRMXr88AAAABEmLVWw",
+    "diff_hunk": "@@ -0,0 +1,72 @@\n+# What the account page's \"Details\" tab lists: each rule that applies to the\n+# account, its value, and where the value comes from (the subtype, the account\n+# type, or the user). Answers questions such as \"why does this account not\n+# count in my budget?\" without anyone reading code.\n+#\n+# Values and sources are symbols/raw values; the view turns them into text.\n+class Account::RuleDetails\n+  Row = Data.define(:key, :value, :source)\n+\n+  attr_reader :account, :date\n+\n+  def initialize(account, date: account.liquidity_today)\n+    @account = account\n+    @date = date\n+  end\n+\n+  def rows\n+    [\n+      liquidity_row,\n+      release_row,\n+      tax_treatment_row,\n+      budget_row,\n+      budget_cash_row\n+    ].compact\n+  end\n+\n+  def subtype_label\n+    account.subtype.present? ? account.long_subtype_label : nil\n+  end\n+\n+  private\n+    # Where a default comes from: the subtype when there is one, else the type.\n+    def default_source\n+      account.subtype.present? ? :subtype : :account_type\n+    end\n+\n+    def liquidity_row\n+      Row.new(\n+        key: :liquidity,\n+        value: account.effective_liquidity(date),\n+        source: account.liquidity_manual? ? :user : default_source\n+      )\n+    end\n+\n+    def release_row\n+      return nil unless account.liquidity == \"locked\"\n+\n+      Row.new(key: :release, value: account.next_release_date(date), source: :user)\n+    end\n+\n+    # Crypto keeps its tax treatment in a column the user sets; Investment and\n+    # Depository derive it from the subtype.\n+    def tax_treatment_row\n+      return nil if account.tax_treatment.nil?\n+\n+      source = account.crypto? ? :user : default_source\n+      Row.new(key: :tax_treatment, value: account.tax_treatment, source: source)\n+    end\n+\n+    # Whether the account's transactions count as income and spending.\n+    def budget_row\n+      Row.new(key: :counts_in_budget, value: !account.tax_advantaged?, source: :tax_treatment)",
+    "path": "app/models/account/rule_details.rb",
+    "commit_id": "1fe2bdc98a52fb21dd1643e82d520168d4b1930a",
+    "original_commit_id": "c03d6bbc15abbaf99ba6349a15d0a709ac2662ca",
+    "user": {
+      "login": "chatgpt-codex-connector[bot]",
+      "id": 199175422,
+      "node_id": "BOT_kgDOC98s_g",
+      "avatar_url": "https://avatars.githubusercontent.com/in/1144995?v=4",
+      "gravatar_id": "",
+      "url": "https://api.github.com/users/chatgpt-codex-connector%5Bbot%5D",
+      "html_url": "https://github.com/apps/chatgpt-codex-connector",
+      "followers_url": "https://api.github.com/users/chatgpt-codex-connector%5Bbot%5D/followers",
+      "following_url": "https://api.github.com/users/chatgpt-codex-connector%5Bbot%5D/following{/other_user}",
+      "gists_url": "https://api.github.com/users/chatgpt-codex-connector%5Bbot%5D/gists{/gist_id}",
+      "starred_url": "https://api.github.com/users/chatgpt-codex-connector%5Bbot%5D/starred{/owner}{/repo}",
+      "subscriptions_url": "https://api.github.com/users/chatgpt-codex-connector%5Bbot%5D/subscriptions",
+      "organizations_url": "https://api.github.com/users/chatgpt-codex-connector%5Bbot%5D/orgs",
+      "repos_url": "https://api.github.com/users/chatgpt-codex-connector%5Bbot%5D/repos",
+      "events_url": "https://api.github.com/users/chatgpt-codex-connector%5Bbot%5D/events{/privacy}",
+      "received_events_url": "https://api.github.com/users/chatgpt-codex-connector%5Bbot%5D/received_events",
+      "type": "Bot",
+      "user_view_type": "public",
+      "site_admin": false
+    },
+    "body": "**<sub><sub>![P2 Badge](https://img.shields.io/badge/P2-yellow?style=flat)</sub></sub>  Honor report exclusion in the budget transaction detail**\n\nFor any non-tax-advantaged account with `exclude_from_reports: true`, this row says “Yes”, but `Budget#transactions` and `IncomeStatement#eligible_accounts` both scope through `Account.included_in_reports`, so none of its transactions enter the budget or cash-flow totals. Compute this row from the shared eligibility rules, including report exclusion, before presenting it as final account behavior.\n\nUseful? React with 👍 / 👎.\n\n<!-- codex-code-review-finding:v1 -->",
+    "created_at": "2026-11-17T17:39:49Z",
+    "updated_at": "2026-11-17T17:39:49Z",
+    "html_url": "https://github.com/we-promise/sure/pull/5215#discussion_r4603434331",
+    "pull_request_url": "https://api.github.com/repos/we-promise/sure/pulls/5215",
+    "_links": {
+      "self": {
+        "href": "https://api.github.com/repos/we-promise/sure/pulls/comments/4603434331"
+      },
+      "html": {
+        "href": "https://github.com/we-promise/sure/pull/5215#discussion_r4603434331"
+      },
+      "pull_request": {
+        "href": "https://api.github.com/repos/we-promise/sure/pulls/5215"
+      }
+    },
+    "reactions": {
+      "url": "https://api.github.com/repos/we-promise/sure/pulls/comments/4603434331/reactions",
+      "total_count": 0,
+      "+1": 0,
+      "-1": 0,
+      "laugh": 0,
+      "hooray": 0,
+      "confused": 0,
+      "heart": 0,
+      "rocket": 0,
+      "eyes": 0
+    },
+    "start_line": null,
+    "original_start_line": null,
+    "start_side": null,
+    "line": 65,
+    "original_line": 62,
+    "side": "RIGHT",
+    "author_association": "NONE",
+    "original_position": 62,
+    "position": 65,
+    "subject_type": "line",
+    "is_copilot_code_review": false,
+    "copilot_code_review_severity": null,
+    "copilot_code_review_sources": []
+  },
+  {
+    "url": "https://api.github.com/repos/we-promise/sure/pulls/comments/4603434344",
+    "pull_request_review_id": 5943533896,
+    "id": 4603434344,
+    "node_id": "PRRC_kwDOPRMXr88AAAABEmLVaA",
+    "diff_hunk": "@@ -1,4 +1,34 @@\n module AccountsHelper\n+  # Options for the availability select: \"automatic\" first, naming the level\n+  # the subtype would give, then the four levels.\n+  def liquidity_choice_options(account)\n+    automatic = t(\"accounts.liquidity.form.automatic\", level: t(\"accounts.liquidity.levels.#{account.default_liquidity}\"))\n+\n+    [ [ automatic, Account::Liquidity::AUTOMATIC ] ] +\n+      Account::Liquidity::LEVELS.map { |level| [ t(\"accounts.liquidity.levels.#{level}\"), level ] }\n+  end\n+\n+  # Subtype => default level for the account's type, so the form can follow a\n+  # subtype change made before saving. \"\" stands for \"no subtype\".\n+  def liquidity_defaults_by_subtype(account)\n+    klass = account.accountable_class\n+    return {} if klass.nil?\n+\n+    subtypes = klass.const_defined?(:SUBTYPES) ? klass::SUBTYPES.keys : []\n+    ([ \"\" ] + subtypes).index_with { |subtype| klass.rules_for(subtype).liquidity }\n+  end\n+\n+  # Badge text for the account header, nil when nothing needs saying: an\n+  # immediately available account carries no badge.\n+  def liquidity_badge_label(account, date = account.liquidity_today)\n+    case account.effective_liquidity(date)\n+    when \"short_term\" then t(\"accounts.liquidity.badge.short_term\")\n+    when \"long_term\" then t(\"accounts.liquidity.badge.long_term\")\n+    when \"locked\"\n+      release = account.next_release_date(date)\n+      release ? t(\"accounts.liquidity.badge.locked_until\", date: l(release, format: :long)) : t(\"accounts.liquidity.badge.locked\")",
+    "path": "app/helpers/accounts_helper.rb",
+    "commit_id": "af263f7293f689c5308a7abf5d925b0cbc9bbb58",
+    "original_commit_id": "c03d6bbc15abbaf99ba6349a15d0a709ac2662ca",
+    "user": {
+      "login": "chatgpt-codex-connector[bot]",
+      "id": 199175422,
+      "node_id": "BOT_kgDOC98s_g",
+      "avatar_url": "https://avatars.githubusercontent.com/in/1144995?v=4",
+      "gravatar_id": "",
+      "url": "https://api.github.com/users/chatgpt-codex-connector%5Bbot%5D",
+      "html_url": "https://github.com/apps/chatgpt-codex-connector",
+      "followers_url": "https://api.github.com/users/chatgpt-codex-connector%5Bbot%5D/followers",
+      "following_url": "https://api.github.com/users/chatgpt-codex-connector%5Bbot%5D/following{/other_user}",
+      "gists_url": "https://api.github.com/users/chatgpt-codex-connector%5Bbot%5D/gists{/gist_id}",
+      "starred_url": "https://api.github.com/users/chatgpt-codex-connector%5Bbot%5D/starred{/owner}{/repo}",
+      "subscriptions_url": "https://api.github.com/users/chatgpt-codex-connector%5Bbot%5D/subscriptions",
+      "organizations_url": "https://api.github.com/users/chatgpt-codex-connector%5Bbot%5D/orgs",
+      "repos_url": "https://api.github.com/users/chatgpt-codex-connector%5Bbot%5D/repos",
+      "events_url": "https://api.github.com/users/chatgpt-codex-connector%5Bbot%5D/events{/privacy}",
+      "received_events_url": "https://api.github.com/users/chatgpt-codex-connector%5Bbot%5D/received_events",
+      "type": "Bot",
+      "user_view_type": "public",
+      "site_admin": false
+    },
+    "body": "**<sub><sub>![P2 Badge](https://img.shields.io/badge/P2-yellow?style=flat)</sub></sub>  Do not promise release dates for auto-renewing accounts**\n\nWhen a locked account has `auto_renew` enabled, `next_release_date` returns its next rollover date while `available_on?` deliberately remains false because the deposit renews and never releases by itself. The header nevertheless formats that date as “Locked until …”, promising availability on a date when the model will still treat the account as locked; use the generic locked badge or a renewal-specific label for this case.\n\nUseful? React with 👍 / 👎.\n\n<!-- codex-code-review-finding:v1 -->",
+    "created_at": "2026-11-17T17:39:49Z",
+    "updated_at": "2026-11-17T17:39:49Z",
+    "html_url": "https://github.com/we-promise/sure/pull/5215#discussion_r4603434344",
+    "pull_request_url": "https://api.github.com/repos/we-promise/sure/pulls/5215",
+    "_links": {
+      "self": {
+        "href": "https://api.github.com/repos/we-promise/sure/pulls/comments/4603434344"
+      },
+      "html": {
+        "href": "https://github.com/we-promise/sure/pull/5215#discussion_r4603434344"
+      },
+      "pull_request": {
+        "href": "https://api.github.com/repos/we-promise/sure/pulls/5215"
+      }
+    },
+    "reactions": {
+      "url": "https://api.github.com/repos/we-promise/sure/pulls/comments/4603434344/reactions",
+      "total_count": 0,
+      "+1": 0,
+      "-1": 0,
+      "laugh": 0,
+      "hooray": 0,
+      "confused": 0,
+      "heart": 0,
+      "rocket": 0,
+      "eyes": 0
+    },
+    "start_line": null,
+    "original_start_line": null,
+    "start_side": null,
+    "line": null,
+    "original_line": 29,
+    "side": "RIGHT",
+    "author_association": "NONE",
+    "original_position": 29,
+    "position": 1,
+    "subject_type": "line",
+    "is_copilot_code_review": false,
+    "copilot_code_review_severity": null,
+    "copilot_code_review_sources": []
+  },
+  {
+    "url": "https://api.github.com/repos/we-promise/sure/pulls/comments/4626231934",
+    "pull_request_review_id": 5971763534,
+    "id": 4626231934,
+    "node_id": "PRRC_kwDOPRMXr88AAAABE76yfg",
+    "diff_hunk": "@@ -201,6 +201,7 @@ def account_params\n         :opening_balance_date,\n         :institution_name, :institution_domain, :notes, :exclude_from_reports,\n         :enable_category_matcher, :logo,\n+        :liquidity_choice, :available_on, :auto_renew, :renewal_term_months,",
+    "path": "app/controllers/concerns/accountable_resource.rb",
+    "commit_id": "af263f7293f689c5308a7abf5d925b0cbc9bbb58",
+    "original_commit_id": "c03d6bbc15abbaf99ba6349a15d0a709ac2662ca",
+    "user": {
+      "login": "gfr-free",
+      "id": 248542187,
+      "node_id": "U_kgDODtBz6w",
+      "avatar_url": "https://avatars.githubusercontent.com/u/248542187?v=4",
+      "gravatar_id": "",
+      "url": "https://api.github.com/users/gfr-free",
+      "html_url": "https://github.com/gfr-free",
+      "followers_url": "https://api.github.com/users/gfr-free/followers",
+      "following_url": "https://api.github.com/users/gfr-free/following{/other_user}",
+      "gists_url": "https://api.github.com/users/gfr-free/gists{/gist_id}",
+      "starred_url": "https://api.github.com/users/gfr-free/starred{/owner}{/repo}",
+      "subscriptions_url": "https://api.github.com/users/gfr-free/subscriptions",
+      "organizations_url": "https://api.github.com/users/gfr-free/orgs",
+      "repos_url": "https://api.github.com/users/gfr-free/repos",
+      "events_url": "https://api.github.com/users/gfr-free/events{/privacy}",
+      "received_events_url": "https://api.github.com/users/gfr-free/received_events",
+      "type": "User",
+      "user_view_type": "public",
+      "site_admin": false
+    },
+    "body": "Fixed. The availability fields are now permitted only when the user has preview features and the account type offers the choice on its form (an asset type that is selectable). A loan or credit card can no longer be switched through the form. Imports and the API still set the level on purpose, so the model rule stays as it is. Tests cover a request without preview and a loan request with preview.\n\n---\n_Generated by [Claude Code](https://claude.ai/code)_",
+    "created_at": "2026-11-19T08:39:12Z",
+    "updated_at": "2026-11-19T08:39:12Z",
+    "html_url": "https://github.com/we-promise/sure/pull/5215#discussion_r4626231934",
+    "pull_request_url": "https://api.github.com/repos/we-promise/sure/pulls/5215",
+    "_links": {
+      "self": {
+        "href": "https://api.github.com/repos/we-promise/sure/pulls/comments/4626231934"
+      },
+      "html": {
+        "href": "https://github.com/we-promise/sure/pull/5215#discussion_r4626231934"
+      },
+      "pull_request": {
+        "href": "https://api.github.com/repos/we-promise/sure/pulls/5215"
+      }
+    },
+    "reactions": {
+      "url": "https://api.github.com/repos/we-promise/sure/pulls/comments/4626231934/reactions",
+      "total_count": 0,
+      "+1": 0,
+      "-1": 0,
+      "laugh": 0,
+      "hooray": 0,
+      "confused": 0,
+      "heart": 0,
+      "rocket": 0,
+      "eyes": 0
+    },
+    "start_line": null,
+    "original_start_line": null,
+    "start_side": null,
+    "line": null,
+    "original_line": 204,
+    "side": "RIGHT",
+    "in_reply_to_id": 4603434307,
+    "author_association": "COLLABORATOR",
+    "original_position": 4,
+    "position": 1,
+    "subject_type": "line",
+    "is_copilot_code_review": false,
+    "copilot_code_review_severity": null,
+    "copilot_code_review_sources": []
+  },
+  {
+    "url": "https://api.github.com/repos/we-promise/sure/pulls/comments/4626232573",
+    "pull_request_review_id": 5971764311,
+    "id": 4626232573,
+    "node_id": "PRRC_kwDOPRMXr88AAAABE760_Q",
+    "diff_hunk": "@@ -0,0 +1,72 @@\n+# What the account page's \"Details\" tab lists: each rule that applies to the\n+# account, its value, and where the value comes from (the subtype, the account\n+# type, or the user). Answers questions such as \"why does this account not\n+# count in my budget?\" without anyone reading code.\n+#\n+# Values and sources are symbols/raw values; the view turns them into text.\n+class Account::RuleDetails\n+  Row = Data.define(:key, :value, :source)\n+\n+  attr_reader :account, :date\n+\n+  def initialize(account, date: account.liquidity_today)\n+    @account = account\n+    @date = date\n+  end\n+\n+  def rows\n+    [\n+      liquidity_row,\n+      release_row,\n+      tax_treatment_row,\n+      budget_row,\n+      budget_cash_row\n+    ].compact\n+  end\n+\n+  def subtype_label\n+    account.subtype.present? ? account.long_subtype_label : nil\n+  end\n+\n+  private\n+    # Where a default comes from: the subtype when there is one, else the type.\n+    def default_source\n+      account.subtype.present? ? :subtype : :account_type\n+    end\n+\n+    def liquidity_row\n+      Row.new(\n+        key: :liquidity,\n+        value: account.effective_liquidity(date),\n+        source: account.liquidity_manual? ? :user : default_source\n+      )\n+    end\n+\n+    def release_row\n+      return nil unless account.liquidity == \"locked\"\n+\n+      Row.new(key: :release, value: account.next_release_date(date), source: :user)\n+    end\n+\n+    # Crypto keeps its tax treatment in a column the user sets; Investment and\n+    # Depository derive it from the subtype.\n+    def tax_treatment_row\n+      return nil if account.tax_treatment.nil?\n+\n+      source = account.crypto? ? :user : default_source\n+      Row.new(key: :tax_treatment, value: account.tax_treatment, source: source)\n+    end\n+\n+    # Whether the account's transactions count as income and spending.\n+    def budget_row\n+      Row.new(key: :counts_in_budget, value: !account.tax_advantaged?, source: :tax_treatment)\n+    end\n+\n+    # Whether the balance counts as money for this month's budget (\"really\n+    # free\"): only immediately available assets do.\n+    def budget_cash_row\n+      return nil unless account.asset?\n+\n+      Row.new(key: :counts_as_budget_cash, value: account.effective_liquidity(date) == \"immediate\", source: :liquidity)",
+    "path": "app/models/account/rule_details.rb",
+    "commit_id": "1fe2bdc98a52fb21dd1643e82d520168d4b1930a",
+    "original_commit_id": "c03d6bbc15abbaf99ba6349a15d0a709ac2662ca",
+    "user": {
+      "login": "gfr-free",
+      "id": 248542187,
+      "node_id": "U_kgDODtBz6w",
+      "avatar_url": "https://avatars.githubusercontent.com/u/248542187?v=4",
+      "gravatar_id": "",
+      "url": "https://api.github.com/users/gfr-free",
+      "html_url": "https://github.com/gfr-free",
+      "followers_url": "https://api.github.com/users/gfr-free/followers",
+      "following_url": "https://api.github.com/users/gfr-free/following{/other_user}",
+      "gists_url": "https://api.github.com/users/gfr-free/gists{/gist_id}",
+      "starred_url": "https://api.github.com/users/gfr-free/starred{/owner}{/repo}",
+      "subscriptions_url": "https://api.github.com/users/gfr-free/subscriptions",
+      "organizations_url": "https://api.github.com/users/gfr-free/orgs",
+      "repos_url": "https://api.github.com/users/gfr-free/repos",
+      "events_url": "https://api.github.com/users/gfr-free/events{/privacy}",
+      "received_events_url": "https://api.github.com/users/gfr-free/received_events",
+      "type": "User",
+      "user_view_type": "public",
+      "site_admin": false
+    },
+    "body": "The row describes the preview budget. With preview features on, the next PR in this stack switches `Budget#cash_accounts` to `immediate_assets_on`, which is the same rule as `effective_liquidity == \"immediate\"` used here, so a locked CD shows \"No\" in both places and a manually immediate other asset shows \"Yes\" in both. The Details tab is preview-only. I also added the report exclusion here (see the next thread).\n\n---\n_Generated by [Claude Code](https://claude.ai/code)_",
+    "created_at": "2026-11-19T08:39:16Z",
+    "updated_at": "2026-11-19T08:39:16Z",
+    "html_url": "https://github.com/we-promise/sure/pull/5215#discussion_r4626232573",
+    "pull_request_url": "https://api.github.com/repos/we-promise/sure/pulls/5215",
+    "_links": {
+      "self": {
+        "href": "https://api.github.com/repos/we-promise/sure/pulls/comments/4626232573"
+      },
+      "html": {
+        "href": "https://github.com/we-promise/sure/pull/5215#discussion_r4626232573"
+      },
+      "pull_request": {
+        "href": "https://api.github.com/repos/we-promise/sure/pulls/5215"
+      }
+    },
+    "reactions": {
+      "url": "https://api.github.com/repos/we-promise/sure/pulls/comments/4626232573/reactions",
+      "total_count": 0,
+      "+1": 0,
+      "-1": 0,
+      "laugh": 0,
+      "hooray": 0,
+      "confused": 0,
+      "heart": 0,
+      "rocket": 0,
+      "eyes": 0
+    },
+    "start_line": null,
+    "original_start_line": null,
+    "start_side": null,
+    "line": 74,
+    "original_line": 70,
+    "side": "RIGHT",
+    "in_reply_to_id": 4603434319,
+    "author_association": "COLLABORATOR",
+    "original_position": 70,
+    "position": 74,
+    "subject_type": "line",
+    "is_copilot_code_review": false,
+    "copilot_code_review_severity": null,
+    "copilot_code_review_sources": []
+  },
+  {
+    "url": "https://api.github.com/repos/we-promise/sure/pulls/comments/4626233086",
+    "pull_request_review_id": 5971764971,
+    "id": 4626233086,
+    "node_id": "PRRC_kwDOPRMXr88AAAABE762_g",
+    "diff_hunk": "@@ -0,0 +1,72 @@\n+# What the account page's \"Details\" tab lists: each rule that applies to the\n+# account, its value, and where the value comes from (the subtype, the account\n+# type, or the user). Answers questions such as \"why does this account not\n+# count in my budget?\" without anyone reading code.\n+#\n+# Values and sources are symbols/raw values; the view turns them into text.\n+class Account::RuleDetails\n+  Row = Data.define(:key, :value, :source)\n+\n+  attr_reader :account, :date\n+\n+  def initialize(account, date: account.liquidity_today)\n+    @account = account\n+    @date = date\n+  end\n+\n+  def rows\n+    [\n+      liquidity_row,\n+      release_row,\n+      tax_treatment_row,\n+      budget_row,\n+      budget_cash_row\n+    ].compact\n+  end\n+\n+  def subtype_label\n+    account.subtype.present? ? account.long_subtype_label : nil\n+  end\n+\n+  private\n+    # Where a default comes from: the subtype when there is one, else the type.\n+    def default_source\n+      account.subtype.present? ? :subtype : :account_type\n+    end\n+\n+    def liquidity_row\n+      Row.new(\n+        key: :liquidity,\n+        value: account.effective_liquidity(date),\n+        source: account.liquidity_manual? ? :user : default_source\n+      )\n+    end\n+\n+    def release_row\n+      return nil unless account.liquidity == \"locked\"\n+\n+      Row.new(key: :release, value: account.next_release_date(date), source: :user)\n+    end\n+\n+    # Crypto keeps its tax treatment in a column the user sets; Investment and\n+    # Depository derive it from the subtype.\n+    def tax_treatment_row\n+      return nil if account.tax_treatment.nil?\n+\n+      source = account.crypto? ? :user : default_source\n+      Row.new(key: :tax_treatment, value: account.tax_treatment, source: source)\n+    end\n+\n+    # Whether the account's transactions count as income and spending.\n+    def budget_row\n+      Row.new(key: :counts_in_budget, value: !account.tax_advantaged?, source: :tax_treatment)",
+    "path": "app/models/account/rule_details.rb",
+    "commit_id": "1fe2bdc98a52fb21dd1643e82d520168d4b1930a",
+    "original_commit_id": "c03d6bbc15abbaf99ba6349a15d0a709ac2662ca",
+    "user": {
+      "login": "gfr-free",
+      "id": 248542187,
+      "node_id": "U_kgDODtBz6w",
+      "avatar_url": "https://avatars.githubusercontent.com/u/248542187?v=4",
+      "gravatar_id": "",
+      "url": "https://api.github.com/users/gfr-free",
+      "html_url": "https://github.com/gfr-free",
+      "followers_url": "https://api.github.com/users/gfr-free/followers",
+      "following_url": "https://api.github.com/users/gfr-free/following{/other_user}",
+      "gists_url": "https://api.github.com/users/gfr-free/gists{/gist_id}",
+      "starred_url": "https://api.github.com/users/gfr-free/starred{/owner}{/repo}",
+      "subscriptions_url": "https://api.github.com/users/gfr-free/subscriptions",
+      "organizations_url": "https://api.github.com/users/gfr-free/orgs",
+      "repos_url": "https://api.github.com/users/gfr-free/repos",
+      "events_url": "https://api.github.com/users/gfr-free/events{/privacy}",
+      "received_events_url": "https://api.github.com/users/gfr-free/received_events",
+      "type": "User",
+      "user_view_type": "public",
+      "site_admin": false
+    },
+    "body": "Fixed. An account excluded from reports now shows \"No\" in both budget rows, with the reason \"The account is excluded from reports\".\n\n---\n_Generated by [Claude Code](https://claude.ai/code)_",
+    "created_at": "2026-11-19T08:39:19Z",
+    "updated_at": "2026-11-19T08:39:19Z",
+    "html_url": "https://github.com/we-promise/sure/pull/5215#discussion_r4626233086",
+    "pull_request_url": "https://api.github.com/repos/we-promise/sure/pulls/5215",
+    "_links": {
+      "self": {
+        "href": "https://api.github.com/repos/we-promise/sure/pulls/comments/4626233086"
+      },
+      "html": {
+        "href": "https://github.com/we-promise/sure/pull/5215#discussion_r4626233086"
+      },
+      "pull_request": {
+        "href": "https://api.github.com/repos/we-promise/sure/pulls/5215"
+      }
+    },
+    "reactions": {
+      "url": "https://api.github.com/repos/we-promise/sure/pulls/comments/4626233086/reactions",
+      "total_count": 0,
+      "+1": 0,
+      "-1": 0,
+      "laugh": 0,
+      "hooray": 0,
+      "confused": 0,
+      "heart": 0,
+      "rocket": 0,
+      "eyes": 0
+    },
+    "start_line": null,
+    "original_start_line": null,
+    "start_side": null,
+    "line": 65,
+    "original_line": 62,
+    "side": "RIGHT",
+    "in_reply_to_id": 4603434331,
+    "author_association": "COLLABORATOR",
+    "original_position": 62,
+    "position": 65,
+    "subject_type": "line",
+    "is_copilot_code_review": false,
+    "copilot_code_review_severity": null,
+    "copilot_code_review_sources": []
+  },
+  {
+    "url": "https://api.github.com/repos/we-promise/sure/pulls/comments/4626233580",
+    "pull_request_review_id": 5971765709,
+    "id": 4626233580,
+    "node_id": "PRRC_kwDOPRMXr88AAAABE7647A",
+    "diff_hunk": "@@ -1,4 +1,34 @@\n module AccountsHelper\n+  # Options for the availability select: \"automatic\" first, naming the level\n+  # the subtype would give, then the four levels.\n+  def liquidity_choice_options(account)\n+    automatic = t(\"accounts.liquidity.form.automatic\", level: t(\"accounts.liquidity.levels.#{account.default_liquidity}\"))\n+\n+    [ [ automatic, Account::Liquidity::AUTOMATIC ] ] +\n+      Account::Liquidity::LEVELS.map { |level| [ t(\"accounts.liquidity.levels.#{level}\"), level ] }\n+  end\n+\n+  # Subtype => default level for the account's type, so the form can follow a\n+  # subtype change made before saving. \"\" stands for \"no subtype\".\n+  def liquidity_defaults_by_subtype(account)\n+    klass = account.accountable_class\n+    return {} if klass.nil?\n+\n+    subtypes = klass.const_defined?(:SUBTYPES) ? klass::SUBTYPES.keys : []\n+    ([ \"\" ] + subtypes).index_with { |subtype| klass.rules_for(subtype).liquidity }\n+  end\n+\n+  # Badge text for the account header, nil when nothing needs saying: an\n+  # immediately available account carries no badge.\n+  def liquidity_badge_label(account, date = account.liquidity_today)\n+    case account.effective_liquidity(date)\n+    when \"short_term\" then t(\"accounts.liquidity.badge.short_term\")\n+    when \"long_term\" then t(\"accounts.liquidity.badge.long_term\")\n+    when \"locked\"\n+      release = account.next_release_date(date)\n+      release ? t(\"accounts.liquidity.badge.locked_until\", date: l(release, format: :long)) : t(\"accounts.liquidity.badge.locked\")",
+    "path": "app/helpers/accounts_helper.rb",
+    "commit_id": "af263f7293f689c5308a7abf5d925b0cbc9bbb58",
+    "original_commit_id": "c03d6bbc15abbaf99ba6349a15d0a709ac2662ca",
+    "user": {
+      "login": "gfr-free",
+      "id": 248542187,
+      "node_id": "U_kgDODtBz6w",
+      "avatar_url": "https://avatars.githubusercontent.com/u/248542187?v=4",
+      "gravatar_id": "",
+      "url": "https://api.github.com/users/gfr-free",
+      "html_url": "https://github.com/gfr-free",
+      "followers_url": "https://api.github.com/users/gfr-free/followers",
+      "following_url": "https://api.github.com/users/gfr-free/following{/other_user}",
+      "gists_url": "https://api.github.com/users/gfr-free/gists{/gist_id}",
+      "starred_url": "https://api.github.com/users/gfr-free/starred{/owner}{/repo}",
+      "subscriptions_url": "https://api.github.com/users/gfr-free/subscriptions",
+      "organizations_url": "https://api.github.com/users/gfr-free/orgs",
+      "repos_url": "https://api.github.com/users/gfr-free/repos",
+      "events_url": "https://api.github.com/users/gfr-free/events{/privacy}",
+      "received_events_url": "https://api.github.com/users/gfr-free/received_events",
+      "type": "User",
+      "user_view_type": "public",
+      "site_admin": false
+    },
+    "body": "Fixed. An auto-renewing deposit now shows \"Locked, renews &lt;date&gt;\" instead of \"Locked until &lt;date&gt;\".\n\n---\n_Generated by [Claude Code](https://claude.ai/code)_",
+    "created_at": "2026-11-19T08:39:23Z",
+    "updated_at": "2026-11-19T08:39:23Z",
+    "html_url": "https://github.com/we-promise/sure/pull/5215#discussion_r4626233580",
+    "pull_request_url": "https://api.github.com/repos/we-promise/sure/pulls/5215",
+    "_links": {
+      "self": {
+        "href": "https://api.github.com/repos/we-promise/sure/pulls/comments/4626233580"
+      },
+      "html": {
+        "href": "https://github.com/we-promise/sure/pull/5215#discussion_r4626233580"
+      },
+      "pull_request": {
+        "href": "https://api.github.com/repos/we-promise/sure/pulls/5215"
+      }
+    },
+    "reactions": {
+      "url": "https://api.github.com/repos/we-promise/sure/pulls/comments/4626233580/reactions",
+      "total_count": 0,
+      "+1": 0,
+      "-1": 0,
+      "laugh": 0,
+      "hooray": 0,
+      "confused": 0,
+      "heart": 0,
+      "rocket": 0,
+      "eyes": 0
+    },
+    "start_line": null,
+    "original_start_line": null,
+    "start_side": null,
+    "line": null,
+    "original_line": 29,
+    "side": "RIGHT",
+    "in_reply_to_id": 4603434344,
+    "author_association": "COLLABORATOR",
+    "original_position": 29,
+    "position": 1,
+    "subject_type": "line",
+    "is_copilot_code_review": false,
+    "copilot_code_review_severity": null,
+    "copilot_code_review_sources": []
+  }
+]

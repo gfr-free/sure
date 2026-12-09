@@ -268,7 +268,8 @@ class InvestmentValueRulesTest < ActionDispatch::IntegrationTest
 
     assert_not Holding.exists?(holding.id)
     assert_equal 11, existing.reload.qty
-    assert_equal 10, existing.cost_basis
+    # A negative stored basis is not a known one, so the merged basis is unknown.
+    assert_nil existing.cost_basis
   end
 
   test "a provider price the column cannot hold is dropped, not failing the batch" do

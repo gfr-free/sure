@@ -607,7 +607,7 @@ class Holding::PortfolioCacheTest < ActiveSupport::TestCase
   end
 
   # A price in another currency on a day with no rate close by converts at the
-  # nearest stored rate, not 1:1.
+  # nearest stored rate, not 1:1, and stays marked as not at the day's rate.
   test "converts a price at the nearest stored rate when none is close to its date" do
     account = chf_brokerage
     price_date = 2.days.ago.to_date
@@ -615,10 +615,12 @@ class Holding::PortfolioCacheTest < ActiveSupport::TestCase
     ExchangeRate.create!(from_currency: "USD", to_currency: "CHF", date: price_date - 30.days, rate: 0.80)
     Security::Price.create!(security: @security, date: price_date, price: 100, currency: "USD")
 
-    price = Holding::PortfolioCache.new(account).get_price(@security.id, price_date)
+    cache = Holding::PortfolioCache.new(account)
+    price = cache.get_price(@security.id, price_date)
 
     assert_equal BigDecimal("80.0"), price.price
     assert_equal "CHF", price.currency
+    assert cache.price_at_parity?(@security.id, price_date), "a price at a stale rate stays marked until the day's rate arrives"
   end
 
   test "converts a price dated before every stored rate at the earliest one" do

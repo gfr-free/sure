@@ -90,14 +90,24 @@ class Balance::SyncCache
           begin
             converted = Money.new(h.amount, h.currency).exchange_to(account.currency, date: h.date).amount
           rescue Money::ConversionError => error
-            # Fall back to a 1:1 rate, which misstates the holding by the FX gap. Excluding it
-            # instead would be worse here: `BaseCalculator#derive_cash_balance_on_date_from_total`
-            # derives cash as `total_balance - holdings_value`, so a dropped holding reappears
+            # No rate close by: take the nearest stored one, however far, as
+            # ExchangeRate.rate_sql does. It is still not the day's rate, so the
+            # date stays marked, and ExchangeRate::BalanceRefresh resyncs the
+            # account once that rate arrives. Only with no stored rate at all
+            # fall back to 1:1, which misstates the holding by the FX gap.
+            # Excluding it instead would be worse here:
+            # `BaseCalculator#derive_cash_balance_on_date_from_total` derives cash
+            # as `total_balance - holdings_value`, so a dropped holding reappears
             # as phantom cash. Report it rather than silently accepting the wrong number.
-            converted = h.amount
-            @unconvertible_holding_count += 1
+            rate = nearest_stored_rate(error.from_currency, error.to_currency, h.date)
+            if rate
+              converted = h.amount * rate
+            else
+              converted = h.amount
+              @unconvertible_holding_count += 1
+              missing_rate_pairs |= [ [ error.from_currency, error.to_currency ] ]
+            end
             parity_dates << h.date unless h.amount.zero?
-            missing_rate_pairs |= [ [ error.from_currency, error.to_currency ] ]
           end
           if h.price_at_parity
             priced_at_parity_count += 1
@@ -118,6 +128,13 @@ class Balance::SyncCache
         end
 
         HoldingsValuation.new(totals: totals, parity_dates: parity_dates)
+      end
+    end
+
+    def nearest_stored_rate(from, to, date)
+      @nearest_stored_rates ||= {}
+      @nearest_stored_rates.fetch([ from, to, date ]) do |key|
+        @nearest_stored_rates[key] = ExchangeRate.find_stored_rate(from: from, to: to, date: date)&.rate
       end
     end
 

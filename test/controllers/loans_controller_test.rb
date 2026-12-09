@@ -1348,11 +1348,11 @@ class LoansControllerTest < ActionDispatch::IntegrationTest
   end
 
   # The revised schedule is a second table under the Extra repayments form;
-  # the Schedule tab's own table keeps its columns and its rows. The page
-  # renders every tab (UI::AccountPage only marks one active), so the
-  # Schedule table is on this response beside the revised one.
+  # the Schedule tab's own table keeps its columns and its rows. The Schedule
+  # tab loads in its own frame, so its frame is asked for with the extra.
   test "the schedule tab's table is unchanged when an extra applies" do
-    get account_path(@account, tab: "extra_repayments", extra_payment: { amount: "100", frequency: "weekly" })
+    get account_path(@account, tab: "schedule", extra_payment: { amount: "100", frequency: "weekly" }),
+        headers: { "Turbo-Frame" => UI::AccountPage.tab_frame_id(@account, :schedule) }
 
     assert_response :success
     schedule = "[role='region'][aria-label='#{I18n.t('accounts.show.tabs.schedule')}']"

@@ -23,9 +23,10 @@ class UI::AccountPage < ApplicationComponent
   def initialize(account:, chart_view: nil, chart_period: nil, loan_chart: nil, as_of: Date.current, active_tab: nil,
                  statement_coverage: nil, statements: [], reconciliation_statuses: {}, reconciliation_indicator: nil,
                  can_manage_statements: false, loan_projection: nil, loan_extra_projection: nil, extra_repayment: nil,
-                 frame_tab: nil)
+                 frame_tab: nil, chart_card_requested: true)
     @account = account
     @frame_tab = frame_tab&.to_sym
+    @chart_card_requested = chart_card_requested
     @chart_view = chart_view
     @chart_period = chart_period
     @loan_chart = loan_chart

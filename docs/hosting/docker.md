@@ -119,15 +119,17 @@ Prefer `ALLOWED_ORIGINS` when a reverse proxy terminates TLS for you. The
 a Cloudflare Tunnel, it builds an `http://` origin while the browser sends
 `https://` and the request is refused.
 
-Sure reads the client address and scheme only from the `X-Forwarded-For` and
-`X-Forwarded-Proto` headers a reverse proxy sets. It ignores the standard
-`Forwarded` header, because most proxies pass that header from the client
-through unchanged and a client could then pick its own address to get around
-login rate limits. Caddy, Traefik and Cloudflare set the `X-Forwarded-*`
-headers by default; NGINX needs `proxy_set_header` lines like the ones in the
-[Hetzner guide](hetzner.md). A proxy that only sends `Forwarded` must be configured to
-send `X-Forwarded-For` and `X-Forwarded-Proto` too, or every visitor shares one
-rate-limit budget.
+Behind a reverse proxy, Sure takes the client address, scheme and host only
+from the `X-Forwarded-*` headers (`X-Forwarded-For`, `X-Forwarded-Proto` and
+the like). It ignores the standard `Forwarded` header, because most proxies pass
+that header from the client through unchanged, and a client could then pick its
+own address to get around the login rate limits. Your proxy must set
+`X-Forwarded-For` itself, appending or overwriting the client's value, and set
+or remove the other `X-Forwarded-*` headers. Caddy, Traefik and Cloudflare
+Tunnel do this by default; NGINX needs `proxy_set_header` lines like the ones
+in the [Hetzner guide](hetzner.md). A proxy that only sends `Forwarded`, such as
+HAProxy with `option forwarded`, lets clients choose their own address until it
+also sets `X-Forwarded-For` (`option forwardfor` in HAProxy).
 
 Setting `ALLOWED_HOSTS` turns on DNS-rebinding protection: any request whose
 `Host` header is neither in `ALLOWED_HOSTS` nor `APP_DOMAIN` is refused with a

@@ -286,9 +286,8 @@ class RackAttackTest < ActionDispatch::IntegrationTest
     [
       "for=192.0.2.60",
       "for=\"[2001:db8::60]\"",
-      # Rails' IP spoofing check drops entries that aren't IP addresses, so
-      # this one agrees with X-Forwarded-For there while Rack still picks the
-      # trailing token.
+      # Rails' IP spoofing check skips entries that aren't IP addresses, so a
+      # trailing token like this one would pass it unnoticed.
       "for=198.51.100.7, for=_rotated"
     ].each do |forwarded|
       request = throttle_request("/sessions", method: "POST", params: { "email" => "user@example.com" },
@@ -307,7 +306,7 @@ class RackAttackTest < ActionDispatch::IntegrationTest
       headers: { "HTTP_FORWARDED" => "for=192.0.2.62", "HTTP_X_FORWARDED_FOR" => "192.0.2.63" })
     assert_equal "203.0.113.5", ip_block.call(request)
 
-    # The scheme follows the proxy's X-Forwarded-Proto, not the client's Forwarded.
+    # The scheme comes from X-Forwarded-Proto, not from Forwarded.
     request = throttle_request("/sessions", remote_addr: "172.18.0.2",
       headers: { "HTTP_FORWARDED" => "proto=https", "HTTP_X_FORWARDED_PROTO" => "http" })
     assert_equal "http", request.scheme

@@ -476,6 +476,22 @@ class PortfoliosControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
+  # Withheld figures are not approximate ones: with a rate missing too, only
+  # the missing rate's note is shown.
+  test "a missing rate's note stands alone when part of the period was also approximate" do
+    Portfolio::Performance.any_instance.stubs(:rate_missing?).returns(true)
+    Portfolio::Performance.any_instance.stubs(:rate_approximate?).returns(true)
+    Portfolio::Performance.any_instance.stubs(:suppressed_dates).returns([])
+
+    get portfolio_path
+
+    assert_response :success
+    assert_select "#portfolio-performance" do
+      assert_select "li", text: I18n.t("portfolios.performance.rate_missing")
+      assert_select "li", text: I18n.t("portfolios.performance.rate_approximate"), count: 0
+    end
+  end
+
   # The money-weighted return is solved per unit of the PERIOD'S SPAN, not as a
   # holding-period figure. Capital that arrives part-way through is therefore
   # expressed over the whole period: money invested for half of a ten-day

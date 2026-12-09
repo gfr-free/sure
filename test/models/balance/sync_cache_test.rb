@@ -334,11 +334,16 @@ class Balance::SyncCacheTest < ActiveSupport::TestCase
 
     sync_cache = Balance::SyncCache.new(@account)
 
-    assert_no_difference "DebugLogEntry.count" do
+    assert_difference "DebugLogEntry.count", 1 do
       assert_equal 150.0, sync_cache.get_holdings_value(Date.current)
       assert_equal 150.0, sync_cache.get_holdings_value(1.day.ago.to_date)
     end
     assert_equal 0, sync_cache.unconvertible_holding_count
+
+    log = DebugLogEntry.order(:created_at).last
+    assert_equal "info", log.level, "an approximate value is not a missing rate"
+    assert_equal 2, log.metadata["approximate_rate_holding_count"]
+    assert_equal [ "EUR->USD" ], log.metadata["missing_rate_pairs"]
     assert sync_cache.holdings_valued_at_approximate_rate?(Date.current), "a value at a stale rate stays marked until the day's rate arrives"
     assert_not sync_cache.holdings_valued_at_parity?(Date.current)
   end
@@ -415,17 +420,19 @@ class Balance::SyncCacheTest < ActiveSupport::TestCase
   end
 
   # The calculator already converted the row at the nearest stored rate, so
-  # only its mark says so. That is not a missing rate: nothing is reported.
-  test "a holding the calculator priced at an approximate rate marks its date without a report" do
+  # only its mark says so. That is not a missing rate, so it is logged for
+  # support below the warning level.
+  test "a holding the calculator priced at an approximate rate marks its date" do
     security = Security.create!(ticker: "TST", name: "Test")
     @account.holdings.create!(security: security, date: 1.day.ago.to_date, qty: 0, price: 120, amount: 0, currency: "USD", price_at_approximate_rate: true)
     @account.holdings.create!(security: security, date: Date.current, qty: 1, price: 120, amount: 120, currency: "USD", price_at_approximate_rate: true)
 
     sync_cache = Balance::SyncCache.new(@account)
 
-    assert_no_difference "DebugLogEntry.count" do
+    assert_difference "DebugLogEntry.count", 1 do
       assert sync_cache.holdings_valued_at_approximate_rate?(Date.current)
     end
+    assert_equal [ "info", 2 ], DebugLogEntry.order(:created_at).last.then { |log| [ log.level, log.metadata["priced_at_approximate_rate_holding_count"] ] }
     refute sync_cache.holdings_valued_at_parity?(Date.current)
     refute sync_cache.holdings_valued_at_approximate_rate?(1.day.ago.to_date), "a zero-amount row misstates nothing"
   end

@@ -95,7 +95,10 @@ class Balance::SyncCache
         missing_rate_pairs = []
         parity_dates = Set.new
         approximate_rate_dates = Set.new
+        approximate_rate_pairs = []
         priced_at_parity_count = 0
+        approximate_rate_count = 0
+        priced_at_approximate_rate_count = 0
 
         totals = account.holdings.each_with_object(Hash.new(0)) do |h, acc|
           begin
@@ -113,7 +116,9 @@ class Balance::SyncCache
             rate = nearest_stored_rate(error.from_currency, error.to_currency, h.date)
             if rate
               converted = h.amount * rate
+              approximate_rate_count += 1
               approximate_rate_dates << h.date unless h.amount.zero?
+              approximate_rate_pairs |= [ [ error.from_currency, error.to_currency ] ]
             else
               converted = h.amount
               @unconvertible_holding_count += 1
@@ -125,7 +130,10 @@ class Balance::SyncCache
             priced_at_parity_count += 1
             parity_dates << h.date unless h.amount.zero?
           end
-          approximate_rate_dates << h.date if h.price_at_approximate_rate && !h.amount.zero?
+          if h.price_at_approximate_rate
+            priced_at_approximate_rate_count += 1
+            approximate_rate_dates << h.date unless h.amount.zero?
+          end
           acc[h.date] += converted
         end
 
@@ -137,6 +145,18 @@ class Balance::SyncCache
             message: "Valued #{at_parity_count} #{"holding".pluralize(at_parity_count)} at a 1:1 rate: no exchange rate available",
             counts: { unconvertible_holding_count: @unconvertible_holding_count, priced_at_parity_holding_count: priced_at_parity_count },
             missing_rate_pairs: missing_rate_pairs
+          )
+        end
+
+        # Not a missing rate, but the provider still had none for these days,
+        # which support may need to see; logged below the warning level.
+        if (approximate_rate_count + priced_at_approximate_rate_count).positive?
+          total = approximate_rate_count + priced_at_approximate_rate_count
+          report_missing_rates(
+            level: "info",
+            message: "Valued #{total} #{"holding".pluralize(total)} at the nearest stored exchange rate: none stored for their date",
+            counts: { approximate_rate_holding_count: approximate_rate_count, priced_at_approximate_rate_holding_count: priced_at_approximate_rate_count },
+            missing_rate_pairs: approximate_rate_pairs
           )
         end
 
@@ -205,12 +225,12 @@ class Balance::SyncCache
       @start_date ? scope.where(date: @start_date..) : scope
     end
 
-    def report_missing_rates(message:, counts:, missing_rate_pairs:)
+    def report_missing_rates(message:, counts:, missing_rate_pairs:, level: "warn")
       return unless @report_missing_rates
 
       DebugLogEntry.capture(
         category: "sync",
-        level: "warn",
+        level: level,
         source: "Balance::SyncCache",
         message: message,
         account: account,

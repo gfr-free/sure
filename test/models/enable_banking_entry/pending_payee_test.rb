@@ -60,6 +60,15 @@ class EnableBankingEntry::PendingPayeeTest < ActiveSupport::TestCase
     assert_equal "Example Shop", booked.transaction.merchant.name
   end
 
+  test "a placeholder or malformed merchant category code does not count as one" do
+    [ [ "0000", nil ], [ "  ", nil ], [ "5732", "0000" ], [ "5732", "N/A" ] ].each_with_index do |(pending_mcc, booked_mcc), i|
+      process(pending_row(mcc: pending_mcc).merge(entry_reference: "P-#{i}", transaction_amount: { amount: "#{i + 1}.00", currency: "EUR" }))
+      booked = process(booked_row(mcc: booked_mcc).merge(entry_reference: "B-#{i}", transaction_amount: { amount: "#{i + 1}.00", currency: "EUR" }))
+      expected = pending_mcc == "5732" ? "Example Shop" : "Example Settlement Bank"
+      assert_equal expected, booked.reload.name, "pending #{pending_mcc.inspect}, booked #{booked_mcc.inspect}"
+    end
+  end
+
   private
 
     def process(row)

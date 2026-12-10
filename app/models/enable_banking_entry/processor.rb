@@ -889,9 +889,15 @@ class EnableBankingEntry::Processor
     # pending row had one and the booked row has none, the booked counterparty is most
     # likely the bank that settles the card payment, not the merchant, so the claimed
     # pending keeps its name and merchant.
+    # Only a real code counts: four digits, and not the unassigned 0000 some ASPSPs send
+    # as a placeholder.
     def pending_payee_better?(pending_entry)
-      data[:merchant_category_code].blank? &&
-        pending_entry.entryable.try(:extra)&.dig("enable_banking", "merchant_category_code").present?
+      !merchant_category_code?(data[:merchant_category_code]) &&
+        merchant_category_code?(pending_entry.entryable.try(:extra)&.dig("enable_banking", "merchant_category_code"))
+    end
+
+    def merchant_category_code?(value)
+      value.to_s.strip.match?(/\A\d{4}\z/) && value.to_s.strip != "0000"
     end
 
     # Called only after a successful first import of a hold. Every argument was

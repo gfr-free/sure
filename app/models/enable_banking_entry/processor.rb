@@ -54,6 +54,8 @@ class EnableBankingEntry::Processor
   # into excluded_ids, which is the behaviour actually wanted.
   SUPERSEDED_IDS_KEY = "superseded_external_ids"
 
+  DIRECTIONS = %w[CRDT DBIT].freeze
+
   # enable_banking_transaction is the raw hash fetched from Enable Banking API
   # Transaction structure from Enable Banking:
   # {
@@ -122,7 +124,65 @@ class EnableBankingEntry::Processor
       owner = nil if !kept && owner && legacy && free.size < indexes.size && score[owner].zero? && !legacy.protected_from_sync? && !legacy.locked?(:amount) && !legacy.locked?(:currency)
       indexes.each { |i| ids[i] = suffixed[i] unless owner && ref[i] == ref[owner] }
     end
+    split_opposite_directions!(rows, ids, account)
+  end
+
+  # Some ASPSPs give a charge and its reversal the same entry_reference, although
+  # it should be unique per account (the Enable Banking FAQ notes that some repeat
+  # references). Booked rows still sharing an id with opposite directions are
+  # therefore separate movements: the direction of the entry already stored under
+  # the id keeps it (debit when there is none), the other direction gets
+  # enable_banking_<id>_<crdt|dbit>. A booked row never takes over a pending entry
+  # of the other direction either: that hold belongs to the movement it reverses.
+  # Rows of one direction stay on one id, so a corrected redelivery still
+  # replaces its row.
+  #
+  # @return [Array<String, nil>] ids, changed in place
+  def self.split_opposite_directions!(rows, ids, account)
+    groups = rows.each_index.select { |i| ids[i] && direction(rows[i]) && !pending_payload?(rows[i]) }.group_by { |i| ids[i] }
+    mixed = groups.select { |_id, indexes| indexes.map { |i| direction(rows[i]) }.uniq.size > 1 }
+    pending = account ? pending_amounts(account) : {}
+    return ids if mixed.empty? && pending.empty?
+
+    stored = account && mixed.any? ? account.entries.where(source: "enable_banking", external_id: mixed.keys).pluck(:external_id, :amount).to_h : {}
+    groups.each do |id, indexes|
+      kept = if mixed.key?(id)
+        stored[id]&.negative? ? "CRDT" : "DBIT"
+      elsif pending.key?(id)
+        pending[id].negative? ? "CRDT" : "DBIT"
+      end
+      next unless kept
+
+      indexes.each { |i| ids[i] = direction_external_id(id, direction(rows[i])) unless direction(rows[i]) == kept }
+    end
     ids
+  end
+
+  # Amounts of the account's open pending Enable Banking entries, by external_id.
+  def self.pending_amounts(account)
+    account.entries
+           .joins("INNER JOIN transactions ON transactions.id = entries.entryable_id AND entries.entryable_type = 'Transaction'")
+           .where(source: "enable_banking")
+           .where(Transaction.pending_sql("transactions"))
+           .pluck(:external_id, :amount)
+           .to_h
+  end
+
+  # @return ["CRDT", "DBIT", nil]
+  def self.direction(data)
+    indicator = data[:credit_debit_indicator].to_s.upcase
+    indicator if DIRECTIONS.include?(indicator)
+  end
+
+  def self.direction_external_id(id, direction)
+    "#{id}_#{direction.downcase}"
+  end
+
+  # True when external_ids_for moved the row off a shared id because of its direction.
+  def self.direction_split?(data, external_id)
+    indicator = direction(data.with_indifferent_access)
+    indicator.present? && external_id.present? && external_id != compute_external_id(data) &&
+      external_id.end_with?("_#{indicator.downcase}")
   end
 
   # 2: same signed amount, currency and date as the entry; 1: same signed amount and currency; 0: neither.
@@ -283,7 +343,9 @@ class EnableBankingEntry::Processor
     data = raw_transaction_data.with_indifferent_access
     return if pending_payload?(data)
 
-    reference = data[:entry_reference].presence
+    # A row split off by its direction shares the reference with the movement it
+    # reverses; the pending entry under that reference is the other movement's.
+    reference = data[:entry_reference].presence unless direction_split?(data, external_id)
     candidates = [ external_id || compute_external_id(data), ("enable_banking_#{reference}" if reference) ]
     candidates.compact.find { |id| pending_external_ids.include?(id) }
   end

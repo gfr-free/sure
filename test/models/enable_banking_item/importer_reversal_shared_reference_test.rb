@@ -61,7 +61,6 @@ class EnableBankingItem::ImporterReversalSharedReferenceTest < ActiveSupport::Te
   end
 
   test "an entry left holding the reversal keeps it and the charge is added" do
-    # Before the fix the row processed last overwrote the other under the shared id.
     @enable_banking_account.update!(raw_transactions_payload: [ row("DBIT"), row("CRDT") ])
     reversal = @account.entries.create!(
       name: "Refund", date: 3.days.ago.to_date, amount: BigDecimal("-12.34"), currency: "EUR",
@@ -96,17 +95,24 @@ class EnableBankingItem::ImporterReversalSharedReferenceTest < ActiveSupport::Te
     assert_not entry!("enable_banking_R1_crdt").transaction.pending?
   end
 
-  test "a reversal does not settle the pending hold when the charge is not booked yet" do
+  test "a reversal with its own transaction_id does not settle the charge's pending hold" do
     @importer.stubs(:include_pending?).returns(true)
     sync(booked: [], pending: [ row("DBIT", status: "PDNG") ])
     hold = entry!("enable_banking_R1")
+    hold.update!(notes: "parking")
 
-    @enable_banking_account.update!(raw_transactions_payload: stored_rows + [ row("CRDT") ])
-    EnableBankingAccount::Transactions::Processor.new(@enable_banking_account.reload).process
+    sync(booked: [ row("CRDT", transaction_id: "tid-2"), row("DBIT", transaction_id: "tid-1") ], pending: [])
 
-    assert_equal BigDecimal("12.34"), hold.reload.amount
-    assert hold.transaction.pending?
-    assert_equal BigDecimal("-12.34"), @account.entries.where(source: "enable_banking").where.not(id: hold.id).sole.amount
+    charge = @account.entries.where(source: "enable_banking").find_by!(amount: BigDecimal("12.34"))
+    assert_equal [ hold.id, "parking" ], [ charge.id, charge.notes ]
+    assert_not charge.transaction.pending?
+    assert_equal({ "enable_banking_tid-1" => BigDecimal("12.34"), "enable_banking_tid-2" => BigDecimal("-12.34") }, amounts_by_id)
+  end
+
+  test "a row without credit_debit_indicator counts as the debit" do
+    sync(booked: [ row("CRDT"), row(nil) ])
+
+    assert_equal({ "enable_banking_R1" => BigDecimal("12.34"), "enable_banking_R1_crdt" => BigDecimal("-12.34") }, amounts_by_id)
   end
 
   test "rows sharing a transaction_id and the entry_reference are split by direction too" do

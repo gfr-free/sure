@@ -4,6 +4,8 @@ require "test_helper"
 require "rake"
 require "minitest/mock"
 
+RakeTaskTestHelper.load_task("security:enable_encryption_check", "security_encryption_check")
+
 class EncryptionKeyCheckTest < ActiveSupport::TestCase
   KEYS = %i[primary_key deterministic_key key_derivation_salt].freeze
 
@@ -330,8 +332,7 @@ end
 class EncryptionKeyCheckTasksTest < ActiveSupport::TestCase
   setup do
     skip "Encryption not configured" unless EncryptionKeyCheck.keys_configured?
-    Rails.application.load_tasks unless Rake::Task.task_defined?("security:enable_encryption_check")
-    %w[security:enable_encryption_check security:reset_encryption_check].each { |name| Rake::Task[name].reenable }
+    RakeTaskTestHelper.prepare(%w[security:enable_encryption_check security:reset_encryption_check])
     @config = ActiveRecord::Encryption.config
     @original_keys = %i[primary_key deterministic_key key_derivation_salt].index_with { |key| @config.public_send(key) }
     @original_previous = @config.previous_schemes.dup

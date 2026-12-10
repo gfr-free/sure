@@ -29,6 +29,9 @@ class Account::ProviderImportAdapter
   # @param extra [Hash, nil] Optional provider-specific metadata to merge into transaction.extra
   # @param investment_activity_label [String, nil] Optional activity type label (e.g., "Buy", "Dividend")
   # @param allow_heuristic_matching [Boolean] Claim likely duplicates using amount/date matching
+  # @param purchase_date [Date, nil] When the payment was made, if the provider knows it apart
+  #   from the posted date. A card payment can post weeks after its pending row, so the
+  #   pending match looks around this day first (see find_pending_transaction_near_purchase).
   # @param replace_extra_namespaces [Array<String>] Top-level `extra` keys the provider owns
   #   outright. Those branches are replaced rather than deep-merged, so a nested value the
   #   provider stops sending is actually removed instead of lingering.
@@ -36,7 +39,7 @@ class Account::ProviderImportAdapter
   #   was built from. When a protected entry keeps its name, these keep their stored values
   #   too, so the name and the data it came from cannot drift apart.
   # @return [Entry] The created or updated entry
-  def import_transaction(external_id:, amount:, currency:, date:, name:, source:, category_id: nil, kind: nil, merchant: nil, notes: nil, pending_transaction_id: nil, extra: nil, investment_activity_label: nil, allow_heuristic_matching: true, replace_extra_namespaces: [], name_extra_keys: {})
+  def import_transaction(external_id:, amount:, currency:, date:, name:, source:, category_id: nil, kind: nil, merchant: nil, notes: nil, pending_transaction_id: nil, extra: nil, investment_activity_label: nil, allow_heuristic_matching: true, purchase_date: nil, replace_extra_namespaces: [], name_extra_keys: {})
     raise ArgumentError, "external_id is required" if external_id.blank?
     raise ArgumentError, "source is required" if source.blank?
 
@@ -164,7 +167,7 @@ class Account::ProviderImportAdapter
         # PRIORITY 2: Fallback to EXACT amount match (for SimpleFIN and providers without linking IDs)
         # Only searches backward in time - pending date must be <= posted date
         if pending_match.nil? && allow_heuristic_matching
-          pending_match = find_pending_transaction(date: date, amount: amount, currency: currency, source: source)
+          pending_match = find_pending_match(date: date, amount: amount, currency: currency, source: source, purchase_date: purchase_date)
           if pending_match
             Rails.logger.info("Reconciling pending→posted via exact amount match: claiming entry #{pending_match.id} (#{pending_match.name}) with new external_id #{external_id}")
           end
@@ -175,13 +178,16 @@ class Account::ProviderImportAdapter
           pending_entry_date      = pending_match.date
           entry = pending_match
           entry.assign_attributes(external_id: external_id)
+          # A pending hidden as stale after 8 days is a normal entry again once its booking
+          # claims it, as when the booking arrives under the pending's own id (see above).
+          entry.excluded = false if entry.auto_excluded_pending?
 
           # Clear the pending flag so this entry no longer shows as pending after being claimed
           # by a booked transaction. Also record the old external_id so the sync engine can
           # exclude it from re-import (preventing the old pending from being recreated on the
           # next sync when the stored raw payload still contains the pending transaction data).
           if entry.entryable.is_a?(Transaction)
-            ex = clear_pending_flags_from_extra(entry.transaction.extra)
+            ex = clear_pending_flags_from_extra(entry.transaction.extra).except(Entry::AUTO_EXCLUDED_PENDING_KEY)
             if old_pending_external_id.present?
               existing_claims = Array.wrap(ex["auto_claimed_pending_ids"])
               ex["auto_claimed_pending_ids"] = (existing_claims + [ old_pending_external_id ]).uniq
@@ -939,6 +945,42 @@ class Account::ProviderImportAdapter
     # transaction is imported as a new entry and the pendings stay for the
     # stale-pending cleanup.
     candidates.size == 1 ? candidates.first : nil
+  end
+
+  # The pending entry a posted transaction claims by amount, or nil when none or several fit.
+  # With a purchase date, the pendings around that day decide alone: when they are
+  # ambiguous, the 8-day window must not pick one of them. Without one, or when none is
+  # there, the 8-day window before the posted date applies.
+  def find_pending_match(date:, amount:, currency:, source:, purchase_date: nil)
+    near_purchase = purchase_date ? pending_candidates_near_purchase(purchase_date: purchase_date, date: date, amount: amount, currency: currency, source: source) : []
+    return near_purchase.first if near_purchase.size == 1
+    return nil if near_purchase.any?
+
+    find_pending_transaction(date: date, amount: amount, currency: currency, source: source)
+  end
+
+  # Pending transactions of the same amount made on the purchase day, give or take a
+  # day for time zones. Unlike find_pending_transaction this does not depend on how
+  # late the payment posts, so it also returns a pending hidden as stale after 8 days
+  # (Entry.auto_exclude_stale_pending), but never one the user excluded or protected.
+  #
+  # @return [Array<Entry>] At most two entries; more than one means ambiguous
+  def pending_candidates_near_purchase(purchase_date:, date:, amount:, currency:, source:)
+    date = Date.parse(date.to_s) unless date.is_a?(Date)
+    from = purchase_date - 1.day
+    to = [ purchase_date + 1.day, date ].min
+    return [] if from > to
+
+    account.entries
+      .joins("INNER JOIN transactions ON transactions.id = entries.entryable_id AND entries.entryable_type = 'Transaction'")
+      .where(source: source, amount: amount, currency: currency, date: from..to)
+      .where(Transaction.pending_sql("transactions"))
+      .where("entries.excluded = FALSE OR transactions.extra ->> ? = 'true'", Entry::AUTO_EXCLUDED_PENDING_KEY)
+      .includes(:entryable)
+      .order(:id)
+      .to_a
+      .select { |entry| !entry.excluded? || entry.user_modified? || !entry.import_locked? }
+      .first(2)
   end
 
   # Finds a pending transaction using fuzzy amount matching for tip adjustments

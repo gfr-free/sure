@@ -128,6 +128,17 @@ class EnableBankingEntry::PurchaseDatePendingMatchTest < ActiveSupport::TestCase
     assert_equal pending.id, booked.id
   end
 
+  test "a pending the user excluded on the purchase day stops the 8-day window from claiming another" do
+    excluded = process(pending_row(@purchase, ref: "P-EXCL"))
+    excluded.update!(excluded: true)
+    recent = process(pending_row(@posted - 2, ref: "P-RECENT"))
+
+    booked = process(booked_row(remittance: [ "#{@purchase.iso8601}T16:20 Card 1234" ]))
+
+    assert_not_includes [ excluded.id, recent.id ], booked.id
+    assert recent.reload.transaction.pending?
+  end
+
   private
 
     def process(row)

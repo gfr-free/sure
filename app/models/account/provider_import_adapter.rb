@@ -180,7 +180,7 @@ class Account::ProviderImportAdapter
           entry.assign_attributes(external_id: external_id)
           # A pending hidden as stale after 8 days is a normal entry again once its booking
           # claims it, as when the booking arrives under the pending's own id (see above).
-          entry.excluded = false if entry.auto_excluded_pending?
+          entry.excluded = false if entry.auto_excluded_pending? && (entry.user_modified? || !entry.import_locked?)
 
           # Clear the pending flag so this entry no longer shows as pending after being claimed
           # by a booked transaction. Also record the old external_id so the sync engine can
@@ -956,6 +956,7 @@ class Account::ProviderImportAdapter
   def find_pending_match(date:, amount:, currency:, source:, purchase_date: nil, date_window: 8)
     date = Date.parse(date.to_s) unless date.is_a?(Date)
     near_purchase = purchase_date ? pending_candidates_near_purchase(purchase_date: purchase_date, date: date, amount: amount, currency: currency, source: source) : []
+    return nil if near_purchase == :protected
     return find_pending_transaction(date: date, amount: amount, currency: currency, source: source, date_window: date_window) if near_purchase.empty?
     return nil if near_purchase.size > 1
 
@@ -971,24 +972,28 @@ class Account::ProviderImportAdapter
   # day for time zones. Unlike find_pending_transaction this does not depend on how
   # late the payment posts, so it also returns a pending hidden as stale after 8 days
   # (Entry.auto_exclude_stale_pending), on the same terms as when its booking arrives
-  # under the pending's own id (see import_transaction). A pending the user excluded is
-  # never returned.
+  # under the pending's own id (see import_transaction). A pending the user excluded, or
+  # an import-locked one hidden as stale, is never returned; when only such pendings sit
+  # on the purchase day, the payment is most likely theirs, so :protected tells the
+  # caller not to look for another one.
   #
-  # @return [Array<Entry>] At most two entries; more than one means ambiguous
+  # @return [Array<Entry>, Symbol] At most two entries (more than one means ambiguous),
+  #   or :protected
   def pending_candidates_near_purchase(purchase_date:, date:, amount:, currency:, source:)
     date = Date.parse(date.to_s) unless date.is_a?(Date)
     from = purchase_date - 1.day
     to = [ purchase_date + 1.day, date ].min
     return [] if from > to
 
-    pending_entries(amount: amount, currency: currency, source: source)
+    on_purchase_day = pending_entries(amount: amount, currency: currency, source: source)
       .where(date: from..to)
-      .where("entries.excluded = FALSE OR transactions.extra ->> ? = 'true'", Entry::AUTO_EXCLUDED_PENDING_KEY)
       .includes(:entryable)
       .order(:id)
       .to_a
-      .select { |entry| !entry.excluded? || entry.user_modified? || !entry.import_locked? }
-      .first(2)
+    claimable = on_purchase_day.select { |entry| !entry.excluded? || (entry.auto_excluded_pending? && (entry.user_modified? || !entry.import_locked?)) }
+    return :protected if claimable.empty? && on_purchase_day.any?
+
+    claimable.first(2)
   end
 
   # Finds a pending transaction using fuzzy amount matching for tip adjustments

@@ -628,10 +628,11 @@ export default class extends Controller {
   // An edit of another of the form's fields (an "input" or "change" that
   // leaves it different from when the submit was refused: typed, or
   // announced by a picker, as an account choice is) while a submit waits for
-  // the lookup cancels that submit. Values scripts set without one (an
-  // exchange-rate quote, a rate worked out from the amount) do not.
+  // the lookup cancels that submit. Values scripts set (an exchange-rate
+  // quote, a rate worked out from the amount) do not, also when they announce
+  // them with an event marked scriptedValue for the field's own validity.
   noteFormEdit(event) {
-    if (!this.submitAwaitingLookup || event.target === this.amountTarget || event.moneyFieldLeft) return;
+    if (!this.submitAwaitingLookup || event.target === this.amountTarget || event.moneyFieldLeft || event.scriptedValue) return;
     // The browser's own "change" for text typed before the submit comes
     // when the submit moves focus away from it: the value is the same.
     if (event.target.form && this.valuesAtSubmit?.get(event.target) === this.#fieldValue(event.target)) return;

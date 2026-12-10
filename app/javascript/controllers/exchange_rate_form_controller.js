@@ -356,10 +356,14 @@ export default class extends Controller {
   }
 
   // The rate is a money field, which tracks its validity on "input", so a
-  // rate written here clears a stale invalid text the user left in it.
+  // rate written here clears a stale invalid text the user left in it. The
+  // event is marked as the form's own value, so a submit waiting for the
+  // amount's currency lookup is still sent (see money field's noteFormEdit).
   #setExchangeRate(value) {
     this.exchangeRateFieldTarget.value = value;
-    this.exchangeRateFieldTarget.dispatchEvent(new Event("input", { bubbles: true }));
+    const event = new Event("input", { bubbles: true });
+    event.scriptedValue = true;
+    this.exchangeRateFieldTarget.dispatchEvent(event);
   }
 
   // The destination amount is a money field, which tracks its validity on

@@ -27,12 +27,6 @@ nb:
       success: Enable Banking er konfigurert.
     destroy:
       success: Enable Banking-tilkoblingen er satt i kø for sletting.
-    link_accounts:
-      already_linked: De valgte kontoene er allerede koblet.
-      link_failed: Kunne ikke koble kontoene
-      no_accounts_selected: Ingen kontoer valgt.
-      no_session: Ingen aktiv Enable Banking-tilkobling. Koble til en bank først.
-      success: 'Kontoer koblet: %{count}'
     link_existing_account:
       success: Kontoen er koblet til Enable Banking
       errors:

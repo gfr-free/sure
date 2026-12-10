@@ -15,6 +15,13 @@ class PagesControllerTest < ActionDispatch::IntegrationTest
     assert_response :ok
   end
 
+  # Turbo's snapshot cache would otherwise keep the last confirmation's texts in the dialog
+  test "confirm dialog resets its texts before Turbo caches the page" do
+    get root_path
+
+    assert_select "#confirm-dialog[data-action~='turbo:before-cache@document->confirm-dialog#reset']"
+  end
+
   test "dashboard lists a top holding with no exchange rate without a value" do
     ExchangeRate.stubs(:provider).returns(nil)
     account = @family.accounts.create!(owner: @user, name: "Brokerage JPY", balance: 750_000, cash_balance: 0, currency: "JPY", accountable: Investment.new)

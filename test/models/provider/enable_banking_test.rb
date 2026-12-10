@@ -529,4 +529,14 @@ class Provider::EnableBankingTest < ActiveSupport::TestCase
     assert_equal :invalid_certificate, error.error_type
     assert_match(/\AInvalid private key: /, error.message)
   end
+
+  test "JSON with a valid payload but malformed headers is still reported as an invalid private key" do
+    [ "oops", 5 ].each do |headers|
+      error = assert_raises Provider::EnableBanking::EnableBankingError do
+        Provider::EnableBanking.new(application_id: "test_app_id", client_certificate: { p: "AAAA", h: headers }.to_json)
+      end
+
+      assert_equal :invalid_certificate, error.error_type
+    end
+  end
 end

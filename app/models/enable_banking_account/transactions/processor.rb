@@ -200,27 +200,31 @@ class EnableBankingAccount::Transactions::Processor
       )
     end
 
-    # A booked identifierless row whose identified copy is in the same batch goes
-    # first: the ASPSP's row order is not guaranteed, and the identified copy can
-    # only claim the identifierless entry once it is stored under its content
-    # hash. Other rows keep their order, so a stored pending entry still settles
-    # into the row that comes first. Pending rows never move; their settlement
-    # belongs to ProviderImportAdapter's pending->booked reconciliation.
-    #
-    # Then rows keeping their plain id go first, so a pending entry under a shared
+    # Rows keeping their plain id go first, so a pending entry under a shared
     # transaction_id settles into the row that keeps that id, not a same-amount sibling.
+    #
+    # A booked identifierless row whose identified copy is in the same batch moves
+    # to just ahead of that copy: the ASPSP's row order is not guaranteed, and the
+    # copy can only claim the identifierless entry once it is stored under its
+    # content hash. Every other row keeps its place, so rows stored earlier (a
+    # pending row, an unrelated booking of the same amount) are still processed
+    # before the pair. Pending rows never move; their settlement belongs to
+    # ProviderImportAdapter's pending->booked reconciliation.
     def rows_in_import_order
       rows = enable_banking_account.raw_transactions_payload
-      identified_content_ids = rows.reject { |data| EnableBankingEntry::Processor.identifierless?(data) || EnableBankingEntry::Processor.pending_payload?(data) }
-                                   .filter_map { |data| safe_content_external_id(data) }
-                                   .to_set
+      group = ->(index) { external_ids[index] == EnableBankingEntry::Processor.compute_external_id(rows[index]) ? 0 : 1 }
+
+      identified_index_by_content = {}
+      rows.each_with_index do |data, index|
+        next if EnableBankingEntry::Processor.identifierless?(data) || EnableBankingEntry::Processor.pending_payload?(data)
+
+        content_id = safe_content_external_id(data)
+        identified_index_by_content[content_id] ||= index if content_id
+      end
 
       rows.each_with_index.sort_by do |data, index|
-        [
-          identifierless_booked?(data) && identified_content_ids.include?(safe_content_external_id(data)) ? 0 : 1,
-          external_ids[index] == EnableBankingEntry::Processor.compute_external_id(data) ? 0 : 1,
-          index
-        ]
+        copy = identifierless_booked?(data) && identified_index_by_content[safe_content_external_id(data)]
+        copy ? [ group.call(copy), copy, 0 ] : [ group.call(index), index, 1 ]
       end
     end
 

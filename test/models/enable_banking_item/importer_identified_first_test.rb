@@ -47,7 +47,6 @@ class EnableBankingItem::ImporterIdentifiedFirstTest < ActiveSupport::TestCase
 
   def sync(rows)
     @importer.stubs(:fetch_paginated_transactions).with(@enable_banking_account, has_entry(transaction_status: "BOOK")).returns([ rows, false ])
-    @importer.stubs(:fetch_paginated_transactions).with(@enable_banking_account, has_entry(transaction_status: "PDNG")).returns([ [], false ])
     @importer.send(:fetch_and_store_transactions, @enable_banking_account)
     EnableBankingAccount::Transactions::Processor.new(@enable_banking_account.reload).process
   end

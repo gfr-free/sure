@@ -139,6 +139,25 @@ class EnableBankingEntry::PurchaseDatePendingMatchTest < ActiveSupport::TestCase
     assert recent.reload.transaction.pending?
   end
 
+  test "remittance as plain text and a transaction_date with time and zone are read" do
+    pending = process(pending_row(@purchase, ref: "P-TXT"))
+    booked = process(booked_row(remittance: "#{@purchase.iso8601}T16:20 Card 1234"))
+    assert_equal pending.id, booked.id
+
+    zoned = process(pending_row(@purchase, ref: "P-ZONE", amount: "8.00"))
+    booked = process(booked_row(ref: "B-ZONE", amount: "8.00", transaction_date: "#{@purchase.iso8601}T23:30:00+00:00"))
+    assert_equal zoned.id, booked.id
+  end
+
+  test "malformed dates are ignored and the 8-day window applies" do
+    [ "2026-02-30T10:00 Card", "13.11.2026 Card", "", nil ].each_with_index do |remittance, i|
+      amount = "#{i + 20}.00"
+      recent = process(pending_row(@posted - 2, ref: "P-BAD-#{i}", amount: amount))
+      booked = process(booked_row(ref: "B-BAD-#{i}", amount: amount, transaction_date: "not a date", remittance: remittance))
+      assert_equal recent.id, booked.id, remittance.inspect
+    end
+  end
+
   private
 
     def process(row)

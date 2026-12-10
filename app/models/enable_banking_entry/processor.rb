@@ -160,7 +160,6 @@ class EnableBankingEntry::Processor
     "#{id}_#{direction.downcase}"
   end
 
-
   # 2: same signed amount, currency and date as the entry; 1: same signed amount and currency; 0: neither.
   # match_currency: false leaves the currency out.
   def self.movement_match(entry, data, account, match_currency: true)

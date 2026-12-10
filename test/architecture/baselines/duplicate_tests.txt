@@ -1,0 +1,42 @@
+# Known duplicate test bodies: digest, copies, files (see duplicate_tests_test.rb).
+040ccab04088da9d 2 test/models/snaptrade_data_helpers_test.rb test/models/trading212_data_helpers_test.rb
+0575ee2839e7a81c 3 test/models/onchain/bitcoin_adapter_test.rb test/models/onchain/cosmos_adapter_test.rb test/models/onchain/polkadot_adapter_test.rb
+07b1874c4a1997c8 2 test/models/assistant/function/create_category_test.rb test/models/assistant/function/create_tag_test.rb
+0e3d49b33db2a7c3 2 test/models/indexa_capital_account/data_helpers_test.rb test/models/questrade_account/data_helpers_test.rb
+13fceece541d11a2 2 test/models/indexa_capital_account/data_helpers_test.rb test/models/questrade_account/data_helpers_test.rb
+197faca5327cc43b 2 test/models/indexa_capital_account/data_helpers_test.rb test/models/questrade_account/data_helpers_test.rb
+1a238a3833ea116d 2 test/models/snaptrade_data_helpers_test.rb test/models/trading212_data_helpers_test.rb
+2180699160897406 3 test/models/indexa_capital_account/data_helpers_test.rb test/models/questrade_account/data_helpers_test.rb test/models/redbark_account/data_helpers_test.rb
+2df9c4317e1d4d6c 3 test/models/indexa_capital_account/data_helpers_test.rb test/models/questrade_account/data_helpers_test.rb test/models/redbark_account/data_helpers_test.rb
+2e244700988a3a3e 2 test/models/snaptrade_data_helpers_test.rb test/models/trading212_data_helpers_test.rb
+2feb159edc74777e 2 test/models/period_test.rb
+3184c186d34dc5e1 3 test/models/indexa_capital_account/data_helpers_test.rb test/models/questrade_account/data_helpers_test.rb test/models/redbark_account/data_helpers_test.rb
+3943ded955a8e2f8 2 test/models/assistant/function/get_categories_test.rb test/models/assistant/function/get_tags_test.rb
+3a05e41435792d26 2 test/controllers/exchange_rates_controller_test.rb test/controllers/transactions_controller_test.rb
+3d403ed04be0f68a 2 test/models/snaptrade_data_helpers_test.rb test/models/trading212_data_helpers_test.rb
+4825fac5c2333e30 2 test/models/snaptrade_data_helpers_test.rb test/models/trading212_data_helpers_test.rb
+4dd3dfeff2e30d08 4 test/models/provider/eodhd_test.rb test/models/provider/mansa_test.rb test/models/provider/tiingo_test.rb test/models/provider/twelve_data_test.rb
+4eaf92aabbb30f3e 2 test/models/assistant/function/create_category_test.rb test/models/assistant/function/create_tag_test.rb
+5314b877026bd049 3 test/models/indexa_capital_account/data_helpers_test.rb test/models/questrade_account/data_helpers_test.rb test/models/redbark_account/data_helpers_test.rb
+5d30d7f398a90d2c 2 test/models/indexa_capital_account/data_helpers_test.rb test/models/questrade_account/data_helpers_test.rb
+662a92eb5253be7b 2 test/models/trade_import_test.rb test/models/transaction_import_test.rb
+6d05991d75c36785 2 test/models/indexa_capital_account/data_helpers_test.rb test/models/questrade_account/data_helpers_test.rb
+75454024f7867dd3 2 test/models/rule/action_executor/auto_categorize_test.rb test/models/rule/action_executor/auto_detect_merchants_test.rb
+77dccb16808fba25 3 test/models/indexa_capital_account/data_helpers_test.rb test/models/questrade_account/data_helpers_test.rb test/models/redbark_account/data_helpers_test.rb
+88798d5f28c30dc0 3 test/components/provider_item/card_component_test.rb test/components/provider_item/lunchflow_card_component_test.rb test/components/provider_item/mercury_card_component_test.rb
+8e50c8b654922852 3 test/models/indexa_capital_account/data_helpers_test.rb test/models/questrade_account/data_helpers_test.rb test/models/redbark_account/data_helpers_test.rb
+92c1755d7353af90 3 test/controllers/exchange_rates_controller_test.rb test/controllers/transactions_controller_test.rb test/controllers/transfers_controller_test.rb
+9407f77b71c4f28e 3 test/components/provider_item/account_setup_component_test.rb test/components/provider_item/lunchflow_account_setup_component_test.rb test/components/provider_item/mercury_account_setup_component_test.rb
+9933d56357b01ea6 2 test/models/indexa_capital_account/data_helpers_test.rb test/models/questrade_account/data_helpers_test.rb
+9cb545be3a4ca42c 3 test/models/indexa_capital_account/data_helpers_test.rb test/models/questrade_account/data_helpers_test.rb test/models/redbark_account/data_helpers_test.rb
+a276ab6e69893347 3 test/models/indexa_capital_account/data_helpers_test.rb test/models/questrade_account/data_helpers_test.rb test/models/redbark_account/data_helpers_test.rb
+a4c436c70483e409 3 test/models/indexa_capital_account/data_helpers_test.rb test/models/questrade_account/data_helpers_test.rb test/models/redbark_account/data_helpers_test.rb
+b1bdc9a1c9be9ea4 3 test/models/indexa_capital_account/data_helpers_test.rb test/models/questrade_account/data_helpers_test.rb test/models/redbark_account/data_helpers_test.rb
+b857ddb739a89aab 2 test/models/indexa_capital_account/data_helpers_test.rb test/models/questrade_account/data_helpers_test.rb
+bfe3b41f102f6830 2 test/components/provider_item/mercury_panel_component_test.rb test/components/provider_item/panel_component_test.rb
+cc078e58de1acf2b 2 test/models/rule/action_executor/auto_categorize_test.rb test/models/rule/action_executor/auto_detect_merchants_test.rb
+cda310dce558e85f 2 test/models/snaptrade_data_helpers_test.rb test/models/trading212_data_helpers_test.rb
+ebaffc1ecb4a0e51 3 test/models/indexa_capital_account/data_helpers_test.rb test/models/questrade_account/data_helpers_test.rb test/models/redbark_account/data_helpers_test.rb
+ed63d1bde288d0d4 3 test/controllers/exchange_rates_controller_test.rb test/controllers/transactions_controller_test.rb test/controllers/transfers_controller_test.rb
+f85e2d11ec9ccf5a 3 test/models/indexa_capital_account/data_helpers_test.rb test/models/questrade_account/data_helpers_test.rb test/models/redbark_account/data_helpers_test.rb
+fd38cbd50f467ec4 3 test/controllers/exchange_rates_controller_test.rb test/controllers/transactions_controller_test.rb test/controllers/transfers_controller_test.rb

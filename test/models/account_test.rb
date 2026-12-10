@@ -10,6 +10,39 @@ class AccountTest < ActiveSupport::TestCase
     @member = users(:family_member)
   end
 
+  test "toggling transfers_count_as_contribution reclassifies provider-labelled contributions" do
+    account = accounts(:investment)
+    adapter = Account::ProviderImportAdapter.new(account)
+    deposit = adapter.import_transaction(
+      external_id: "toggle_deposit", amount: -250, currency: "USD", date: Date.current,
+      name: "Deposit", source: "plaid", investment_activity_label: "Contribution"
+    ).transaction
+    chosen = adapter.import_transaction(
+      external_id: "toggle_chosen", amount: -100, currency: "USD", date: Date.current,
+      name: "Deposit", source: "plaid", investment_activity_label: "Contribution"
+    ).transaction
+    chosen.lock_attr!(:kind)
+    category = @family.investment_contributions_category
+    assert_equal [ "investment_contribution", category ], [ deposit.kind, deposit.category ]
+
+    account.update!(transfers_count_as_contribution: false)
+
+    assert_equal "funds_movement", deposit.reload.kind
+    assert_nil deposit.category
+    assert_equal [ "investment_contribution", category ], [ chosen.reload.kind, chosen.category ]
+
+    rule_labelled = account.entries.create!(
+      name: "Move", date: Date.current, amount: -50, currency: "USD", entryable: Transaction.new(kind: "funds_movement")
+    ).transaction
+    rule_labelled.enrich_attribute(:investment_activity_label, "Contribution", source: "rule")
+
+    account.update!(transfers_count_as_contribution: true)
+
+    assert_equal "investment_contribution", deposit.reload.kind
+    assert_equal category, deposit.category
+    assert_equal "funds_movement", rule_labelled.reload.kind
+  end
+
   test "negative_positions lists calculated positions below zero" do
     account = accounts(:investment)
     msft = securities(:msft)

@@ -7,6 +7,10 @@ class Account < ApplicationRecord
   before_destroy :cleanup_transfers
 
   after_destroy_commit :move_account_statements_to_inbox
+  # In the same transaction as the save, so the transfer kinds roll back with
+  # a rejected form, and before a later save in it (lock_saved_attributes!)
+  # resets saved_changes.
+  after_update :reconcile_incoming_transfer_kinds, if: :saved_change_to_transfers_count_as_contribution?
 
   # Property checks its cost tag once it belongs to a saved account; a new
   # one cannot reach the family yet, so the new account checks it.
@@ -913,6 +917,13 @@ class Account < ApplicationRecord
     supports_default? && active? && !linked?
   end
 
+  # Accounts that transfers count as an investment contribution into by
+  # default (see Transfer.kind_for_account), so transfers_count_as_contribution
+  # has an effect on them.
+  def supports_contribution_default?
+    investment? || crypto?
+  end
+
   # Determines if this account supports manual trade entry
   # Investment accounts always support trades; Crypto only if subtype is "exchange"
   def supports_trades?
@@ -1034,6 +1045,17 @@ class Account < ApplicationRecord
   end
 
   private
+    # Brings the stored kinds of existing transfers into this account, and of
+    # deposits its provider labelled a contribution, in line with the new
+    # default. Legs whose kind the user chose are locked and stay as they are
+    # (see Transfer::InvestmentKindReconciler and
+    # Account::ProviderContributionReconciler).
+    def reconcile_incoming_transfer_kinds
+      scope = Transfer.joins(inflow_transaction: :entry).where(entries: { account_id: id })
+      Transfer::InvestmentKindReconciler.new(scope: scope).run
+      Account::ProviderContributionReconciler.new(self).run
+    end
+
     # [date, signed amount in account currency] for each scheduled entry that
     # contributes to the projection.
     def scheduled_entry_flows

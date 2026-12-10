@@ -313,6 +313,24 @@ class Family::DataImporterTest < ActiveSupport::TestCase
     assert Account.find(account_id).cost_basis_fifo?
   end
 
+  test "restores whether transfers into an account count as contributions" do
+    ndjson = build_ndjson([
+      {
+        type: "Account",
+        data: { id: "old-account-1", name: "Parking", balance: "100", currency: "USD", transfers_count_as_contribution: false, accountable_type: "Investment", accountable: {} }
+      },
+      {
+        type: "Account",
+        data: { id: "old-account-2", name: "Older", balance: "100", currency: "USD", accountable_type: "Investment", accountable: {} }
+      }
+    ])
+
+    parking_id, older_id = Family::DataImporter.new(@family, ndjson).import![:account_ids]
+
+    assert_not Account.find(parking_id).transfers_count_as_contribution?
+    assert Account.find(older_id).transfers_count_as_contribution?
+  end
+
   test "an export without a known cost basis method imports as average" do
     ndjson = build_ndjson([
       {

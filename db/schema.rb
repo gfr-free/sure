@@ -119,6 +119,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_100000) do
     t.uuid "simplefin_account_id"
     t.string "status", default: "active"
     t.string "subtype"
+    t.boolean "transfers_count_as_contribution", default: true, null: false
     t.datetime "updated_at", null: false
     t.index ["accountable_id", "accountable_type"], name: "index_accounts_on_accountable_id_and_accountable_type"
     t.index ["accountable_type"], name: "index_accounts_on_accountable_type"

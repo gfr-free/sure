@@ -104,7 +104,7 @@ class KrakenAccount::Processor
       # top of it, and the ledger's quote row nets the two already -- whichever
       # currency the fee was actually taken in.
       entry_amount = ledger_cash || (type == "buy" ? cost : -cost)
-      label = type == "buy" ? "Buy" : "Sell"
+      label = trade_label(type, qty)
       capture_partial_ledger(txid, ledger_qty, ledger_cash, base_symbol, quote_symbol)
 
       account.entries.create!(
@@ -156,16 +156,24 @@ class KrakenAccount::Processor
 
       capture_partial_ledger(txid, qty, cash, base_symbol, quote_symbol)
 
-      label = type == "buy" ? "Buy" : "Sell"
+      label = trade_label(type, qty || trade.qty)
       # Entry.transaction, not entry.transaction: delegated_type makes the
       # instance method the Transaction entryable accessor.
       Entry.transaction do
-        trade.update!(qty: signed_qty) if qty_changed
+        trade.update!(qty: signed_qty, investment_activity_label: label) if qty_changed
         entry.update!(
           amount: cash_changed ? cash : entry.amount,
           name: qty_changed ? "#{label} #{qty.round(8)} #{base_symbol}" : entry.name
         )
       end
+    end
+
+    # A fill whose units all went on the fee moved no units, only cash: it is
+    # recorded as a fee, since a buy or sell must move units.
+    def trade_label(type, qty)
+      return "Fee" if qty.to_d.zero?
+
+      type == "buy" ? "Buy" : "Sell"
     end
 
     # Every existing trade entry for this payload, with its Trade, in one query

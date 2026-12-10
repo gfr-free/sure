@@ -208,7 +208,7 @@ RSpec.describe 'API V1 Trades', type: :request do
               account_id: { type: :string, format: :uuid, description: 'Account ID (required)' },
               date: { type: :string, format: :date, description: 'Trade date (required)' },
               qty: { type: :number, description: 'Quantity (required for buy/sell/sweep_in/sweep_out/reinvestment)' },
-              price: { type: :number, description: 'Price (required for buy/sell/sweep_in/sweep_out/reinvestment)' },
+              price: { type: :number, description: 'Price per unit, 0 or more (required for buy/sell/sweep_in/sweep_out/reinvestment)' },
               amount: {
                 type: :number,
                 description: 'Amount (required for dividend, deposit, withdrawal, interest, fee)'
@@ -613,7 +613,7 @@ RSpec.describe 'API V1 Trades', type: :request do
             properties: {
               date: { type: :string, format: :date },
               qty: { type: :number, description: 'Positive quantity. Sending qty, price, type or nature recomputes the entry amount as signed qty * price + fee, where qty is negative on a sell; what the request leaves out is taken from the trade.' },
-              price: { type: :number, description: 'Positive price per unit' },
+              price: { type: :number, description: 'Price per unit, 0 or more (0 records gifted or bonus shares)' },
               type: { type: :string, enum: %w[buy sell sweep_in sweep_out reinvestment], description: 'Side of the trade; takes precedence over nature' },
               nature: { type: :string, enum: %w[inflow outflow], description: 'inflow is a sell, outflow a buy' },
               name: { type: :string },
@@ -687,7 +687,7 @@ RSpec.describe 'API V1 Trades', type: :request do
         run_test!
       end
 
-      response '422', 'qty or price is not a positive number, or nature is not inflow or outflow' do
+      response '422', 'qty is not a positive number, price is negative or not a number, or nature is not inflow or outflow' do
         schema '$ref' => '#/components/schemas/ErrorResponse'
 
         let(:id) { trade.id }

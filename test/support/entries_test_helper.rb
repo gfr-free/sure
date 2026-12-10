@@ -49,7 +49,8 @@ module EntriesTestHelper
       price: trade_price,
       currency: currency,
       fee: fee,
-      investment_activity_label: qty > 0 ? "Buy" : "Sell"
+      # A row with no units is neither a buy nor a sell (Trade::UNIT_MOVING_LABELS).
+      investment_activity_label: qty.zero? ? nil : (qty > 0 ? "Buy" : "Sell")
 
     account.entries.create! \
       name: "Trade",

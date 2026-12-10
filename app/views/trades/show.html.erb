@@ -45,8 +45,8 @@
                             { data: { "auto-submit-form-target": "auto" }, disabled: @entry.linked? } %>
               <%= f.fields_for :entryable do |ef| %>
                 <%= ef.number_field :qty,
-                    label: t(".quantity_label"),
-                    step: "any",
+                    label: t(bullion_unit_key(trade.security&.ticker, ".quantity_label")),
+                    step: trade.bullion? ? 1 : "any",
                     value: trade.qty.abs,
                     "data-auto-submit-form-target": "auto",
                     disabled: @entry.linked? %>
@@ -54,7 +54,7 @@
             </div>
             <%= f.fields_for :entryable do |ef| %>
               <%= ef.money_field :price,
-                    label: t(".cost_per_share_label"),
+                    label: t(bullion_unit_key(trade.security&.ticker, ".cost_per_share_label")),
                     disable_currency: true,
                     auto_submit: true,
                     min: 0,

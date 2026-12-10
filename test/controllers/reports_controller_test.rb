@@ -1,4 +1,5 @@
 require "test_helper"
+require "zip"
 
 class ReportsControllerTest < ActionDispatch::IntegrationTest
   include EntriesTestHelper
@@ -1572,6 +1573,21 @@ class ReportsControllerTest < ActionDispatch::IntegrationTest
     assert_no_match(/Zero Auth Streaming/, @response.body)
   end
 
+  # A provider books a loan payment on the loan account as a negative amount.
+  test "the export lists a negative loan payment as an expense" do
+    category = @family.categories.create!(name: "Loan Installment", color: "#111111")
+    create_transaction(account: accounts(:loan), name: "Installment", amount: -700, category: category, kind: "loan_payment")
+
+    get export_transactions_reports_path(format: :csv, period_type: :monthly,
+                                         start_date: Date.current.beginning_of_month, end_date: Date.current.end_of_month)
+    assert_response :ok
+
+    expenses = @response.body.split(/^"EXPENSES"/, 2)
+    assert_equal 2, expenses.size, "the export has an expense section"
+    assert_no_match(/Loan Installment/, expenses.first, "the loan payment is not listed as income")
+    assert_match(/Loan Installment/, expenses.last)
+  end
+
   test "the export leaves out an expense in a currency with no rate" do
     category = @family.categories.create!(name: "Won Export Rent", color: "#111111")
     krw = @family.accounts.create!(owner: @user, name: "Seoul", balance: 0, currency: "KRW", accountable: Depository.new)
@@ -2596,6 +2612,57 @@ class ReportsControllerTest < ActionDispatch::IntegrationTest
     rows = section.css("tbody tr").map(&:text)
     assert_match(/Garage invoice\s+One-time/, rows.first)
     assert_match(/Rent/, rows.second)
+  end
+
+  test "the activity breakdown downloads as an Excel workbook" do
+    category = @family.categories.create!(name: "Workbook Groceries", color: "#111111")
+    create_transaction(name: "Market", amount: 42, date: Date.current.beginning_of_month, category: category)
+
+    get export_transactions_reports_path(format: :xlsx, period_type: :monthly,
+                                         start_date: Date.current.beginning_of_month, end_date: Date.current.end_of_month)
+
+    assert_response :ok
+    assert_equal Mime[:xlsx].to_s, @response.media_type
+    assert_match(/attachment; filename="transactions_breakdown_\d{8}_to_\d{8}\.xlsx"/, @response.headers["Content-Disposition"])
+    zip = Zip::File.open_buffer(StringIO.new(@response.body))
+    assert_includes zip.read("xl/sharedStrings.xml"), "Workbook Groceries"
+  end
+
+  test "a category named Uncategorized stays apart from transactions without a category" do
+    named = @family.categories.create!(name: "Uncategorized", color: "#111111")
+    create_transaction(name: "Plain", amount: 10, date: BIGGEST_MONTH)
+    create_transaction(name: "Named", amount: 20, date: BIGGEST_MONTH, category: named)
+
+    get print_reports_path(period_type: :custom, start_date: BIGGEST_MONTH, end_date: BIGGEST_MONTH.end_of_month)
+
+    assert_response :ok
+    section = css_select("section").find { |node| node.text.include?(I18n.t("reports.print.monthly_breakdown.title")) }
+    names = section.css("tbody tr td:first-child").map { |cell| cell.text.strip }
+    assert_equal 2, names.count("Uncategorized"), "the named category and the missing one are two rows"
+  end
+
+  test "the printed report lists the activity breakdown by month in chunks of six" do
+    category = @family.categories.create!(name: "Print Breakdown Rent", color: "#111111")
+    start = BIGGEST_MONTH
+    7.times { |offset| create_transaction(name: "Rent", amount: 100, date: start + offset.months, category: category) }
+
+    get print_reports_path(period_type: :custom, start_date: start, end_date: (start + 6.months).end_of_month)
+
+    assert_response :ok
+    section = css_select("section").find { |node| node.text.include?(I18n.t("reports.print.monthly_breakdown.title")) }
+    assert section, "the monthly breakdown section is printed"
+    expense_tables = section.css("table").select { |table| table.text.include?("Print Breakdown Rent") }
+    assert_equal 2, expense_tables.size, "seven months print as a table of six and a table of one"
+    assert_equal 6, expense_tables.first.css("thead th").size - 1
+    assert_includes expense_tables.last.css("thead th").map(&:text).map(&:strip), I18n.t("reports.print.monthly_breakdown.total")
+  end
+
+  test "the breakdown offers Excel and PDF next to CSV" do
+    get reports_path(period_type: :monthly)
+
+    assert_response :ok
+    assert_select "a[href*='export_transactions.xlsx']", text: /#{I18n.t("reports.transactions_breakdown.export.excel")}/
+    assert_select "a[href*='/reports/print'][target=_blank]", text: /#{I18n.t("reports.transactions_breakdown.export.pdf")}/
   end
 
   test "the reports preferences endpoint stores an offered biggest expenses limit only" do

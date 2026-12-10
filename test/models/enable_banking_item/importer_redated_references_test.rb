@@ -238,6 +238,20 @@ class EnableBankingItem::ImporterRedatedReferencesTest < ActiveSupport::TestCase
     assert_empty pairs, "equal stored rows must each count as a candidate for the arrival"
   end
 
+  test "pending rows never take part in a redated pairing" do
+    stored_pending = derived_tx(date: 5.days.ago.to_date, position: 1, amount: "42.50", counterparty: "Bakery", status: "PDNG")
+    stored_booked = derived_tx(date: 5.days.ago.to_date, position: 2, amount: "42.50", counterparty: "Bakery")
+    fetched_pending = derived_tx(date: 4.days.ago.to_date, position: 1, amount: "42.50", counterparty: "Bakery").merge(_pending: true)
+    ids_by_row = {}.compare_by_identity
+    ids_by_row[stored_pending] = "enable_banking_pending_old"
+    ids_by_row[stored_booked] = "enable_banking_booked_old"
+    ids_by_row[fetched_pending] = "enable_banking_pending_new"
+
+    pairs = @importer.send(:redated_pairs, @enable_banking_account, [ stored_pending, stored_booked ], [ fetched_pending ], [], ids_by_row, @start_date)
+
+    assert_empty pairs, "a pending row is provisional and settles through the pending flow"
+  end
+
   test "a rename onto an id a staying entry still holds is skipped" do
     day = 3.days.ago.to_date
     sync_and_process([

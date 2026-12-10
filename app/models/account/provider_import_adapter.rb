@@ -1,4 +1,9 @@
 class Account::ProviderImportAdapter
+  # Set on a posted entry that kept the name and merchant of the pending entry it claimed
+  # (see keep_pending_payee). POSTED_NAME_KEY holds the name the posted transaction carries.
+  KEPT_PENDING_PAYEE_KEY = "kept_pending_payee".freeze
+  POSTED_NAME_KEY = "posted_name".freeze
+
   SCHEDULED_MATCH_WINDOW_DAYS = 7
 
   attr_reader :account, :skipped_entries
@@ -29,6 +34,9 @@ class Account::ProviderImportAdapter
   # @param extra [Hash, nil] Optional provider-specific metadata to merge into transaction.extra
   # @param investment_activity_label [String, nil] Optional activity type label (e.g., "Buy", "Dividend")
   # @param allow_heuristic_matching [Boolean] Claim likely duplicates using amount/date matching
+  # @param keep_pending_payee [Proc, nil] Called with the pending entry a posted transaction
+  #   claims. When it returns true, the entry keeps the pending's name and merchant from then
+  #   on, and `name` is kept as the posted name in extra (see KEPT_PENDING_PAYEE_KEY).
   # @param replace_extra_namespaces [Array<String>] Top-level `extra` keys the provider owns
   #   outright. Those branches are replaced rather than deep-merged, so a nested value the
   #   provider stops sending is actually removed instead of lingering.
@@ -36,7 +44,7 @@ class Account::ProviderImportAdapter
   #   was built from. When a protected entry keeps its name, these keep their stored values
   #   too, so the name and the data it came from cannot drift apart.
   # @return [Entry] The created or updated entry
-  def import_transaction(external_id:, amount:, currency:, date:, name:, source:, category_id: nil, kind: nil, merchant: nil, notes: nil, pending_transaction_id: nil, extra: nil, investment_activity_label: nil, allow_heuristic_matching: true, replace_extra_namespaces: [], name_extra_keys: {})
+  def import_transaction(external_id:, amount:, currency:, date:, name:, source:, category_id: nil, kind: nil, merchant: nil, notes: nil, pending_transaction_id: nil, extra: nil, investment_activity_label: nil, allow_heuristic_matching: true, keep_pending_payee: nil, replace_extra_namespaces: [], name_extra_keys: {})
     raise ArgumentError, "external_id is required" if external_id.blank?
     raise ArgumentError, "source is required" if source.blank?
 
@@ -186,6 +194,7 @@ class Account::ProviderImportAdapter
               existing_claims = Array.wrap(ex["auto_claimed_pending_ids"])
               ex["auto_claimed_pending_ids"] = (existing_claims + [ old_pending_external_id ]).uniq
             end
+            ex[KEPT_PENDING_PAYEE_KEY] = true if keep_pending_payee&.call(pending_match)
             entry.transaction.extra = ex
           end
         end
@@ -232,15 +241,22 @@ class Account::ProviderImportAdapter
       end
       entry.assign_attributes(financial_attributes)
 
+      # A claimed pending whose payee the provider marked as the better one keeps its name
+      # and merchant on this and every later sync; the posted name stays visible in extra.
+      kept_pending_payee = entry.entryable.is_a?(Transaction) && entry.transaction.extra&.dig(KEPT_PENDING_PAYEE_KEY) == true
+      if kept_pending_payee && entry.transaction.extra[POSTED_NAME_KEY] != name
+        entry.transaction.extra = entry.transaction.extra.merge(POSTED_NAME_KEY => name)
+      end
+
       # Use enrichment pattern to respect user overrides
-      entry.enrich_attribute(:name, name, source: source)
+      entry.enrich_attribute(:name, name, source: source) unless kept_pending_payee
 
       # Enrich transaction-specific attributes
       if category_id
         entry.transaction.enrich_attribute(:category_id, category_id, source: source)
       end
 
-      if merchant
+      if merchant && !kept_pending_payee
         entry.transaction.enrich_attribute(:merchant_id, merchant.id, source: source)
       end
 

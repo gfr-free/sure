@@ -375,6 +375,7 @@ class EnableBankingEntry::Processor
         source: "enable_banking",
         merchant: merchant,
         allow_heuristic_matching: !plain_sibling_pending_match?,
+        keep_pending_payee: method(:pending_payee_better?),
         notes: notes,
         extra: extra,
         investment_activity_label: investment_activity_label,
@@ -882,6 +883,15 @@ class EnableBankingEntry::Processor
 
     def pending_payload?
       data[:_pending] == true || unidentified_hold?
+    end
+
+    # A merchant category code (ISO 18245) marks the counterparty as a merchant. When the
+    # pending row had one and the booked row has none, the booked counterparty is most
+    # likely the bank that settles the card payment, not the merchant, so the claimed
+    # pending keeps its name and merchant.
+    def pending_payee_better?(pending_entry)
+      data[:merchant_category_code].blank? &&
+        pending_entry.entryable.try(:extra)&.dig("enable_banking", "merchant_category_code").present?
     end
 
     # Called only after a successful first import of a hold. Every argument was

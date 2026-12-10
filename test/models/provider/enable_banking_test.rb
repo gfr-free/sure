@@ -505,4 +505,28 @@ class Provider::EnableBankingTest < ActiveSupport::TestCase
     assert_match(/\AInvalid private key: /, error.message)
     assert_no_match(/certificate/i, error.message)
   end
+
+  test "a private key that is still encrypted points to the encryption keys, not the key itself" do
+    ciphertext = ActiveRecord::Encryption::Encryptor.new.encrypt(
+      OpenSSL::PKey::RSA.new(2048).to_pem,
+      key_provider: ActiveRecord::Encryption::DerivedSecretKeyProvider.new("keys-of-another-process")
+    )
+
+    error = assert_raises Provider::EnableBanking::EnableBankingError do
+      Provider::EnableBanking.new(application_id: "test_app_id", client_certificate: ciphertext)
+    end
+
+    assert_equal :undecryptable_certificate, error.error_type
+    assert_equal I18n.t("providers.enable_banking.errors.undecryptable_private_key"), error.message
+    assert_no_match(/Invalid private key/, error.message)
+  end
+
+  test "text that only looks like JSON is still reported as an invalid private key" do
+    error = assert_raises Provider::EnableBanking::EnableBankingError do
+      Provider::EnableBanking.new(application_id: "test_app_id", client_certificate: { p: "not", h: "a message" }.to_json)
+    end
+
+    assert_equal :invalid_certificate, error.error_type
+    assert_match(/\AInvalid private key: /, error.message)
+  end
 end

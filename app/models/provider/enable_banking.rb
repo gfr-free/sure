@@ -300,6 +300,14 @@ class Provider::EnableBanking
       # Extract private key from PEM certificate
       OpenSSL::PKey::RSA.new(certificate_pem)
     rescue OpenSSL::PKey::RSAError => e
+      # A process whose Active Record encryption keys differ from the ones the
+      # key was stored with gets the raw ciphertext back while the
+      # legacy-plaintext fallback is on. Say so, instead of blaming the key.
+      if ActiveRecord::Encryption.encryptor.encrypted?(certificate_pem.to_s)
+        Rails.logger.error "Enable Banking: stored private key is still encrypted; this process cannot decrypt it with its Active Record encryption keys"
+        raise EnableBankingError.new(I18n.t("providers.enable_banking.errors.undecryptable_private_key"), :undecryptable_certificate)
+      end
+
       Rails.logger.error "Enable Banking: Failed to parse private key: #{e.message}"
       raise EnableBankingError.new("Invalid private key: #{e.message}", :invalid_certificate)
     end

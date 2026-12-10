@@ -694,8 +694,12 @@ class Entry < ApplicationRecord
   # on both the entry and its entryable.
   #
   # @return [void]
+  # The transaction row is locked before the entry is written: auto-matching's
+  # displacement locks transactions, then entries, and the same order here
+  # keeps the two from deadlocking on one leg.
   def unlock_for_sync!
     self.class.transaction do
+      entryable&.lock!
       update!(user_modified: false, import_locked: false, locked_attributes: {})
       entryable&.update!(locked_attributes: {})
     end
@@ -798,6 +802,7 @@ class Entry < ApplicationRecord
           merchant_id: split_attrs[:merchant_id].presence || entryable.try(:merchant_id),
           tag_ids: split_attrs[:tag_ids] || [],
           kind: entryable.try(:kind),
+          investment_activity_label: entryable.try(:investment_activity_label),
           # Each part keeps the parent's review mark.
           **(entryable.try(:review_attributes) || {})
         )

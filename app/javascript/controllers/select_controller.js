@@ -340,7 +340,8 @@ export default class extends Controller {
     const label = opt => (opt.dataset.filterName || "").trim()
     const exact = this.#exactName(query)
     const folded = this.#foldLatinAccents(query)
-    const accentEqual = hits.filter(opt => this.#foldLatinAccents(label(opt)) === folded)
+    // Only an exact match picks the blank row, so it never counts as accent-equal.
+    const accentEqual = hits.filter(opt => opt.dataset.value !== "" && this.#foldLatinAccents(label(opt)) === folded)
 
     const match = hits.find(opt => this.#exactName(label(opt)) === exact) ??
       (accentEqual.length === 1 ? accentEqual[0] : null) ??

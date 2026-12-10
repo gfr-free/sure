@@ -526,6 +526,82 @@ class EnableBankingItemsControllerTest < ActionDispatch::IntegrationTest
     assert_redirected_to accounts_path
   end
 
+  test "error callback shows the provider's reason and logs it when the state matches" do
+    stub_authorization_start
+    post authorize_enable_banking_item_url(@item), params: { aspsp_name: "Test Bank", psu_type: "personal" }
+
+    assert_difference "DebugLogEntry.count", 1 do
+      get callback_enable_banking_items_url,
+          params: { state: @sent_state, error: "access_denied", error_description: "Denied data sharing consent" }
+    end
+
+    assert_redirected_to settings_providers_path
+    assert_equal "Authorization failed: Denied data sharing consent", flash[:alert]
+
+    entry = DebugLogEntry.recent.first
+    assert_equal "auth_error", entry.category
+    assert_equal "error", entry.level
+    assert_equal "enable_banking", entry.provider_key
+    assert_equal @family, entry.family
+    assert_equal users(:family_admin), entry.user
+    assert_equal "access_denied", entry.metadata["error"]
+    assert_equal "Denied data sharing consent", entry.metadata["error_description"]
+    assert_equal "Test Bank", entry.metadata["aspsp_name"]
+    assert_equal @item.id, entry.metadata["enable_banking_item_id"]
+  end
+
+  test "error callback uses up the state so it cannot be completed afterwards" do
+    stub_authorization_start
+    post authorize_enable_banking_item_url(@item), params: { aspsp_name: "Test Bank", psu_type: "personal" }
+    get callback_enable_banking_items_url, params: { state: @sent_state, error: "access_denied" }
+
+    EnableBankingItem.any_instance.expects(:complete_authorization).never
+    get callback_enable_banking_items_url, params: { code: "late-code", state: @sent_state }
+
+    assert_redirected_to settings_providers_path
+    assert_equal "Connection not found.", flash[:alert]
+  end
+
+  test "error callback falls back to the error code when no description is sent" do
+    stub_authorization_start
+    post authorize_enable_banking_item_url(@item), params: { aspsp_name: "Test Bank", psu_type: "personal" }
+
+    get callback_enable_banking_items_url, params: { state: @sent_state, error: "server_error" }
+
+    assert_equal "Authorization failed: server_error", flash[:alert]
+  end
+
+  test "error callback shortens a long reason and collapses its whitespace" do
+    stub_authorization_start
+    post authorize_enable_banking_item_url(@item), params: { aspsp_name: "Test Bank", psu_type: "personal" }
+
+    get callback_enable_banking_items_url,
+        params: { state: @sent_state, error: "access_denied", error_description: "Refused\n\n by   the bank. #{"x" * 500}" }
+
+    reason = flash[:alert].delete_prefix("Authorization failed: ")
+    assert reason.start_with?("Refused by the bank. ")
+    assert_equal EnableBankingItemsController::MAX_AUTHORIZATION_ERROR_REASON_LENGTH, reason.length
+  end
+
+  test "error callback with a state from elsewhere shows no provider text and keeps pending flows" do
+    stub_authorization_start
+    post authorize_enable_banking_item_url(@item), params: { aspsp_name: "Test Bank", psu_type: "personal" }
+
+    assert_no_difference "DebugLogEntry.count" do
+      get callback_enable_banking_items_url,
+          params: { state: "made-up", error: "access_denied", error_description: "Call +1 555 0100 to unlock your account" }
+    end
+    assert_equal "Authorization failed", flash[:alert]
+
+    get callback_enable_banking_items_url, params: { error: "access_denied", error_description: "Visit example.com" }
+    assert_equal "Authorization failed", flash[:alert]
+
+    EnableBankingItem.any_instance.expects(:complete_authorization).with(code: "good-code")
+    EnableBankingItem.any_instance.stubs(:sync_later)
+    get callback_enable_banking_items_url, params: { code: "good-code", state: @sent_state }
+    assert_redirected_to accounts_path
+  end
+
   test "callback rejects the item id as state" do
     stub_authorization_start
     post authorize_enable_banking_item_url(@item), params: { aspsp_name: "Test Bank", psu_type: "personal" }

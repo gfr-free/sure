@@ -7,6 +7,7 @@ class EnableBankingItemsController < ApplicationController
 
   OAUTH_STATE_SESSION_KEY = :enable_banking_oauth_states
   MAX_PENDING_OAUTH_STATES = 5
+  MAX_AUTHORIZATION_ERROR_REASON_LENGTH = 200
   # Authorization URLs from Enable Banking are followed only on these hosts
   # (or their subdomains), over HTTPS. See SafeProviderRedirect.
   TRUSTED_ENABLE_BANKING_HOSTS = %w[
@@ -165,8 +166,7 @@ class EnableBankingItemsController < ApplicationController
     error_description = params[:error_description]
 
     if error.present?
-      Rails.logger.error "Enable Banking callback error: #{error} - #{error_description}"
-      redirect_to settings_providers_path, alert: t(".authorization_error", default: "Authorization failed: %{error}", error: error_description || error)
+      redirect_to settings_providers_path, alert: authorization_error_alert(state, error, error_description)
       return
     end
 
@@ -606,6 +606,37 @@ class EnableBankingItemsController < ApplicationController
       item_id = pending.delete(matched)
       session[OAUTH_STATE_SESSION_KEY] = pending
       Current.family.enable_banking_items.find_by(id: item_id)
+    end
+
+    # Anyone can craft a callback link, so the provider's reason is shown and
+    # logged only when the state belongs to a flow this browser started.
+    def authorization_error_alert(state, error, error_description)
+      enable_banking_item = consume_oauth_state(state) if state.present?
+
+      unless enable_banking_item
+        Rails.logger.warn "Enable Banking callback error with unknown state: #{error.to_s.truncate(100)}"
+        return t(".authorization_error")
+      end
+
+      reason = (error_description.presence || error).to_s.squish.truncate(MAX_AUTHORIZATION_ERROR_REASON_LENGTH)
+      Rails.logger.error "Enable Banking callback error: #{error} - #{reason}"
+      DebugLogEntry.capture(
+        category: "auth_error",
+        level: "error",
+        message: "Enable Banking authorization was refused: #{reason}",
+        source: self.class.name,
+        provider_key: "enable_banking",
+        family: enable_banking_item.family,
+        user: Current.user,
+        metadata: {
+          enable_banking_item_id: enable_banking_item.id,
+          aspsp_name: enable_banking_item.aspsp_name,
+          error: error.to_s.truncate(100),
+          error_description: reason
+        }
+      )
+
+      t(".authorization_error_with_reason", reason: reason)
     end
 
     def pending_oauth_states

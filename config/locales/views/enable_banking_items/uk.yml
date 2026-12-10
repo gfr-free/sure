@@ -14,6 +14,7 @@ uk:
       unexpected_error: "Сталася неочікувана помилка. Будь ласка, спробуйте ще раз."
     callback:
       authorization_error: "Помилка авторизації"
+      authorization_error_with_reason: "Помилка авторизації: %{reason}"
       invalid_callback: "Недійсні параметри зворотного виклику."
       item_not_found: "Підключення не знайдено."
       session_failed: "Не вдалося завершити авторизацію"

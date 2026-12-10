@@ -50,8 +50,8 @@ export default class extends Controller {
 
   removeRow(e) {
     e.preventDefault();
-    // Keeps the click away from the dialog's "click outside to close" listener, which
-    // would otherwise see e.target, removed from the DOM here, outside the content.
+    // The dialog already ignores a click whose target is no longer in the DOM; this only
+    // keeps the click away from its "click outside to close" listener as a safeguard.
     e.stopPropagation();
 
     if (this.rowTargets.length <= this.constructor.MIN_ROWS) return;

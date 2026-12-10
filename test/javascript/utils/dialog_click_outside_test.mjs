@@ -22,3 +22,8 @@ test("does not close when a text selection starts inside and is released outside
 test("closes when there was no tracked press (e.g. keyboard-triggered click)", () => {
   assert.equal(shouldCloseOnClick(null, outside, content(inside)), true);
 });
+
+test("does not close when the clicked control removed itself from the document", () => {
+  const removed = { isConnected: false };
+  assert.equal(shouldCloseOnClick(null, removed, content(inside)), false);
+});

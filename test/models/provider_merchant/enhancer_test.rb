@@ -318,6 +318,38 @@ class ProviderMerchant::EnhancerTest < ActiveSupport::TestCase
     assert_includes ProviderMerchant::Enhancer.unenhanced(@family), merchant
   end
 
+  # The model listed the merchant twice; the merge must not let the null answer win.
+  test "a merchant answered with a website and with null gets the website in either order" do
+    [ [ "first.com", nil ], [ nil, "second.com" ] ].each_with_index do |urls, index|
+      merchant = provider_merchant("Twice Shop #{index}")
+      stub_ai(:enhance_merchants) do |request|
+        ids = request.schema.dig(:properties, :merchants, :items, :properties, :merchant_id, :enum)
+        { merchants: ids.flat_map { |id| urls.map { |url| { merchant_id: id, business_url: url } } } }
+      end
+
+      enhance
+
+      assert_equal urls.compact.first, merchant.reload.website_url
+      assert lookup_for(merchant).found?
+    end
+  end
+
+  # An answer without the website field (possible on a json_object route) is no explicit null.
+  test "a merchant answered without a website field stays due" do
+    unjudged = provider_merchant("Field Missing Shop")
+    answered = provider_merchant("Answered Shop")
+    stub_ai(:enhance_merchants) do |request|
+      ids = request.schema.dig(:properties, :merchants, :items, :properties, :merchant_id, :enum)
+      { merchants: ids.map { |id| id == unjudged.id ? { merchant_id: id } : { merchant_id: id, business_url: nil } } }
+    end
+
+    enhance
+
+    assert lookup_for(answered).not_found?
+    assert_not lookup_for(unjudged)&.not_found?
+    assert_includes ProviderMerchant::Enhancer.unenhanced(@family), unjudged
+  end
+
   private
     def lookup_for(merchant, family = @family)
       MerchantWebsiteLookup.find_by(family:, merchant:)

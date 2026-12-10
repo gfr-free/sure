@@ -42,6 +42,7 @@ class EnableBankingEntry::Processor
   # Prefix of the identifier synthesised for a transaction the ASPSP returned
   # with neither transaction_id nor entry_reference.
   CONTENT_ID_PREFIX = "enable_banking_content_"
+  BLANK_REFERENCE_DIGEST = Digest::MD5.hexdigest("").freeze
 
   # extra key listing external_ids a transaction was previously stored under.
   #
@@ -86,10 +87,11 @@ class EnableBankingEntry::Processor
   end
 
   # One external id per raw row. transaction_id is not guaranteed unique, so booked
-  # rows sharing one are told apart by entry_reference: one keeps
-  # enable_banking_<transaction_id> (the row with its own suffixed entry never does;
-  # otherwise the best match for the entry stored under the plain id, else the first),
-  # the others get enable_banking_<transaction_id>_<MD5(entry_reference)>.
+  # rows sharing one are told apart by entry_reference, or by their date when they
+  # have none: one keeps enable_banking_<transaction_id> (the row with its own
+  # suffixed entry never does; otherwise the best match for the entry stored under
+  # the plain id, else the first), the others get
+  # enable_banking_<transaction_id>_<MD5(entry_reference or "date:<date>")>.
   # Pending rows keep compute_external_id.
   #
   # @return [Array<String, nil>]
@@ -97,12 +99,22 @@ class EnableBankingEntry::Processor
     rows = raw_transactions.map(&:with_indifferent_access)
     ids = rows.map { |data| compute_external_id(data) }
     ref = ->(i) { rows[i][:entry_reference].to_s }
-    suffixed = ->(i) { "#{ids[i]}_#{Digest::MD5.hexdigest(ref[i])}" }
+    # Without a reference, rows on the same date are one movement whose details the
+    # ASPSP may correct; rows on different dates are separate movements.
+    key = ->(i) { ref[i].empty? ? "date:#{rows[i][:booking_date].presence || rows[i][:value_date].presence || rows[i][:transaction_date]}" : ref[i] }
+    suffixed = ->(i) { "#{ids[i]}_#{Digest::MD5.hexdigest(key[i])}" }
+    # Entries of rows without an entry_reference may still be stored under MD5("").
+    blank_suffixed = ->(i) { "#{ids[i]}_#{BLANK_REFERENCE_DIGEST}" }
     groups = rows.each_index.select { |i| rows[i][:transaction_id].present? && !pending_payload?(rows[i]) }.group_by { |i| ids[i] }
-    stored = account ? account.entries.where(source: "enable_banking", external_id: groups.flat_map { |id, is| [ id, *is.map(&suffixed) ] }).includes(:entryable).index_by(&:external_id) : {}
+    stored_ids = groups.flat_map { |id, is| [ id, *is.map(&suffixed), *is.select { |i| ref[i].empty? }.map(&blank_suffixed) ] }
+    stored = account ? account.entries.where(source: "enable_banking", external_id: stored_ids.uniq).includes(:entryable).index_by(&:external_id) : {}
 
     groups.each do |legacy_id, indexes|
-      free = indexes.reject { |i| stored.key?(suffixed[i]) }
+      # An entry stored under MD5("") belongs to the row without an entry_reference that
+      # matches it, which keeps that id like a row with its own suffixed entry.
+      blank_id = "#{legacy_id}_#{BLANK_REFERENCE_DIGEST}"
+      heir = blank_heir(stored[blank_id], indexes.select { |i| ref[i].empty? && !stored.key?(suffixed[i]) }, rows, account)
+      free = indexes.reject { |i| i == heir || stored.key?(suffixed[i]) }
       legacy = stored[legacy_id]
       kept = legacy&.entryable.try(:provider_entry_reference)
       # Without a stored reference, a locked currency is the owner's change, not the bank's: match on amount and date
@@ -110,8 +122,11 @@ class EnableBankingEntry::Processor
       match_currency = kept.present? || !legacy&.locked?(:currency)
       score = ->(i) { movement_match(legacy, rows[i], account, match_currency: match_currency) }
       other_currency = ->(i) { !match_currency && movement_match(legacy, rows[i], account).zero? ? 1 : 0 }
+      # In a group without any reference, a row on the plain entry's date is that movement with corrected details.
+      unreferenced = indexes.all? { |i| ref[i].empty? }
+      corrects = ->(i) { unreferenced && !kept && legacy && same_date?(legacy, rows[i], account) ? 1 : 0 }
       # Rows that already have a suffixed entry never take the plain id; if all do, nobody does (no duplicate).
-      owner = free.each_with_index.max_by { |i, pos| [ score[i], other_currency[i], -pos ] }&.first
+      owner = free.each_with_index.max_by { |i, pos| [ score[i], corrects[i], other_currency[i], -pos ] }&.first
       # The plain entry stores its row's entry_reference. Without one (older entries): a sibling already has its
       # own entry, so the plain one is another row's unless its amount matches or was edited.
       owner = free.find { |i| ref[i] == kept } if kept && indexes.any? { |i| ref[i] == kept }
@@ -119,10 +134,31 @@ class EnableBankingEntry::Processor
       # The entry's date is not the bank's when the user locked it or a settled hold froze it: an amount match is then exact.
       own_date = legacy && (legacy.locked?(:date) || legacy.entryable.try(:extra)&.key?("auto_claimed_pending_ids"))
       owner = nil if kept && indexes.none? { |i| ref[i] == kept } && owner && score[owner] < (own_date ? 1 : 2)
-      owner = nil if !kept && owner && legacy && free.size < indexes.size && score[owner].zero? && !legacy.protected_from_sync? && !legacy.locked?(:amount) && !legacy.locked?(:currency)
-      indexes.each { |i| ids[i] = suffixed[i] unless owner && ref[i] == ref[owner] }
+      owner = nil if !kept && owner && legacy && free.size < indexes.size && score[owner].zero? && corrects[owner].zero? && !legacy.protected_from_sync? && !legacy.locked?(:amount) && !legacy.locked?(:currency)
+      indexes.each { |i| ids[i] = suffixed[i] unless owner && key[i] == key[owner] }
+      ids[heir] = blank_id if heir
     end
     ids
+  end
+
+  # The row an entry stored under MD5("") belongs to: a row on its date, the best
+  # amount match first. Rows on other dates are other movements, unless the user
+  # locked the entry's date; then an amount match decides. None when nothing
+  # qualifies, so an unrelated row never overwrites it.
+  def self.blank_heir(entry, candidates, rows, account)
+    return if entry.nil?
+
+    scored = candidates.each_with_index.map do |i, pos|
+      [ i, [ same_date?(entry, rows[i], account) ? 1 : 0, movement_match(entry, rows[i], account), -pos ] ]
+    end
+    best = scored.max_by(&:last)
+    best.first if best && (best.last[0].positive? || (entry.locked?(:date) && best.last[1].positive?))
+  end
+
+  def self.same_date?(entry, data, account)
+    entry.date == transaction_date(data, account.family&.timezone)
+  rescue ArgumentError, TypeError
+    false
   end
 
   # 2: same signed amount, currency and date as the entry; 1: same signed amount and currency; 0: neither.

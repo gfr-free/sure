@@ -14,6 +14,7 @@ ru:
       unexpected_error: Произошла непредвиденная ошибка. Пожалуйста, попробуйте снова.
     callback:
       authorization_error: Авторизация не удалась
+      authorization_error_with_reason: "Авторизация не удалась: %{reason}"
       invalid_callback: Недействительные параметры обратного вызова.
       item_not_found: Подключение не найдено.
       session_failed: Не удалось завершить авторизацию

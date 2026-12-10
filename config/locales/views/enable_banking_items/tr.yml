@@ -10,6 +10,7 @@ tr:
       unexpected_error: Beklenmeyen bir hata oluştu. Lütfen tekrar deneyin.
     callback:
       authorization_error: Yetkilendirme başarısız oldu
+      authorization_error_with_reason: "Yetkilendirme başarısız oldu: %{reason}"
       invalid_callback: Geçersiz geri çağırma parametreleri.
       item_not_found: Bağlantı bulunamadı.
       session_failed: Yetkilendirme tamamlanamadı

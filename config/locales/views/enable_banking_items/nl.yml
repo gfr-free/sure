@@ -14,6 +14,7 @@ nl:
       unexpected_error: "Er is een onverwachte fout opgetreden. Probeer het opnieuw."
     callback:
       authorization_error: "Autorisatie mislukt"
+      authorization_error_with_reason: "Autorisatie mislukt: %{reason}"
       invalid_callback: "Ongeldige callback parameters."
       item_not_found: "Koppeling niet gevonden."
       session_failed: "Kan autorisatie niet voltooien"

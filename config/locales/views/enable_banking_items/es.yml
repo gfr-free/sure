@@ -14,6 +14,7 @@ es:
       unexpected_error: Ha ocurrido un error inesperado. Por favor, inténtalo de nuevo.
     callback:
       authorization_error: Error de autorización
+      authorization_error_with_reason: "Error de autorización: %{reason}"
       invalid_callback: Parámetros de retorno (callback) no válidos.
       item_not_found: Conexión no encontrada.
       session_failed: No se ha podido completar la autorización

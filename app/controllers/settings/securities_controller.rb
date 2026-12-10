@@ -15,5 +15,7 @@ class Settings::SecuritiesController < ApplicationController
     @encryption_using_compromised_secret = self_hosted && !@encryption_unconfigured &&
       !ActiveRecordEncryptionConfig.explicitly_configured? &&
       ActiveRecordEncryptionConfig.using_known_compromised_secret_key_base?
+    @encryption_key_check_off = self_hosted && !@encryption_unconfigured && Current.user.admin? &&
+      !EncryptionKeyCheck.enabled?
   end
 end

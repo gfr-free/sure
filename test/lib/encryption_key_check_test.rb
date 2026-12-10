@@ -26,6 +26,16 @@ class EncryptionKeyCheckTest < ActiveSupport::TestCase
     assert_equal :disabled, EncryptionKeyCheck.status
   end
 
+  test "is enabled once any check value is stored, even a damaged one" do
+    assert_not EncryptionKeyCheck.enabled?
+
+    EncryptionKeyCheck.write!
+    assert EncryptionKeyCheck.enabled?
+
+    Setting.connection.execute("UPDATE settings SET value = 'damaged' WHERE var = 'encryption_key_check'")
+    assert EncryptionKeyCheck.enabled?
+  end
+
   test "accepts the keys the check value was written with" do
     EncryptionKeyCheck.write!
 

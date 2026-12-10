@@ -32,7 +32,7 @@ class RecurringAllocationsController < ApplicationController
     ensure_series_writable(occurrence)
     ensure_auto_post_destination_writable(occurrence)
 
-    RecurringTransaction::Allocator.new(occurrence).unallocate!(allocation)
+    RecurringTransaction::Allocator.new(occurrence).unallocate!(allocation, reject: true)
 
     redirect_with notice: t(".success")
   end

@@ -1201,7 +1201,9 @@ class ReportsController < ApplicationController
       transactions.each do |transaction|
         entry = transaction.entry
         next if entry.amount.zero? # neither income nor expense
-        is_expense = entry.amount > 0
+        # Loan payments and investment contributions are expenses whatever
+        # their sign, as in the income statement.
+        is_expense = entry.amount > 0 || SIGN_AGNOSTIC_EXPENSE_KINDS.include?(transaction.kind)
         type = is_expense ? "expense" : "income"
         category_name = transaction.category&.name || "Uncategorized"
         month_key = entry.date.beginning_of_month

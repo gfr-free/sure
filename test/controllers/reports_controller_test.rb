@@ -1573,6 +1573,21 @@ class ReportsControllerTest < ActionDispatch::IntegrationTest
     assert_no_match(/Zero Auth Streaming/, @response.body)
   end
 
+  # A provider books a loan payment on the loan account as a negative amount.
+  test "the export lists a negative loan payment as an expense" do
+    category = @family.categories.create!(name: "Loan Installment", color: "#111111")
+    create_transaction(account: accounts(:loan), name: "Installment", amount: -700, category: category, kind: "loan_payment")
+
+    get export_transactions_reports_path(format: :csv, period_type: :monthly,
+                                         start_date: Date.current.beginning_of_month, end_date: Date.current.end_of_month)
+    assert_response :ok
+
+    expenses = @response.body.split(/^"EXPENSES"/, 2)
+    assert_equal 2, expenses.size, "the export has an expense section"
+    assert_no_match(/Loan Installment/, expenses.first, "the loan payment is not listed as income")
+    assert_match(/Loan Installment/, expenses.last)
+  end
+
   test "the export leaves out an expense in a currency with no rate" do
     category = @family.categories.create!(name: "Won Export Rent", color: "#111111")
     krw = @family.accounts.create!(owner: @user, name: "Seoul", balance: 0, currency: "KRW", accountable: Depository.new)

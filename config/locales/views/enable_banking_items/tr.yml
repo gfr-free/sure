@@ -116,8 +116,7 @@ tr:
       header_subtitle: İçe aktarılan hesaplarınız için doğru hesap türlerini seçin
       historical_data_range: 'Geçmiş Veri Aralığı:'
       psd2_savings_notice: ''
-      sync_start_date_help: İşlem geçmişini ne kadar geriye kadar eşitlemek istediğinizi
-        seçin. En fazla 2 yıllık geçmiş kullanılabilir.
+      sync_start_date_help: "İsteğe bağlı. Bankanızın sağladığı kadar geçmişi içe aktarmak için boş bırakın; ne kadar geriye gidildiği bankaya bağlıdır. Bir tarih seçerseniz, bu tarihten önceki işlemler içe aktarılmaz."
       sync_start_date_label: 'İşlemleri şu tarihten itibaren eşitlemeye başla:'
       title: Enable Banking Hesaplarınızı Kurun
     update:

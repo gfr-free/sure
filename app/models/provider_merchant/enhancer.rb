@@ -5,8 +5,9 @@ class ProviderMerchant::Enhancer
   include Ai::Requester
   ai_feature :enhance_merchants
 
-  # The family's provider merchants without a website: the ones a run asks the AI about.
-  def self.unenhanced(family) = family.assigned_merchants.where(type: "ProviderMerchant").where(website_url: [ nil, "" ])
+  # The family's provider merchants without a website that are still due for a lookup (see
+  # ProviderMerchant.website_lookup_due_for): the ones a run asks the AI about.
+  def self.unenhanced(family) = family.assigned_merchants.where(type: "ProviderMerchant").merge(ProviderMerchant.website_lookup_due_for(family))
 
   # Queues a run over the merchants that lack a website now, unless the family's last run is still
   # going, so a second click doesn't queue the same merchants again. The run is the lease: it ends
@@ -45,8 +46,12 @@ class ProviderMerchant::Enhancer
     merchants = unenhanced_merchants.index_by(&:id)
     enhanced = 0
     deduplicated = 0
+    answers = result.value[:merchants]
+    # Only an explicit null answer means the AI knows no website for the name.
+    not_found_ids = answers.select { _1[:business_url].blank? }.map { _1[:merchant_id] } & merchants.keys
+    found_ids = []
 
-    result.value[:merchants].each do |enhancement|
+    answers.each do |enhancement|
       url = enhancement[:business_url]
       merchant = merchants[enhancement[:merchant_id]]
       next if url.blank? || merchant.nil?
@@ -63,9 +68,12 @@ class ProviderMerchant::Enhancer
         deduplicated += deduplicate_by_website(merchant, saved || url)
       end
       enhanced += 1 unless saved
+      found_ids << merchant.id
     rescue ActiveRecord::RecordInvalid => e
       Rails.logger.error("Failed to enhance merchant #{merchant&.id}: #{e.message}")
     end
+
+    record_lookups(found_ids:, not_found_ids: not_found_ids - found_ids, failed_ids: merchants.keys - found_ids - not_found_ids)
 
     Rails.logger.info("Enhanced #{enhanced} merchants, deduplicated #{deduplicated} for family #{@family.id}")
     enhanced
@@ -85,6 +93,15 @@ class ProviderMerchant::Enhancer
   def ai_correlation_id = "family:#{@family.id}:enhance_merchants"
 
   private
+    # Stores the lookup outcome for this family only (see MerchantWebsiteLookup). A failed call
+    # records nothing: it says nothing about the merchants, which stay due either way.
+    def record_lookups(found_ids:, not_found_ids:, failed_ids:)
+      MerchantWebsiteLookup.record!(family: @family, merchant_ids: found_ids, status: :found)
+      MerchantWebsiteLookup.record!(family: @family, merchant_ids: not_found_ids, status: :not_found)
+      # Left out of the answer, or the website couldn't be saved.
+      MerchantWebsiteLookup.record!(family: @family, merchant_ids: failed_ids, status: :failed)
+    end
+
     # The window's merchants that another family's run gave a website since this run queued them:
     # they're no longer sent to the AI, so this family's duplicates are merged with that website here.
     def merge_websites_saved_since(ids)

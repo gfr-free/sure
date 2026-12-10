@@ -119,6 +119,12 @@ class Family::FinancialDataReset
       scope(:budget_categories).destroy_all
       scope(:taggings).destroy_all
       scope(:family_merchant_associations).delete_all
+      # Lets a reset family ask the LLM again about merchants it once missed.
+      # Not counted: it is lookup memory, not financial data. The family's
+      # enhancement run goes first, so a job still waiting for the AI can't
+      # commit its answer and record lookups again (Ai::GenerationJob#commit_step).
+      Ai::GenerationRun.where(family: family, feature: "enhance_merchants").delete_all
+      family.merchant_website_lookups.delete_all
       scope(:family_exports).destroy_all
       # Imports first: a statement cannot be destroyed while an import carries it.
       scope(:imports).destroy_all

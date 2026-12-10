@@ -89,6 +89,9 @@ export default class extends Controller {
     delimiter: String,
     separatorCurrency: String,
     currencySource: String,
+    // False for a value with no currency (an exchange rate): its paste is not
+    // settled by a currency's separator, so "0,925" is read as typed.
+    pasteHint: { type: Boolean, default: true },
     placeholder: String,
     examplePlaceholder: String,
     showLabel: String,
@@ -625,10 +628,11 @@ export default class extends Controller {
   // An edit of another of the form's fields (an "input" or "change" that
   // leaves it different from when the submit was refused: typed, or
   // announced by a picker, as an account choice is) while a submit waits for
-  // the lookup cancels that submit. Values scripts set without one (an
-  // exchange-rate quote, a rate worked out from the amount) do not.
+  // the lookup cancels that submit. Values scripts set (an exchange-rate
+  // quote, a rate worked out from the amount) do not, also when they announce
+  // them with an event marked scriptedValue for the field's own validity.
   noteFormEdit(event) {
-    if (!this.submitAwaitingLookup || event.target === this.amountTarget || event.moneyFieldLeft) return;
+    if (!this.submitAwaitingLookup || event.target === this.amountTarget || event.moneyFieldLeft || event.scriptedValue) return;
     // The browser's own "change" for text typed before the submit comes
     // when the submit moves focus away from it: the value is the same.
     if (event.target.form && this.valuesAtSubmit?.get(event.target) === this.#fieldValue(event.target)) return;
@@ -685,6 +689,9 @@ export default class extends Controller {
       this.updateValidity();
       return;
     }
+    // A field without the paste hint (an exchange rate, which has no
+    // currency) leaves such a paste to the browser, read as typed text.
+    if (!this.pasteHintValue && this.#pasteReadsBothWays(text)) return;
     // While a switch loads, a paste into an expression typed before it is
     // read with the previous currency's separator, still the installed one;
     // once that lookup has failed, with the unhinted rules, as any new paste

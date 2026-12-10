@@ -109,8 +109,30 @@ class EnableBankingAccount::Transactions::ProcessorTest < ActiveSupport::TestCas
     order = EnableBankingAccount::Transactions::Processor.new(@enable_banking_account).send(:rows_in_import_order).map(&:last)
 
     # The unrelated row stored first stays first, so a pending entry of the same
-    # amount still meets it before the pair, as it did before.
+    # amount meets it before the pair.
     assert_equal [ 0, 2, 1 ], order
+  end
+
+  test "an identifierless twin ahead of its identified copy keeps its place" do
+    identified = raw_identifierless_transaction(amount: "37.00").merge(transaction_id: "txn-37")
+    twin = identified.except(:transaction_id)
+    unrelated = raw_identifierless_transaction(amount: "37.00").merge(remittance_information: [ "OTHER SHOP 42" ])
+
+    @enable_banking_account.update!(raw_transactions_payload: [ twin, unrelated, identified ])
+    order = EnableBankingAccount::Transactions::Processor.new(@enable_banking_account).send(:rows_in_import_order).map(&:last)
+
+    assert_equal [ 0, 1, 2 ], order
+  end
+
+  test "identifierless twins of one copy keep their relative order" do
+    identified = raw_identifierless_transaction(amount: "37.00").merge(transaction_id: "txn-37")
+    first_twin = identified.except(:transaction_id).merge(value_date: 3.days.ago.to_date.to_s)
+    second_twin = identified.except(:transaction_id).merge(value_date: 4.days.ago.to_date.to_s)
+
+    @enable_banking_account.update!(raw_transactions_payload: [ identified, first_twin, second_twin ])
+    order = EnableBankingAccount::Transactions::Processor.new(@enable_banking_account).send(:rows_in_import_order).map(&:last)
+
+    assert_equal [ 1, 2, 0 ], order
   end
 
   test "a booked identifierless row does not move ahead of a pending row carrying the identifier" do

@@ -63,7 +63,6 @@ es:
     virtual:
       transfer: Transferencia
       payment: Pago
-      trade: Operación
   category:
     dropdowns:
       show:

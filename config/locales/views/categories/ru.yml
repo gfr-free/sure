@@ -59,7 +59,6 @@ ru:
       success: Категория успешно обновлена
     virtual:
       payment: Платёж
-      trade: Сделка
       transfer: Перевод
   category:
     dropdowns:

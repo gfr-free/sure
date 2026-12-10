@@ -71,16 +71,8 @@ class SureImport < Import
       end
     end
 
-    def expected_record_counts_from_ndjson(content)
-      expected_record_counts_from_line_type_counts(ndjson_line_type_counts(content))
-    end
-
     def expected_record_counts_from_line_type_counts(counts)
       dry_run_totals_from_line_type_counts(counts).transform_keys(&:to_s)
-    end
-
-    def importable_ndjson_types
-      IMPORTABLE_NDJSON_TYPES.keys
     end
 
     def valid_ndjson_first_line?(str)

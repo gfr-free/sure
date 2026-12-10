@@ -62,7 +62,6 @@ fr:
       success: Catégorie mise à jour avec succès
     virtual:
       payment: Paiement
-      trade: Transaction boursière
       transfer: Transfert
   category:
     dropdowns:

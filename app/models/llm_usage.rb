@@ -17,7 +17,6 @@ class LlmUsage < ApplicationRecord
   before_validation -> { self.status = "failed" }, if: -> { succeeded? && metadata.is_a?(Hash) && metadata.with_indifferent_access[:error].present? }
 
   scope :for_family, ->(family) { where(family: family) }
-  scope :for_operation, ->(operation) { where(operation: operation) }
   scope :recent, -> { order(created_at: :desc) }
   scope :for_date_range, ->(start_date, end_date) { where(created_at: start_date..end_date) }
 

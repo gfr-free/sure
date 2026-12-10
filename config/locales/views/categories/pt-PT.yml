@@ -56,7 +56,6 @@ pt-PT:
     virtual:
       transfer: Transferência
       payment: Pagamento
-      trade: Negociação
   category:
     dropdowns:
       show:

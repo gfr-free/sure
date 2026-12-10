@@ -1,6 +1,5 @@
 class Assistant::FunctionToolCaller
   Error = Class.new(StandardError)
-  FunctionExecutionError = Class.new(Error)
 
   attr_reader :functions
 

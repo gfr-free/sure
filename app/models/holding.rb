@@ -25,8 +25,6 @@ class Holding < ApplicationRecord
 
   scope :chronological, -> { order(:date) }
   scope :for, ->(security) { where(security_id: security).order(:date) }
-  scope :with_locked_cost_basis, -> { where(cost_basis_locked: true) }
-  scope :with_unlocked_cost_basis, -> { where(cost_basis_locked: false) }
 
   delegate :ticker, to: :security
 

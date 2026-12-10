@@ -64,11 +64,4 @@ class DS::SearchInput < DesignSystemComponent
   def icon_classes
     variant == :embedded ? "absolute inset-0 ml-2 transform top-1/2 -translate-y-1/2" : "text-secondary"
   end
-
-  def icon_wrapper_classes
-    # Standalone variant wraps the icon in a positioned div; embedded
-    # places the icon as an absolutely-positioned sibling so the parent
-    # panel can stay in control of vertical alignment.
-    variant == :embedded ? nil : "absolute inset-0 ml-2 top-1/2 -translate-y-1/2 pointer-events-none"
-  end
 end

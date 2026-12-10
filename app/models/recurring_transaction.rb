@@ -523,7 +523,6 @@ class RecurringTransaction < ApplicationRecord
   end
 
   scope :for_family, ->(family) { where(family: family) }
-  scope :expected_soon, -> { active.where("next_expected_date <= ?", 1.month.from_now) }
 
   # An active recurring expense you owe someone: transfers are internal moves and
   # income is not owed, so neither belongs on a list of things to pay. No minimum
@@ -554,10 +553,6 @@ class RecurringTransaction < ApplicationRecord
     where("recurring_transactions.amount > 0")
       .merge(where(destination_account_id: nil).or(where(debt_destination.arel.exists)))
   }
-
-  # The bills that want an action from you. Autopay bills still belong on the
-  # list, but they are not tasks.
-  scope :needs_action, -> { where(autopay: false) }
 
   # Derived rather than read from the stored `next_expected_date`, which can sit
   # a cycle too far out when a payment posts earlier than the expected day.

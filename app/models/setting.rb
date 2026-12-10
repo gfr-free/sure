@@ -336,11 +336,6 @@ class Setting < RailsSettings::Base
     AUTO_SYNC_TIME_FORMAT.match?(time_str.to_s.strip)
   end
 
-  def self.valid_auto_sync_timezone?(timezone_str)
-    return false if timezone_str.blank?
-    ActiveSupport::TimeZone[timezone_str].present?
-  end
-
   # Dynamic fields are now stored as individual entries with "dynamic:" prefix
   # This prevents race conditions and ensures each field is independently managed
 

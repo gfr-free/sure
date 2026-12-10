@@ -150,6 +150,7 @@ class Settings::SecuritiesControllerTest < ActionDispatch::IntegrationTest
 
   test "tells admins of a self-hosted install that the encryption key check is off" do
     Rails.configuration.stubs(:app_mode).returns("self_hosted".inquiry)
+    User.any_instance.stubs(:manages_instance_settings?).returns(true)
     ActiveRecordEncryptionConfig.stubs(:ready?).returns(true)
     EncryptionKeyCheck.stubs(:enabled?).returns(false)
 
@@ -163,6 +164,7 @@ class Settings::SecuritiesControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "hides the encryption key check notice once the check is on" do
+    User.any_instance.stubs(:manages_instance_settings?).returns(true)
     Rails.configuration.stubs(:app_mode).returns("self_hosted".inquiry)
     ActiveRecordEncryptionConfig.stubs(:ready?).returns(true)
     EncryptionKeyCheck.stubs(:enabled?).returns(true)
@@ -186,6 +188,7 @@ class Settings::SecuritiesControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "hides the encryption key check notice while encryption keys are missing" do
+    User.any_instance.stubs(:manages_instance_settings?).returns(true)
     Rails.configuration.stubs(:app_mode).returns("self_hosted".inquiry)
     ActiveRecordEncryptionConfig.stubs(:ready?).returns(false)
     EncryptionKeyCheck.stubs(:enabled?).returns(false)
@@ -197,8 +200,71 @@ class Settings::SecuritiesControllerTest < ActionDispatch::IntegrationTest
     assert_not_includes response.body, I18n.t("settings.securities.show.encryption_key_check_off.title")
   end
 
+  test "hides the encryption key check notice from guests" do
+    sign_in users(:intro_user)
+    Rails.configuration.stubs(:app_mode).returns("self_hosted".inquiry)
+    ActiveRecordEncryptionConfig.stubs(:ready?).returns(true)
+    EncryptionKeyCheck.stubs(:enabled?).returns(false)
+
+    get settings_security_url
+
+    assert_response :success
+    assert_not_includes response.body, I18n.t("settings.securities.show.encryption_key_check_off.title")
+  end
+
+  test "hides the encryption key check notice from a family admin who does not run the instance" do
+    Rails.configuration.stubs(:app_mode).returns("self_hosted".inquiry)
+    ActiveRecordEncryptionConfig.stubs(:ready?).returns(true)
+    EncryptionKeyCheck.stubs(:enabled?).returns(false)
+    User.any_instance.stubs(:manages_instance_settings?).returns(false)
+
+    get settings_security_url
+
+    assert_response :success
+    assert_not_includes response.body, I18n.t("settings.securities.show.encryption_key_check_off.title")
+  end
+
+  test "shows the encryption key check notice to super admins" do
+    sign_in users(:sure_support_staff)
+    Rails.configuration.stubs(:app_mode).returns("self_hosted".inquiry)
+    ActiveRecordEncryptionConfig.stubs(:ready?).returns(true)
+    EncryptionKeyCheck.stubs(:enabled?).returns(false)
+
+    get settings_security_url
+
+    assert_response :success
+    assert_includes response.body, I18n.t("settings.securities.show.encryption_key_check_off.title")
+  end
+
+  test "hides the encryption key check notice during a key rotation" do
+    User.any_instance.stubs(:manages_instance_settings?).returns(true)
+    Rails.configuration.stubs(:app_mode).returns("self_hosted".inquiry)
+    ActiveRecordEncryptionConfig.stubs(:ready?).returns(true)
+    EncryptionKeyCheck.stubs(:enabled?).returns(false)
+    EncryptionKeyCheck.stubs(:previous_keys_configured?).returns(true)
+
+    get settings_security_url
+
+    assert_response :success
+    assert_not_includes response.body, I18n.t("settings.securities.show.encryption_key_check_off.title")
+  end
+
+  test "keeps the security page working when the check cannot be read" do
+    User.any_instance.stubs(:manages_instance_settings?).returns(true)
+    Rails.configuration.stubs(:app_mode).returns("self_hosted".inquiry)
+    ActiveRecordEncryptionConfig.stubs(:ready?).returns(true)
+    EncryptionKeyCheck.stubs(:enabled?).raises(ActiveRecord::StatementInvalid, "timeout")
+
+    get settings_security_url
+
+    assert_response :success
+    assert_not_includes response.body, I18n.t("settings.securities.show.encryption_key_check_off.title")
+  end
+
   test "hides the encryption key check notice in managed mode" do
+    User.any_instance.stubs(:manages_instance_settings?).returns(true)
     Rails.configuration.stubs(:app_mode).returns("managed".inquiry)
+    ActiveRecordEncryptionConfig.stubs(:ready?).returns(true)
     EncryptionKeyCheck.stubs(:enabled?).returns(false)
 
     get settings_security_url

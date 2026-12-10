@@ -15,7 +15,18 @@ class Settings::SecuritiesController < ApplicationController
     @encryption_using_compromised_secret = self_hosted && !@encryption_unconfigured &&
       !ActiveRecordEncryptionConfig.explicitly_configured? &&
       ActiveRecordEncryptionConfig.using_known_compromised_secret_key_base?
-    @encryption_key_check_off = self_hosted && !@encryption_unconfigured && Current.user.admin? &&
-      !EncryptionKeyCheck.enabled?
+    @encryption_key_check_off = self_hosted && !@encryption_unconfigured && encryption_key_check_off?
   end
+
+  private
+    # Only someone who runs the server can turn the check on. During a key
+    # rotation the enable command refuses; the backfill writes the check instead.
+    def encryption_key_check_off?
+      return false unless Current.user.manages_instance_settings?
+      return false if EncryptionKeyCheck.previous_keys_configured?
+
+      !EncryptionKeyCheck.enabled?
+    rescue ActiveRecord::StatementInvalid
+      false
+    end
 end

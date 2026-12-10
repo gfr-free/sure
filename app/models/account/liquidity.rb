@@ -8,7 +8,8 @@
 # - long_term:  retirement accounts, property, vehicles
 #
 # The stored level comes from the account's type and subtype
-# (Accountable::Rules) until the user picks one on the form; a manual pick is
+# (Accountable::Rules), or from the family's own subtype when the account has
+# one (CustomAccountSubtype), until the user picks one on the form; a manual pick is
 # kept in `locked_attributes` so subtype changes and syncs never overwrite it.
 #
 # A locked account becomes available on its release date by calculation only:
@@ -27,6 +28,10 @@ module Account::Liquidity
 
   # Form value for "follow the subtype again".
   AUTOMATIC = "automatic".freeze
+
+  # Form fields for the availability choice; web forms permit them only
+  # where they show them (AccountableResource#liquidity_form_attributes).
+  FORM_ATTRIBUTES = %i[liquidity_choice available_on auto_renew renewal_term_months].freeze
 
   MAX_RENEWAL_TERM_MONTHS = 600
 
@@ -57,14 +62,30 @@ module Account::Liquidity
     @liquidity_choice = value.to_s.presence
   end
 
+  # The value the form's select shows.
+  def liquidity_choice_for_form
+    liquidity_choice || (liquidity_manual? ? liquidity : AUTOMATIC)
+  end
+
+  # Whether the form offers the availability choice.
+  def liquidity_selectable?
+    type = Accountable.from_type(accountable_type)
+    type.present? && type.classification == "asset" && type.liquidity_selectable?
+  end
+
   def liquidity_manual?
     locked?(:liquidity)
   end
 
   def default_liquidity
-    return "immediate" if accountable_class.nil?
+    subtype_rules&.liquidity || "immediate"
+  end
 
-    accountable_class.rules_for(subtype).liquidity
+  # The family's own subtype wins over the built-in one (Account::CustomSubtype).
+  def subtype_rules
+    return custom_account_subtype.to_rules if custom_account_subtype
+
+    accountable_class&.rules_for(subtype)
   end
 
   # Whether the money can be reached on `date` (today by default). Named
@@ -77,6 +98,30 @@ module Account::Liquidity
     liquidity == "locked" && !auto_renew? && available_on.present? && available_on <= date
   end
 
+  # The level that applies on `date`: a locked account past its release date
+  # reads as immediate.
+  def effective_liquidity(date = liquidity_today)
+    return "immediate" if liquidity == "locked" && available_now?(date)
+
+    liquidity
+  end
+
+  # The next date the money is released, rolled forward by the renewal term
+  # when the deposit renews automatically.
+  def next_release_date(date = liquidity_today)
+    return nil unless liquidity == "locked" && available_on.present?
+    return available_on unless auto_renew? && renewal_term_months.to_i.positive?
+
+    # Whole terms that fit between the original date and `date` by calendar
+    # month, plus one when that renewal still falls before `date`. Counted
+    # from the original date: stepping from the previous result would let a
+    # month-end date slip (Jan 31 -> Feb 28 -> Mar 28).
+    months = (date.year * 12 + date.month) - (available_on.year * 12 + available_on.month)
+    terms = [ months / renewal_term_months, 0 ].max
+    terms += 1 if (available_on >> (terms * renewal_term_months)) < date
+    available_on >> (terms * renewal_term_months)
+  end
+
   def liquidity_today
     self.class.liquidity_today_for(family)
   end
@@ -84,14 +129,20 @@ module Account::Liquidity
   # Writes the subtype default straight to the column when the subtype was
   # changed outside the account form (provider syncs update the accountable
   # directly). A manual choice is left alone.
-  def refresh_default_liquidity!
+  #
+  # `keep_release_fields` keeps a release date the user entered when the new
+  # default is not locked; they only count while the level is locked, so a
+  # family's own subtype switched back to locked finds them again.
+  def refresh_default_liquidity!(keep_release_fields: false)
     return if liquidity_manual?
 
     default = default_liquidity
     return if liquidity == default
 
     attributes = { liquidity: default }
-    attributes.merge!(available_on: nil, auto_renew: false, renewal_term_months: nil) unless default == "locked"
+    unless default == "locked" || keep_release_fields
+      attributes.merge!(available_on: nil, auto_renew: false, renewal_term_months: nil)
+    end
     update_columns(attributes)
   end
 
@@ -120,6 +171,7 @@ module Account::Liquidity
 
     def liquidity_default_needed?
       new_record? || will_save_change_to_accountable_type? ||
+        will_save_change_to_custom_account_subtype_id? ||
         accountable&.will_save_change_to_attribute?(:subtype)
     end
 

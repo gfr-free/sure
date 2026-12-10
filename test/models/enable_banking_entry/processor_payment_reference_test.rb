@@ -46,10 +46,12 @@ class EnableBankingEntry::ProcessorPaymentReferenceTest < ActiveSupport::TestCas
   end
 
   test "payment symbols in any order are skipped even without reference_number" do
-    entry = process(remittance_information: [ "/KS/0308 /VS/2024001", "Rent December" ])
+    [ "/KS/0308 /VS/2024001", "/VS/2024001/SS//KS/0308", "/VS/2024001/", "/VS/2024001\u00A0/KS/0308" ].each do |symbols|
+      entry = process(remittance_information: [ symbols, "Rent December" ])
 
-    assert_equal "Rent December", entry.name
-    assert_nil entry.transaction.extra&.dig("enable_banking", "reference_number")
+      assert_equal "Rent December", entry.name, symbols
+      assert_nil entry.transaction.extra&.dig("enable_banking", "reference_number"), symbols
+    end
   end
 
   test "a reference-only remittance falls back to the transfer direction" do

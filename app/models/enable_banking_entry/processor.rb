@@ -41,7 +41,7 @@ class EnableBankingEntry::Processor
   # A remittance line holding only Czech or Slovak payment symbols in the
   # central bank format ("/VS/2024001/KS/0308/SS/77", any order, any subset).
   # Enable Banking sends it as reference_number too, but older rows may lack it.
-  PAYMENT_SYMBOLS_LINE = %r{\A(?:\s*/(?:VS|KS|SS)/\d{1,10})+\s*\z}i
+  PAYMENT_SYMBOLS_LINE = %r{\A(?:[[:space:]]*/(?:VS|KS|SS)/\d{0,10})+/?[[:space:]]*\z}i
 
   # Prefix of the identifier synthesised for a transaction the ASPSP returned
   # with neither transaction_id nor entry_reference.

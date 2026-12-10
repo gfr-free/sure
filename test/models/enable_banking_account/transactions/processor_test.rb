@@ -100,7 +100,7 @@ class EnableBankingAccount::Transactions::ProcessorTest < ActiveSupport::TestCas
     assert_equal EnableBankingEntry::Processor.compute_external_id(settled), entries.first.external_id
   end
 
-  test "an identifierless twin moves only to just ahead of its identified copy" do
+  test "an identifierless twin behind its identified copy moves to just ahead of it" do
     unrelated = raw_identifierless_transaction(amount: "37.00").merge(remittance_information: [ "OTHER SHOP 42" ])
     identified = raw_identifierless_transaction(amount: "37.00").merge(transaction_id: "txn-37")
     twin = identified.except(:transaction_id)
@@ -113,7 +113,7 @@ class EnableBankingAccount::Transactions::ProcessorTest < ActiveSupport::TestCas
     assert_equal [ 0, 2, 1 ], order
   end
 
-  test "an identifierless twin ahead of its identified copy keeps its place" do
+  test "an identifierless twin ahead of its identified copy moves to just ahead of it" do
     identified = raw_identifierless_transaction(amount: "37.00").merge(transaction_id: "txn-37")
     twin = identified.except(:transaction_id)
     unrelated = raw_identifierless_transaction(amount: "37.00").merge(remittance_information: [ "OTHER SHOP 42" ])
@@ -121,7 +121,21 @@ class EnableBankingAccount::Transactions::ProcessorTest < ActiveSupport::TestCas
     @enable_banking_account.update!(raw_transactions_payload: [ twin, unrelated, identified ])
     order = EnableBankingAccount::Transactions::Processor.new(@enable_banking_account).send(:rows_in_import_order).map(&:last)
 
-    assert_equal [ 0, 1, 2 ], order
+    # The unrelated row is processed where it would be without the twin.
+    assert_equal [ 1, 0, 2 ], order
+  end
+
+  test "an identifierless twin goes before the copy processed first" do
+    suffixed_copy = raw_identifierless_transaction(amount: "37.00").merge(transaction_id: "txn-37", entry_reference: "B")
+    plain_copy = raw_identifierless_transaction(amount: "37.00").merge(transaction_id: "txn-37", entry_reference: "A")
+    twin = suffixed_copy.except(:transaction_id, :entry_reference)
+
+    @enable_banking_account.update!(raw_transactions_payload: [ suffixed_copy, plain_copy, twin ])
+    processor = EnableBankingAccount::Transactions::Processor.new(@enable_banking_account)
+    plain_index = processor.send(:external_ids).index("enable_banking_txn-37")
+    order = processor.send(:rows_in_import_order).map(&:last)
+
+    assert_equal [ 2, plain_index ], order.first(2)
   end
 
   test "identifierless twins of one copy keep their relative order" do

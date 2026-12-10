@@ -203,30 +203,28 @@ class EnableBankingAccount::Transactions::Processor
     # Rows keeping their plain id go first, so a pending entry under a shared
     # transaction_id settles into the row that keeps that id, not a same-amount sibling.
     #
-    # A booked identifierless row whose identified copy is in the same batch takes
-    # the earlier of the two places, ahead of the copy: the ASPSP's row order is
-    # not guaranteed, and the copy can only claim the identifierless entry once it
-    # is stored under its content hash. The pair is thus processed where the
-    # first of its rows would be, and every other row keeps its place. Pending
-    # rows never move; their settlement belongs to ProviderImportAdapter's
-    # pending->booked reconciliation.
+    # A booked identifierless row whose identified copy is in the same batch is
+    # processed directly before that copy (the copy processed first, if there are
+    # several): the ASPSP's row order is not guaranteed, and the copy can only
+    # claim the identifierless entry once it is stored under its content hash.
+    # Every other row keeps its place, so the batch imports as it would without
+    # the twin. Pending rows never move; their settlement belongs to
+    # ProviderImportAdapter's pending->booked reconciliation.
     def rows_in_import_order
       rows = enable_banking_account.raw_transactions_payload
-      base = ->(index) { [ external_ids[index] == EnableBankingEntry::Processor.compute_external_id(rows[index]) ? 0 : 1, index ] }
+      place = ->(index) { [ external_ids[index] == EnableBankingEntry::Processor.compute_external_id(rows[index]) ? 0 : 1, index ] }
 
       copy_place_by_content = {}
       rows.each_with_index do |data, index|
         next if EnableBankingEntry::Processor.identifierless?(data) || EnableBankingEntry::Processor.pending_payload?(data)
 
         content_id = safe_content_external_id(data)
-        next unless content_id
-
-        copy_place_by_content[content_id] = [ copy_place_by_content[content_id], base.call(index) ].compact.min
+        copy_place_by_content[content_id] = [ copy_place_by_content[content_id], place.call(index) ].compact.min if content_id
       end
 
       rows.each_with_index.sort_by do |data, index|
         copy_place = identifierless_booked?(data) && copy_place_by_content[safe_content_external_id(data)]
-        copy_place ? [ *[ base.call(index), copy_place ].min, 0, index ] : [ *base.call(index), 1, index ]
+        copy_place ? [ *copy_place, 0, index ] : [ *place.call(index), 1, index ]
       end
     end
 

@@ -569,6 +569,7 @@ class EnableBankingItemsControllerTest < ActionDispatch::IntegrationTest
     get callback_enable_banking_items_url, params: { state: @sent_state, error: "server_error" }
 
     assert_equal "Authorization failed: server_error", flash[:alert]
+    assert_nil DebugLogEntry.recent.first.metadata["error_description"]
   end
 
   test "error callback shortens a long reason and collapses its whitespace" do

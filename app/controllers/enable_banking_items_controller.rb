@@ -611,15 +611,17 @@ class EnableBankingItemsController < ApplicationController
     # Anyone can craft a callback link, so the provider's reason is shown and
     # logged only when the state belongs to a flow this browser started.
     def authorization_error_alert(state, error, error_description)
+      error = error.to_s.squish.truncate(100)
+      description = error_description.to_s.squish.truncate(MAX_AUTHORIZATION_ERROR_REASON_LENGTH).presence
       enable_banking_item = consume_oauth_state(state) if state.present?
 
       unless enable_banking_item
-        Rails.logger.warn "Enable Banking callback error with unknown state: #{error.to_s.truncate(100)}"
+        Rails.logger.warn "Enable Banking callback error with unknown state: #{error}"
         return t(".authorization_error")
       end
 
-      reason = (error_description.presence || error).to_s.squish.truncate(MAX_AUTHORIZATION_ERROR_REASON_LENGTH)
-      Rails.logger.error "Enable Banking callback error: #{error} - #{reason}"
+      reason = description || error
+      Rails.logger.error "Enable Banking callback error: #{error} - #{description}"
       DebugLogEntry.capture(
         category: "auth_error",
         level: "error",
@@ -631,8 +633,8 @@ class EnableBankingItemsController < ApplicationController
         metadata: {
           enable_banking_item_id: enable_banking_item.id,
           aspsp_name: enable_banking_item.aspsp_name,
-          error: error.to_s.truncate(100),
-          error_description: reason
+          error: error,
+          error_description: description
         }
       )
 

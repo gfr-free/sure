@@ -337,13 +337,35 @@ module TransactionsHelper
         raw: nil
       }
     else
+      shown = hide_raw_extra_keys(extra)
+      return nil if shown.blank?
+
       {
         kind: :raw,
         simplefin: {},
         plaid: {},
         provider_extras: [],
-        raw: pretty_json(extra)
+        raw: pretty_json(shown)
       }
+    end
+  end
+
+  # Stored for rules and later matching, but already visible in the notes, so
+  # the raw dump would only repeat them.
+  HIDDEN_RAW_EXTRA_KEYS = {
+    "enable_banking" => %w[reference_number reference_number_schema]
+  }.freeze
+
+  # @param extra [Object] a transaction's extra
+  # @return [Object] extra without HIDDEN_RAW_EXTRA_KEYS and the namespaces they empty
+  def hide_raw_extra_keys(extra)
+    return extra unless extra.is_a?(Hash)
+
+    HIDDEN_RAW_EXTRA_KEYS.each_with_object(extra.dup) do |(namespace, keys), shown|
+      next unless shown[namespace].is_a?(Hash)
+
+      remaining = shown[namespace].except(*keys)
+      remaining.empty? ? shown.delete(namespace) : shown[namespace] = remaining
     end
   end
 

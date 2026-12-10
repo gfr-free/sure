@@ -11,4 +11,11 @@ module DocumentFile::TextLayer
   rescue PDF::Reader::InvalidPageError
     raise PDF::Reader::MalformedPDFError, "Missing data for a page"
   end
+
+  # The text of the last page, or nil when the PDF has no more than `after`
+  # pages. Only that page is read.
+  def self.last_page(content, after: 0)
+    pages = PDF::Reader.new(StringIO.new(content.to_s)).pages
+    pages.last.text if pages.size > after
+  end
 end

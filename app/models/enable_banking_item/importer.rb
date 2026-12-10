@@ -1057,7 +1057,7 @@ class EnableBankingItem::Importer
       start_date = determine_sync_start_date(enable_banking_account)
       include_pending = include_pending?
 
-      all_transactions, book_truncated = fetch_paginated_transactions(
+      all_transactions, book_truncated, book_window_start = fetch_paginated_transactions(
         enable_banking_account,
         start_date: start_date,
         transaction_status: "BOOK",
@@ -1214,7 +1214,8 @@ class EnableBankingItem::Importer
         superseded_rows = same_content_pairs.map(&:first)
         superseded_set = Set.new.compare_by_identity.merge(superseded_rows)
         redated_pairs = book_truncated ? [] : redated_pairs(
-          enable_banking_account, existing_transactions, all_transactions, same_content_pairs, ids_by_row, start_date
+          enable_banking_account, existing_transactions, all_transactions, same_content_pairs, ids_by_row,
+          [ start_date, book_window_start ].compact.max
         )
         redated_pairs.each do |stored_row, _fetched_row|
           superseded_rows << stored_row
@@ -1357,12 +1358,15 @@ class EnableBankingItem::Importer
 
     class PaginationTruncatedError < StandardError; end
 
-    # Returns the rows fetched and whether the fetch stopped before the last
-    # page (page cap, repeated continuation key, or a 400/422 on a later page).
+    # Returns the rows fetched, whether the fetch stopped before the last
+    # page (page cap, repeated continuation key, or a 400/422 on a later page),
+    # and the later date_from the ASPSP was served with after rejecting the
+    # requested period (nil when start_date held).
     # A partial result also leaves the account's pending set incomplete.
     def fetch_paginated_transactions(enable_banking_account, start_date:, transaction_status:, psu_headers: {}, strategy: nil)
       all_transactions = []
       truncated = false
+      window_start = nil
       continuation_key = nil
       previous_continuation_key = nil
       page_count = 0
@@ -1422,6 +1426,8 @@ class EnableBankingItem::Importer
 
         transactions = transactions_data[:transactions] || []
         all_transactions.concat(transactions)
+        narrowed = transactions_data[:narrowed_date_from]&.to_date
+        window_start = [ window_start, narrowed ].compact.max if narrowed
 
         previous_continuation_key = continuation_key
         continuation_key = transactions_data[:continuation_key]
@@ -1434,7 +1440,7 @@ class EnableBankingItem::Importer
         break if continuation_key.blank?
       end
 
-      [ all_transactions, truncated ]
+      [ all_transactions, truncated, window_start ]
     rescue PaginationTruncatedError => e
       # Log as warning and return collected partial data instead of failing entirely.
       # This ensures accounts with huge history don't lose all synced data.
@@ -1443,7 +1449,7 @@ class EnableBankingItem::Importer
       if strategy.present?
         capture_longest_truncation_debug_log(enable_banking_account, transactions_kept: all_transactions.count, reason: e.message)
       end
-      [ all_transactions, true ]
+      [ all_transactions, true, window_start ]
     end
 
     # Accounts whose pending rows this sync may not all have seen: the ASPSP
@@ -1590,14 +1596,16 @@ class EnableBankingItem::Importer
     # position within that day, so a bank that corrects a booking date sends the
     # movement again under a new reference, which would otherwise import twice.
     #
-    # Guards, so separate same-amount movements are never merged:
-    # - both rows are booked and carry an entry_reference;
+    # Guards, so separate same-content movements are never merged:
+    # - both rows are booked, carry an entry_reference and no transaction_id
+    #   (an ASPSP's own transaction_id would not change with the date);
     # - every content field but the dates matches (amount, currency, direction,
     #   counterparties, remittance), and the dates differ by at most
     #   REDATED_MAX_SHIFT;
-    # - the stored row lies inside the fetched window and its id is missing from
-    #   the response, so the ASPSP no longer reports it (the caller skips a
-    #   truncated fetch);
+    # - the stored row's id is missing from a response that covers its date:
+    #   start_date is the window actually served (the provider can move date_from
+    #   forward when the ASPSP rejects the period), and the caller skips a
+    #   truncated fetch;
     # - the fetched row is new: no rotation claimed it, and no stored row that
     #   stays holds its id;
     # - the pairing is one to one. Anything else is ambiguous, logged and left alone.
@@ -1606,11 +1614,17 @@ class EnableBankingItem::Importer
     def redated_pairs(enable_banking_account, existing_transactions, fetched_transactions, same_content_pairs, ids_by_row, start_date)
       rotated = Set.new.compare_by_identity.merge(same_content_pairs.flatten(1))
       fetched_ids = fetched_transactions.map { |row| ids_by_row[row] }.compact.to_set
-      redatable = ->(row) { !rotated.include?(row) && !pending_row?(row) && row.with_indifferent_access[:entry_reference].present? && row_date(row) }
+      redatable = lambda do |row|
+        tx = row.with_indifferent_access
+        !rotated.include?(row) && !pending_row?(row) && tx[:entry_reference].present? && tx[:transaction_id].blank? &&
+          row_date(row) && undated_content_key(row)
+      end
 
       vanished = existing_transactions.select do |row|
         id = ids_by_row[row]
-        redatable.call(row) && id.present? && !fetched_ids.include?(id) && (start_date.nil? || row_date(row) >= start_date)
+        next false unless redatable.call(row) && id.present? && !fetched_ids.include?(id)
+
+        start_date.nil? || row_date(row) >= start_date
       end
       return [] if vanished.empty?
 
@@ -1619,13 +1633,13 @@ class EnableBankingItem::Importer
       arrivals = fetched_transactions.select { |row| redatable.call(row) && ids_by_row[row].present? && !staying_ids.include?(ids_by_row[row]) }
       arrivals_by_content = arrivals.group_by { |row| undated_content_key(row) }
 
-      candidates = vanished.to_h do |stored_row|
-        matches = arrivals_by_content.fetch(undated_content_key(stored_row), []).select do |fetched_row|
+      candidates = {}.compare_by_identity
+      vanished.each do |stored_row|
+        candidates[stored_row] = arrivals_by_content.fetch(undated_content_key(stored_row), []).select do |fetched_row|
           shift = (row_date(fetched_row) - row_date(stored_row)).to_i.abs
           shift.positive? && shift <= REDATED_MAX_SHIFT.in_days.to_i
         end
-        [ stored_row, matches ]
-      end.compare_by_identity
+      end
       claims = Hash.new(0).compare_by_identity
       candidates.each_value { |matches| matches.each { |fetched_row| claims[fetched_row] += 1 } }
 
@@ -1644,7 +1658,7 @@ class EnableBankingItem::Importer
       pairs
     end
 
-    # Content of a row without its identifiers and dates.
+    # Content of a row without its identifiers and dates; nil when nothing is left.
     def undated_content_key(row)
       EnableBankingEntry::Processor.compute_external_id(
         row.with_indifferent_access.except(:transaction_id, :entry_reference, :booking_date, :value_date, :transaction_date)

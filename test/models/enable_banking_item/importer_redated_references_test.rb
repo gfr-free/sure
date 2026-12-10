@@ -48,9 +48,9 @@ class EnableBankingItem::ImporterRedatedReferencesTest < ActiveSupport::TestCase
     }
   end
 
-  def sync_and_process(booked, truncated: false)
+  def sync_and_process(booked, truncated: false, window_start: nil)
     @importer.stubs(:fetch_paginated_transactions)
-             .with(@enable_banking_account, has_entry(transaction_status: "BOOK")).returns([ booked, truncated ])
+             .with(@enable_banking_account, has_entry(transaction_status: "BOOK")).returns([ booked, truncated, window_start ])
     @importer.stubs(:fetch_paginated_transactions)
              .with(@enable_banking_account, has_entry(transaction_status: "PDNG")).returns([ [], false ])
     @importer.send(:fetch_and_store_transactions, @enable_banking_account)
@@ -204,22 +204,59 @@ class EnableBankingItem::ImporterRedatedReferencesTest < ActiveSupport::TestCase
     assert_equal 3, entries.count, "neither stored bus fare is chosen over the other"
   end
 
-  test "a holder that stays keeps its identifier" do
+  test "a stored row outside the window the ASPSP actually served is not taken as vanished" do
+    sync_and_process([ derived_tx(date: 5.days.ago.to_date, position: 1, amount: "42.50", counterparty: "Bakery") ])
+
+    # The ASPSP rejected the requested period and the provider retried from a later date_from.
+    sync_and_process([ derived_tx(date: 4.days.ago.to_date, position: 1, amount: "42.50", counterparty: "Bakery") ],
+                     window_start: 4.days.ago.to_date)
+
+    assert_equal 2, entries.count
+  end
+
+  test "rows carrying the ASPSP's own transaction_id are not paired by content" do
+    stored = derived_tx(date: 5.days.ago.to_date, position: 1, amount: "42.50", counterparty: "Bakery").merge(transaction_id: "bank-a")
+    sync_and_process([ stored ])
+
+    fetched = derived_tx(date: 4.days.ago.to_date, position: 1, amount: "42.50", counterparty: "Bakery").merge(transaction_id: "bank-b")
+    sync_and_process([ fetched ])
+
+    assert_equal 2, entries.count
+  end
+
+  test "identical stored rows that both vanish make a single arrival ambiguous" do
+    row = derived_tx(date: 5.days.ago.to_date, position: 1, amount: "3.20", counterparty: "Bus")
+    stored = [ row, row.deep_dup ]
+    arrival = derived_tx(date: 4.days.ago.to_date, position: 1, amount: "3.20", counterparty: "Bus")
+    ids_by_row = {}.compare_by_identity
+    ids_by_row[stored.first] = "enable_banking_old_1"
+    ids_by_row[stored.second] = "enable_banking_old_2"
+    ids_by_row[arrival] = "enable_banking_new"
+
+    pairs = @importer.send(:redated_pairs, @enable_banking_account, stored, [ arrival ], [], ids_by_row, @start_date)
+
+    assert_empty pairs, "equal stored rows must each count as a candidate for the arrival"
+  end
+
+  test "a rename onto an id a staying entry still holds is skipped" do
     day = 3.days.ago.to_date
     sync_and_process([
       derived_tx(date: day, position: 1, amount: "10.00", counterparty: "Coffee"),
       derived_tx(date: day, position: 2, amount: "80.00", counterparty: "Fuel")
     ])
+    coffee_entry = entries.find_by!(amount: 10)
     fuel_entry = entries.find_by!(amount: 80)
+    stored = @enable_banking_account.raw_transactions_payload
+    coffee_row = stored.find { |row| row.with_indifferent_access[:entry_reference] == "#{day}.1" }
 
-    # Coffee rotates onto Fuel's reference while Fuel is still returned under it.
-    sync_and_process([
-      derived_tx(date: day, position: 2, amount: "80.00", counterparty: "Fuel"),
-      derived_tx(date: day, position: 3, amount: "10.00", counterparty: "Coffee")
-    ])
+    # Coffee rotates onto Fuel's reference while Fuel's entry is not renamed away.
+    @importer.send(
+      :rekey_rotated_identifiers!, @enable_banking_account, stored,
+      [ derived_tx(date: day, position: 2, amount: "10.00", counterparty: "Coffee") ], [ coffee_row ],
+      [ derived_tx(date: day, position: 2, amount: "10.00", counterparty: "Coffee") ]
+    )
 
+    assert_equal "enable_banking_#{day}.1", coffee_entry.reload.external_id
     assert_equal "enable_banking_#{day}.2", fuel_entry.reload.external_id
-    assert_equal 80, fuel_entry.amount
-    assert_equal 2, entries.count
   end
 end

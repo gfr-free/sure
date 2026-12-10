@@ -112,6 +112,22 @@ class EnableBankingEntry::PurchaseDatePendingMatchTest < ActiveSupport::TestCase
     assert_not_equal pending.id, booked.id
   end
 
+  test "another pending of the amount in the 8-day window makes the purchase-day match ambiguous" do
+    old = process(pending_row(@purchase, ref: "P-OLD"))
+    recent = process(pending_row(@posted - 3, ref: "P-RECENT"))
+
+    booked = process(booked_row(remittance: [ "#{@purchase.iso8601}T16:20 Card 1234" ]))
+
+    assert_not_includes [ old.id, recent.id ], booked.id
+  end
+
+  test "a transaction_date on the posted day gives way to the remittance date" do
+    pending = process(pending_row(@purchase))
+    booked = process(booked_row(transaction_date: @posted.iso8601, remittance: [ "#{@purchase.iso8601}T16:20 Card 1234" ]))
+
+    assert_equal pending.id, booked.id
+  end
+
   private
 
     def process(row)

@@ -31,7 +31,7 @@ class Account::ProviderImportAdapter
   # @param allow_heuristic_matching [Boolean] Claim likely duplicates using amount/date matching
   # @param purchase_date [Date, nil] When the payment was made, if the provider knows it apart
   #   from the posted date. A card payment can post weeks after its pending row, so the
-  #   pending match looks around this day first (see find_pending_transaction_near_purchase).
+  #   pending match looks around this day first (see find_pending_match).
   # @param replace_extra_namespaces [Array<String>] Top-level `extra` keys the provider owns
   #   outright. Those branches are replaced rather than deep-merged, so a nested value the
   #   provider stops sending is actually removed instead of lingering.
@@ -948,21 +948,31 @@ class Account::ProviderImportAdapter
   end
 
   # The pending entry a posted transaction claims by amount, or nil when none or several fit.
-  # With a purchase date, the pendings around that day decide alone: when they are
-  # ambiguous, the 8-day window must not pick one of them. Without one, or when none is
-  # there, the 8-day window before the posted date applies.
-  def find_pending_match(date:, amount:, currency:, source:, purchase_date: nil)
+  # With a purchase date, the pendings around that day are looked at first. One found
+  # there is claimed only if no other pending of that amount sits in the usual 8-day
+  # window either, so the purchase day never decides between same-amount pendings
+  # that the window alone would call ambiguous. When none is found around the purchase
+  # day, or without a purchase date, the 8-day window before the posted date applies.
+  def find_pending_match(date:, amount:, currency:, source:, purchase_date: nil, date_window: 8)
+    date = Date.parse(date.to_s) unless date.is_a?(Date)
     near_purchase = purchase_date ? pending_candidates_near_purchase(purchase_date: purchase_date, date: date, amount: amount, currency: currency, source: source) : []
-    return near_purchase.first if near_purchase.size == 1
-    return nil if near_purchase.any?
+    return find_pending_transaction(date: date, amount: amount, currency: currency, source: source, date_window: date_window) if near_purchase.empty?
+    return nil if near_purchase.size > 1
 
-    find_pending_transaction(date: date, amount: amount, currency: currency, source: source)
+    match = near_purchase.first
+    other_in_window = pending_entries(amount: amount, currency: currency, source: source)
+      .where(date: (date - date_window.days)..date, excluded: false)
+      .where.not(id: match.id)
+      .exists?
+    match unless other_in_window
   end
 
   # Pending transactions of the same amount made on the purchase day, give or take a
   # day for time zones. Unlike find_pending_transaction this does not depend on how
   # late the payment posts, so it also returns a pending hidden as stale after 8 days
-  # (Entry.auto_exclude_stale_pending), but never one the user excluded or protected.
+  # (Entry.auto_exclude_stale_pending), on the same terms as when its booking arrives
+  # under the pending's own id (see import_transaction). A pending the user excluded is
+  # never returned.
   #
   # @return [Array<Entry>] At most two entries; more than one means ambiguous
   def pending_candidates_near_purchase(purchase_date:, date:, amount:, currency:, source:)
@@ -971,10 +981,8 @@ class Account::ProviderImportAdapter
     to = [ purchase_date + 1.day, date ].min
     return [] if from > to
 
-    account.entries
-      .joins("INNER JOIN transactions ON transactions.id = entries.entryable_id AND entries.entryable_type = 'Transaction'")
-      .where(source: source, amount: amount, currency: currency, date: from..to)
-      .where(Transaction.pending_sql("transactions"))
+    pending_entries(amount: amount, currency: currency, source: source)
+      .where(date: from..to)
       .where("entries.excluded = FALSE OR transactions.extra ->> ? = 'true'", Entry::AUTO_EXCLUDED_PENDING_KEY)
       .includes(:entryable)
       .order(:id)
@@ -1229,6 +1237,14 @@ class Account::ProviderImportAdapter
   end
 
   private
+
+    def pending_entries(amount:, currency:, source:)
+      account.entries
+        .joins("INNER JOIN transactions ON transactions.id = entries.entryable_id AND entries.entryable_type = 'Transaction'")
+        .where(source: source, amount: amount, currency: currency)
+        .where(Transaction.pending_sql("transactions"))
+    end
+
     # Folds `holding` into `existing`, a row of another security on the same
     # date and currency, with the arithmetic of Holding#remap_security!'s
     # collision merge: quantities and amounts add, cost basis is the weighted

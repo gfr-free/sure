@@ -34,7 +34,8 @@ class EnableBankingEntry::Processor
   # opens the remittance text, as some ASPSPs write the purchase time there. The time
   # is left out: banks write it in different time zones for the two rows.
   # Card networks let merchants collect for about 30 days; an older date is something
-  # else, such as an invoice date.
+  # else, such as an invoice date. A date on the posted day adds nothing (some ASPSPs
+  # send transaction_date equal to booking_date), so the next source is tried.
   PURCHASE_DATE_MAX_AGE_DAYS = 30
   REMITTANCE_ISO_DATE = /\A(\d{4}-\d{2}-\d{2})(?=[T\s]|\z)/
 
@@ -903,7 +904,7 @@ class EnableBankingEntry::Processor
         posted = date
         [ data[:transaction_date], first_remittance_line ]
           .filter_map { |value| iso_date(value) }
-          .find { |day| day <= posted && day >= posted - PURCHASE_DATE_MAX_AGE_DAYS }
+          .find { |day| day < posted && day >= posted - PURCHASE_DATE_MAX_AGE_DAYS }
       end
     end
 

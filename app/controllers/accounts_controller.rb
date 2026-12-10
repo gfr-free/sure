@@ -1,5 +1,6 @@
 class AccountsController < ApplicationController
   include StreamExtensions
+  include AutoPostedMarkers
   include FilterClearable
 
   # Sparkline frames load lazily from the sidebar on every page and render no
@@ -169,6 +170,8 @@ class AccountsController < ApplicationController
 
     entry_ids = @entries.map(&:id)
     @split_parent_entry_ids = Entry.split_parent_ids_among(entry_ids)
+
+    load_auto_posted_markers(entry_ids)
 
     # Load split parent entries for grouped display (only when grouping is enabled)
     @split_parents = if Current.user.show_split_grouped?

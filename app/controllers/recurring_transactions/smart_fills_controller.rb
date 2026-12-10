@@ -9,6 +9,7 @@ class RecurringTransactions::SmartFillsController < RecurringTransactionsControl
   # a suggestion, so Stop must not go through it.
   skip_before_action :set_recurring_transaction, only: :destroy
   skip_before_action :ensure_series_writable, only: :destroy
+  skip_before_action :ensure_auto_post_destination_writable_for_edit, only: :destroy
 
   before_action :ensure_recurring_enabled
   # Only starting a request needs the feature; show and Stop read or cancel a

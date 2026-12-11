@@ -209,4 +209,18 @@ class Assistant::Function::CreateGoalTest < ActiveSupport::TestCase
     assert result[:success], result.inspect
     assert_equal [ shared.id ], Goal.find(result[:goal_id]).linked_accounts.pluck(:id)
   end
+
+  test "does not list or link another member's private account" do
+    other = users(:family_member)
+    private_account = Account.create!(
+      family: @family, accountable: Investment.new, owner: other,
+      name: "Private Brokerage", currency: "USD", balance: 9_000
+    )
+
+    result = @fn.call("name" => "Rainy day", "target_amount" => 500, "linked_account_names" => [ private_account.name ])
+
+    assert_not result[:success]
+    assert_equal [ private_account.name ], result[:unknown_names]
+    assert_not_includes result[:available_accounts].map { |account| account[:name] }, private_account.name
+  end
 end

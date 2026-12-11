@@ -357,6 +357,9 @@ module TransactionsHelper
         raw: nil
       }
     else
+      shown = hide_raw_extra_keys(extra)
+      return nil if shown.blank?
+
       {
         kind: :raw,
         simplefin: {},
@@ -365,8 +368,27 @@ module TransactionsHelper
         # The import never stores counterparty keys in extra; a row synced by an
         # older build may still carry a full IBAN there, so they never reach
         # the raw dump.
-        raw: pretty_json(extra.is_a?(Hash) ? extra.except("counterparty_iban", "counterparty_account_id", "counterparty_reference", "counterparty_account") : extra)
+        raw: pretty_json(shown.is_a?(Hash) ? shown.except("counterparty_iban", "counterparty_account_id", "counterparty_reference", "counterparty_account") : shown)
       }
+    end
+  end
+
+  # Stored for rules and later matching, but already visible in the notes, so
+  # the raw dump would only repeat them.
+  HIDDEN_RAW_EXTRA_KEYS = {
+    "enable_banking" => %w[reference_number reference_number_schema]
+  }.freeze
+
+  # @param extra [Object] a transaction's extra
+  # @return [Object] extra without HIDDEN_RAW_EXTRA_KEYS and the namespaces they empty
+  def hide_raw_extra_keys(extra)
+    return extra unless extra.is_a?(Hash)
+
+    HIDDEN_RAW_EXTRA_KEYS.each_with_object(extra.dup) do |(namespace, keys), shown|
+      next unless shown[namespace].is_a?(Hash)
+
+      remaining = shown[namespace].except(*keys)
+      remaining.empty? ? shown.delete(namespace) : shown[namespace] = remaining
     end
   end
 

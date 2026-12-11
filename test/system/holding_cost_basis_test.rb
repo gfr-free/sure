@@ -49,6 +49,20 @@ class HoldingCostBasisTest < ApplicationSystemTestCase
     assert_equal BigDecimal("0.0049"), @holding.reload.cost_basis
   end
 
+  # A per-share text left invalid ("5+") stayed invalid after the total
+  # replaced it with a number, as writing a value fires no input event, so
+  # the browser refused to save a valid-looking 10.
+  test "a per-share cost filled in from the total is valid again" do
+    @holding.update!(qty: 10)
+
+    open_cost_basis_editor
+    find(per_share_field).fill_in(with: "5+")
+    assert_selector "#{per_share_field}:invalid"
+    find("##{total_field_id}").fill_in(with: "100")
+    assert_field per_share_field_id, with: "10.00"
+    assert_selector "#{per_share_field}:valid"
+  end
+
   test "a total fills in the per-share cost with up to four decimals" do
     @holding.update!(qty: 3)
 
@@ -150,6 +164,18 @@ class HoldingCostBasisTest < ApplicationSystemTestCase
     assert page.evaluate_script("document.activeElement.matches('[data-drawer-cost-basis-target=opener]')")
   end
 
+  # A euro per-share cost is shown with a comma ("12,345"); the total reads it
+  # as that decimal, not as a grouped 12345.
+  test "a comma-decimal per-share cost fills in the total as the decimal it shows" do
+    @holding.update!(qty: 10, currency: "EUR", cost_basis: BigDecimal("12.345"), cost_basis_source: "manual")
+
+    open_cost_basis_editor
+    assert_field per_share_field_id, with: "12,345"
+    find(per_share_field).fill_in(with: "12,346")
+
+    assert_field total_field_id, with: "123.46"
+  end
+
   private
     def active_element_id
       page.evaluate_script("document.activeElement.id")
@@ -194,7 +220,7 @@ class HoldingCostBasisTest < ApplicationSystemTestCase
         const data = new DataTransfer()
         data.setData("text/plain", text)
         input.focus()
-        input.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }))
+        input.dispatchEvent(Object.defineProperty(new ClipboardEvent("paste", { bubbles: true, cancelable: true }), "clipboardData", { value: data }))
       JS
     end
 end

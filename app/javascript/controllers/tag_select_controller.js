@@ -116,7 +116,15 @@ export default class extends Controller {
 
     this.updateOption(option);
     this.renderSelection();
+    this.#announceSelection();
     this.submitForm();
+  }
+
+  // The hidden inputs are rebuilt without an "input" or "change", so a user's
+  // choice is announced on its own ("tag-select:change"): a submit waiting
+  // in the form (see money_field's noteFormEdit) takes it for an edit.
+  #announceSelection() {
+    this.dispatch("change");
   }
 
   filter() {
@@ -196,6 +204,7 @@ export default class extends Controller {
       this.edited = true;
       this.selectedIds.add(String(tag.id));
       this.renderSelection();
+      this.#announceSelection();
       this.searchTarget.value = "";
       this.filter();
       this.submitForm();

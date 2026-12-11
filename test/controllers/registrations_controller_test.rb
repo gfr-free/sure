@@ -124,6 +124,37 @@ class RegistrationsControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "expired invite code does not create a user and is kept" do
+    with_env_overrides REQUIRE_INVITE_CODE: "true" do
+      invite_code = InviteCode.create!(expires_at: 1.minute.ago)
+
+      assert_no_difference [ "User.count", "InviteCode.count" ] do
+        post registration_url, params: { user: {
+          email: "expired@example.com",
+          password: "Password1!",
+          invite_code: invite_code.token } }
+      end
+
+      assert_redirected_to new_registration_url
+      assert_equal I18n.t("registrations.create.invalid_invite_code"), flash[:alert]
+    end
+  end
+
+  test "grouped upper-case invite code is accepted" do
+    with_env_overrides REQUIRE_INVITE_CODE: "true" do
+      invite_code = InviteCode.create!
+
+      assert_difference({ "User.count" => 1, "InviteCode.count" => -1 }) do
+        post registration_url, params: { user: {
+          email: "grouped@example.com",
+          password: "Password1!",
+          invite_code: invite_code.display_token } }
+      end
+
+      assert_redirected_to root_url
+    end
+  end
+
   test "invalid invite code does not create a user" do
     with_env_overrides REQUIRE_INVITE_CODE: "true" do
       assert_no_difference "User.count" do

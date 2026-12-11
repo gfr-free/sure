@@ -31,7 +31,7 @@ module Api
         end
 
         # Validate invite code if provided
-        if params[:invite_code].present? && !InviteCode.exists?(token: params[:invite_code].to_s.downcase)
+        if params[:invite_code].present? && !InviteCode.usable?(params[:invite_code])
           render json: { error: "Invalid invite code" }, status: :forbidden
           return
         end

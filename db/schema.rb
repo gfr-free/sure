@@ -1584,6 +1584,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_100000) do
     t.string "token", null: false
     t.string "token_digest"
     t.datetime "updated_at", null: false
+    t.datetime "expires_at", default: -> { "(CURRENT_TIMESTAMP + 'P7D'::interval)" }, null: false
     t.index ["token"], name: "index_invite_codes_on_token", unique: true
     t.index ["token_digest"], name: "index_invite_codes_on_token_digest", unique: true, where: "(token_digest IS NOT NULL)"
   end

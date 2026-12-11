@@ -5528,7 +5528,8 @@ paths:
                 invite_code:
                   type: string
                   nullable: true
-                  description: Invite code (required when invites are enforced)
+                  description: Invite code (required when invites are enforced). Expired
+                    codes are rejected; case, spaces and hyphens are ignored.
               required:
               - user
               - device

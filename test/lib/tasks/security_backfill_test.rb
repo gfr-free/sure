@@ -283,6 +283,7 @@ class SecurityBackfillTest < ActiveSupport::TestCase
     capture_io { Rake::Task["security:backfill_encryption"].invoke("500", "false") }
 
     assert_equal ActiveRecordEncryptionConfig::CURRENT_BACKFILL_VERSION, Setting.encryption_backfill_completed_version
+    assert_equal :current, EncryptionKeyCheck.status, "a clean run turns the encryption key check on"
   end
 
   test "a dry run does not mark the backfill flag complete" do
@@ -291,6 +292,7 @@ class SecurityBackfillTest < ActiveSupport::TestCase
     capture_io { Rake::Task["security:backfill_encryption"].invoke("500", "true") }
 
     assert_equal 0, Setting.encryption_backfill_completed_version
+    assert_equal :disabled, EncryptionKeyCheck.status
   end
 
   test "a run with failures does not mark the backfill flag complete" do
@@ -307,6 +309,7 @@ class SecurityBackfillTest < ActiveSupport::TestCase
     invoke_backfill("500", "false")
 
     assert_equal 0, Setting.encryption_backfill_completed_version
+    assert_equal :disabled, EncryptionKeyCheck.status
   end
 
   # Regression test for a gap jjmata flagged: the task computed per-model
@@ -352,6 +355,7 @@ class SecurityBackfillTest < ActiveSupport::TestCase
     invoke_backfill("500", "false")
 
     assert_equal 0, Setting.encryption_backfill_completed_version
+    assert_equal :disabled, EncryptionKeyCheck.status
   end
 
   # Regression test for a gap Codex flagged: SnaptradeAccount#raw_balances_payload

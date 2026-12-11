@@ -39,7 +39,9 @@ class Entry::SplitInheritance
     inherited: %w[exchange_rate security security_id],
     # Provider payloads describe the bank's row (a pending flag there would make
     # the part pending), goal pledges are unique per transaction, and the
-    # matching and merge bookkeeping is about the parent.
+    # matching and merge bookkeeping is about the parent. Whether the parent
+    # kept its pending's payee (and the posted name it set aside) is about the
+    # parent's name; each part has its own.
     # A rate the parent failed validation with is not copied: the part would
     # fail it too and roll back the whole split. A full counterparty IBAN an
     # older sync left in extra is never copied.
@@ -48,8 +50,8 @@ class Entry::SplitInheritance
       auto_generated_transfer_counterpart binance coinspot counterparty_account
       counterparty_transfer_suggestion_dismissed
       demo_financekit_activity_version enable_banking exchange_rate_invalid
-      financekit goal kraken lunchflow manual_merge mercury monarch monobank plaid
-      potential_posted_match provider_name redbark simplefin superseded_external_ids
+      financekit goal kept_pending_payee kraken lunchflow manual_merge mercury monarch monobank plaid
+      posted_name potential_posted_match provider_name redbark simplefin superseded_external_ids
       up wise
     ]
   }.freeze

@@ -268,6 +268,45 @@ class Api::V1::AuthControllerTest < ActionDispatch::IntegrationTest
     assert_equal "Invalid invite code", response_data["error"]
   end
 
+  test "signup rejects a non-string invite code instead of raising" do
+    assert_no_difference("User.count") do
+      post "/api/v1/auth/signup", params: {
+        user: {
+          email: "array-code@example.com",
+          password: "SecurePass123!",
+          first_name: "New",
+          last_name: "User"
+        },
+        device: @device_info,
+        invite_code: [ "abc" ]
+      }
+    end
+
+    assert_response :forbidden
+  end
+
+  test "signup is rolled back when the invite code is spent before it is claimed" do
+    invite_code = InviteCode.create!
+    Api::V1::AuthController.any_instance.stubs(:invite_code_required?).returns(true)
+    InviteCode.stubs(:claim!).returns(false)
+
+    assert_no_difference [ "User.count", "Family.count", "MobileDevice.count" ] do
+      post "/api/v1/auth/signup", params: {
+        user: {
+          email: "raced@example.com",
+          password: "SecurePass123!",
+          first_name: "New",
+          last_name: "User"
+        },
+        device: @device_info,
+        invite_code: invite_code.token
+      }
+    end
+
+    assert_response :forbidden
+    assert_equal "Invalid invite code", JSON.parse(response.body)["error"]
+  end
+
   test "should login existing user and return OAuth tokens" do
     user = users(:family_admin)
     password = user_password_test
@@ -1365,6 +1404,37 @@ class Api::V1::AuthControllerTest < ActionDispatch::IntegrationTest
     response_data = JSON.parse(response.body)
     assert_equal "AI is not available for your account", response_data["error"]
     assert_not user.reload.ai_enabled
+  end
+
+  test "mobile SSO account creation ignores an invitation whose inviter lost admin rights" do
+    family = families(:dylan_family)
+    invitation = family.invitations.create!(
+      email: "mobile-invitee-demoted@example.com", role: "member", inviter: users(:family_admin)
+    )
+    users(:family_admin).update_columns(role: "member")
+
+    linking_code = SecureRandom.urlsafe_base64(32)
+    Rails.cache.write("mobile_sso_link:#{linking_code}", {
+      provider: "openid_connect",
+      uid: "mobile-invite-uid-demoted",
+      issuer: "https://test.example.com",
+      email: invitation.email,
+      first_name: "Mobile",
+      last_name: "Invitee",
+      name: "Mobile Invitee",
+      device_info: @device_info.stringify_keys,
+      allow_account_creation: false
+    }, expires_in: 10.minutes)
+
+    assert_no_difference("User.count") do
+      post "/api/v1/auth/sso_create_account", params: {
+        linking_code: linking_code,
+        first_name: "Mobile",
+        last_name: "Invitee"
+      }
+    end
+
+    assert_response :forbidden
   end
 
   test "mobile SSO onboarding via invitation shares existing family accounts when family shares by default" do

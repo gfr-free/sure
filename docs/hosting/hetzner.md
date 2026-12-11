@@ -181,7 +181,7 @@ Now you can:
 Once your initial admin account is ready, open **Settings > Self-Hosting > Onboarding** to choose how signups should work:
 
 - **Open**: Anyone can register.
-- **Invite-only**: New signups require a valid invite code unless you configure a default family for invite-only onboarding.
+- **Invite-only**: New signups require a valid invite code. If you configure a default family for invite-only onboarding, people who sign up on the registration page with a code join that family instead of creating their own.
 - **Closed**: New signups from the registration page are blocked.
 
 For single-admin or tightly controlled deployments, set the onboarding mode to **Closed** after the initial setup.

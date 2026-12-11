@@ -20,7 +20,7 @@ class OidcAccountsController < ApplicationController
     @user_exists = @legacy_oidc_relink || (@email.present? && User.find_by_email_with_legacy_fallback(@email).present?)
 
     # Check for a pending invitation for this email
-    @pending_invitation = Invitation.pending.find_by(email: @email) if @email.present?
+    @pending_invitation = Invitation.acceptable.find_by(email: @email) if @email.present?
 
     # Determine whether we should offer JIT account creation for this
     # pending auth, based on JIT mode and allowed domains.
@@ -120,7 +120,7 @@ class OidcAccountsController < ApplicationController
     email = @pending_auth["email"]
 
     # Check for a pending invitation for this email
-    invitation = Invitation.pending.find_by(email: email)
+    invitation = Invitation.acceptable.find_by(email: email)
 
     # Respect global JIT configuration: in link_only mode or when the email
     # domain is not allowed, block JIT account creation—unless there's a
@@ -173,7 +173,7 @@ class OidcAccountsController < ApplicationController
         end
 
         # Mark invitation as accepted if one was used
-        invitation&.update!(accepted_at: Time.current)
+        raise ActiveRecord::Rollback if invitation && !invitation.accept!
 
         # Joining an existing family via invitation must honor the family's
         # default sharing policy, matching token registration. Without this a

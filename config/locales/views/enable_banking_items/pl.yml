@@ -127,8 +127,7 @@ pl:
       creating_accounts: Tworzenie kont...
       header_subtitle: Wybierz poprawne typy kont dla zaimportowanych kont
       historical_data_range: 'Zakres danych historycznych:'
-      sync_start_date_help: Wybierz, jak daleko wstecz chcesz zsynchronizować historię
-        transakcji. Dostępne maksymalnie 2 lata historii.
+      sync_start_date_help: "Opcjonalnie. Pozostaw puste, aby zaimportować tyle historii, ile udostępnia Twój bank; jak daleko wstecz, zależy od banku. Jeśli wybierzesz datę, transakcje sprzed niej nie zostaną zaimportowane."
       sync_start_date_label: 'Synchronizuj transakcje od:'
       title: Skonfiguruj swoje konta Enable Banking
     update:

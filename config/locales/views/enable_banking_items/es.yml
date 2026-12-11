@@ -69,7 +69,7 @@ es:
       skip_notice: 'Las cuentas omitidas se recuerdan: Sure deja de importarlas hasta que las vincules a una cuenta.'
       historical_data_range: 'Rango de datos históricos:'
       sync_start_date_label: 'Empezar a sincronizar transacciones desde:'
-      sync_start_date_help: Selecciona hasta cuándo quieres sincronizar el historial de transacciones. Hay disponible un máximo de 2 años de historial.
+      sync_start_date_help: "Opcional. Déjalo en blanco para importar todo el historial que ofrezca tu banco; hasta dónde llega depende del banco. Si eliges una fecha, no se importarán las transacciones anteriores a ella."
       account_type_label: 'Tipo de cuenta:'
       balance: Saldo
       create_accounts: Crear cuentas

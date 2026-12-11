@@ -68,7 +68,7 @@ vi:
       choose_account_type: "Chọn đúng loại tài khoản cho mỗi tài khoản Enable Banking:"
       historical_data_range: "Phạm vi dữ liệu lịch sử:"
       sync_start_date_label: "Bắt đầu đồng bộ giao dịch từ:"
-      sync_start_date_help: Chọn khoảng thời gian lịch sử giao dịch bạn muốn đồng bộ. Tối đa 2 năm lịch sử có sẵn.
+      sync_start_date_help: "Không bắt buộc. Để trống để nhập toàn bộ lịch sử mà ngân hàng của bạn cung cấp; có thể lùi xa bao nhiêu tùy thuộc vào ngân hàng. Nếu bạn chọn một ngày, các giao dịch trước ngày đó sẽ không được nhập."
       account_type_label: "Loại tài khoản:"
       balance: Số dư
       create_accounts: Tạo tài khoản

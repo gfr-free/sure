@@ -248,6 +248,30 @@ class EnableBankingItemTest < ActiveSupport::TestCase
     assert_nil item.last_psu_ip
   end
 
+  # Deleting a connection must still work when this process cannot decrypt
+  # the stored key: only the remote revoke is skipped.
+  test "revoke_session clears the session when the stored key cannot be decrypted" do
+    @item.assign_attributes(session_id: "sess", session_expires_at: 1.day.from_now, last_psu_ip: "1.2.3.4")
+    @item.save!
+
+    other_keys_ciphertext = ActiveRecord::Encryption::Encryptor.new.encrypt(
+      OpenSSL::PKey::RSA.new(2048).to_pem,
+      key_provider: ActiveRecord::Encryption::DeterministicKeyProvider.new("deterministic-key-of-another-process"),
+      cipher_options: { deterministic: true }
+    )
+    ActiveRecord::Base.connection.execute(
+      ActiveRecord::Base.sanitize_sql([ "UPDATE enable_banking_items SET client_certificate = ? WHERE id = ?", other_keys_ciphertext, @item.id ])
+    )
+    item = EnableBankingItem.find(@item.id)
+
+    assert_nothing_raised { item.revoke_session }
+    item.reload
+
+    assert_nil item.session_id
+    assert_nil item.session_expires_at
+    assert_nil item.last_psu_ip
+  end
+
   test "build_psu_headers sends a public PSU IP to a bank that requires it" do
     @item.aspsp_required_psu_headers = [ "Psu-Ip-Address" ]
 

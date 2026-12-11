@@ -27,6 +27,18 @@ class EnableBankingEntry::Processor
   CARD_REMITTANCE_ID = /\ACARD-\d+\z/i
   CARD_TRANSACTION_PREFIX = /\ACard transaction of\s+[\d.,]+\s+[A-Z]{3}\s+issued by\s+/i
 
+  # A card payment posts when the merchant collects it, which can be weeks after the
+  # pending row (an online order is charged when it ships). The purchase day links the
+  # two however late that is. It comes from transaction_date, which Enable Banking
+  # defines as the acquiring date of a card payment, else from an ISO 8601 date that
+  # opens the remittance text, as some ASPSPs write the purchase time there. The time
+  # is left out: banks write it in different time zones for the two rows.
+  # Card networks let merchants collect for about 30 days; an older date is something
+  # else, such as an invoice date. A date on the posted day adds nothing (some ASPSPs
+  # send transaction_date equal to booking_date), so the next source is tried.
+  PURCHASE_DATE_MAX_AGE_DAYS = 30
+  REMITTANCE_ISO_DATE = /\A(\d{4}-\d{2}-\d{2})(?=[T\s]|\z)/
+
   # Guard against spurious matches from very short known merchant names (e.g. a
   # 2-letter FamilyMerchant name matching inside unrelated text, like "IT" would
   # inside "NAME IT" -- a real chain name observed in this issue's own data).
@@ -521,6 +533,7 @@ class EnableBankingEntry::Processor
         source: "enable_banking",
         merchant: merchant,
         allow_heuristic_matching: !plain_sibling_pending_match?,
+        purchase_date: purchase_date,
         notes: notes,
         extra: extra,
         investment_activity_label: investment_activity_label,
@@ -588,7 +601,7 @@ class EnableBankingEntry::Processor
       plain&.entryable.try(:pending?) &&
         !import_adapter.find_scheduled_transaction(date: date, amount: amount, currency: currency) &&
         !import_adapter.find_duplicate_transaction(date: date, amount: amount, currency: currency) &&
-        import_adapter.find_pending_transaction(date: date, amount: amount, currency: currency, source: "enable_banking") == plain
+        import_adapter.find_pending_match(date: date, amount: amount, currency: currency, source: "enable_banking", purchase_date: purchase_date) == plain
     end
 
     # external_ids_for reads the stored entry_reference to tell rows sharing a transaction_id
@@ -1061,6 +1074,28 @@ class EnableBankingEntry::Processor
 
     def pending_payload?
       data[:_pending] == true || unidentified_hold?
+    end
+
+    def purchase_date
+      return @purchase_date if defined?(@purchase_date)
+
+      @purchase_date = unless pending_payload?
+        posted = date
+        [ data[:transaction_date], first_remittance_line ]
+          .filter_map { |value| iso_date(value) }
+          .find { |day| day < posted && day >= posted - PURCHASE_DATE_MAX_AGE_DAYS }
+      end
+    end
+
+    def first_remittance_line
+      Array.wrap(data[:remittance_information]).map(&:to_s).find(&:present?)&.strip
+    end
+
+    def iso_date(value)
+      match = REMITTANCE_ISO_DATE.match(value.to_s.strip)
+      Date.iso8601(match[1]) if match
+    rescue Date::Error
+      nil
     end
 
     # Called only after a successful first import of a hold. Every argument was

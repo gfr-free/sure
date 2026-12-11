@@ -910,6 +910,19 @@ class EnableBankingAccount::Transactions::ProcessorTest < ActiveSupport::TestCas
                  @account.entries.where(source: "enable_banking", excluded: false).pluck(:external_id, :amount)
   end
 
+  test "a suffixed sibling does not claim, by its purchase day, a protected pending its plain-id row owns" do
+    purchase = 12.days.ago.to_date
+    sync_shared(raw_shared_tid_transaction(entry_reference: nil, amount: "7.00").merge(status: "PDNG", _pending: true, booking_date: purchase.to_s))
+    @account.entries.find_by!(external_id: "enable_banking_tid-x").update_column(:import_locked, true)
+    rows = [ raw_shared_tid_transaction(entry_reference: "r-a", amount: "7.00"),
+             raw_shared_tid_transaction(entry_reference: "r-b", amount: "7.00").merge(remittance_information: [ "#{purchase.iso8601}T10:00 Card" ]) ]
+    2.times { sync_shared(*rows) }
+
+    plain = @account.entries.find_by!(external_id: "enable_banking_tid-x")
+    assert plain.transaction.pending?
+    assert @account.entries.exists?(external_id: sibling_id("r-b"))
+  end
+
   test "the plain id goes to the row in the stored entry's currency" do
     collapsed = create_transaction(
       account: @account, name: "Laundromat", date: 2.days.ago.to_date, amount: 7, currency: "EUR",

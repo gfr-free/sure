@@ -364,4 +364,52 @@ class EnableBankingItemTest < ActiveSupport::TestCase
     assert_nil account.iban
     assert_equal "uid_new", account.account_id
   end
+
+  # A worker with other Active Record encryption keys than the web process
+  # reads the stored key back as raw ciphertext while the legacy-plaintext
+  # fallback is on.
+  test "a process with other encryption keys reports undecryptable keys instead of an invalid private key" do
+    @item.client_certificate = OpenSSL::PKey::RSA.new(2048).to_pem
+    @item.save!
+
+    other_keys_ciphertext = ActiveRecord::Encryption::Encryptor.new.encrypt(
+      @item.client_certificate,
+      key_provider: ActiveRecord::Encryption::DeterministicKeyProvider.new("deterministic-key-of-another-process"),
+      cipher_options: { deterministic: true }
+    )
+    ActiveRecord::Base.connection.execute(
+      ActiveRecord::Base.sanitize_sql([ "UPDATE enable_banking_items SET client_certificate = ? WHERE id = ?", other_keys_ciphertext, @item.id ])
+    )
+
+    error = assert_difference -> { DebugLogEntry.where(provider_key: "enable_banking", family: @item.family).count }, 1 do
+      assert_raises Provider::EnableBanking::EnableBankingError do
+        EnableBankingItem.find(@item.id).enable_banking_provider
+      end
+    end
+
+    assert_equal :undecryptable_certificate, error.error_type
+    assert_no_match(/Invalid private key/, error.message)
+    assert_equal "undecryptable_certificate", DebugLogEntry.recent.first.metadata["error_type"]
+  end
+
+  test "a process with other encryption keys and the plaintext fallback off reports undecryptable keys too" do
+    @item.save!
+    item = EnableBankingItem.find(@item.id)
+    item.stubs(:client_certificate).raises(ActiveRecord::Encryption::Errors::Decryption)
+
+    error = assert_raises Provider::EnableBanking::EnableBankingError do
+      item.enable_banking_provider
+    end
+
+    assert_equal :undecryptable_certificate, error.error_type
+  end
+
+  test "the provider adapter builds its client through the item" do
+    @item.client_certificate = OpenSSL::PKey::RSA.new(2048).to_pem
+    @item.save!
+    family = @item.family
+    family.enable_banking_items.where.not(id: @item.id).update_all(client_certificate: nil)
+
+    assert_instance_of Provider::EnableBanking, Provider::EnableBankingAdapter.build_provider(family: family)
+  end
 end

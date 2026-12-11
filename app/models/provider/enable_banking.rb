@@ -22,6 +22,10 @@ class Provider::EnableBanking
 
   attr_reader :application_id, :private_key
 
+  def self.undecryptable_certificate_error
+    EnableBankingError.new(I18n.t("providers.enable_banking.errors.undecryptable_private_key"), :undecryptable_certificate)
+  end
+
   def initialize(application_id:, client_certificate:)
     @application_id = application_id
     @private_key = extract_private_key(client_certificate)
@@ -304,8 +308,24 @@ class Provider::EnableBanking
       # Extract private key from PEM certificate
       OpenSSL::PKey::RSA.new(certificate_pem)
     rescue OpenSSL::PKey::RSAError => e
+      # A process whose Active Record encryption keys differ from the ones the
+      # key was stored with gets the raw ciphertext back while the
+      # legacy-plaintext fallback is on. Say so, instead of blaming the key.
+      if active_record_ciphertext?(certificate_pem)
+        Rails.logger.error "Enable Banking: stored private key is still encrypted; this process cannot decrypt it with its Active Record encryption keys"
+        raise self.class.undecryptable_certificate_error
+      end
+
       Rails.logger.error "Enable Banking: Failed to parse private key: #{e.message}"
       raise EnableBankingError.new("Invalid private key: #{e.message}", :invalid_certificate)
+    end
+
+    # Encryptor#encrypted? only rescues encoding and decryption errors; other
+    # pasted JSON can still raise from the message serializer.
+    def active_record_ciphertext?(value)
+      ActiveRecord::Encryption.encryptor.encrypted?(value.to_s)
+    rescue StandardError
+      false
     end
 
     def generate_jwt

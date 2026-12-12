@@ -59,6 +59,7 @@ class RecurringTransaction < ApplicationRecord
   validate :anchor_required_for_intervals
   validate :end_mode_fields_consistent
   validate :bill_type_matches_shape
+  validate :save_up_needs_a_rare_bill, if: -> { save_up? && (will_save_change_to_save_up? || will_save_change_to_category_id?) }
 
   normalizes :payment_url, with: ->(url) { normalize_payment_url(url) }
 
@@ -233,6 +234,18 @@ class RecurringTransaction < ApplicationRecord
   def merchant_or_name_present
     if merchant_id.blank? && name.blank?
       errors.add(:base, :merchant_or_name_required)
+    end
+  end
+
+  # Saving up runs through the budget line of the bill's category, and only
+  # makes sense for a bill that does not already come every month. Checked when
+  # the switch is turned on or the category changes, not on every later save:
+  # a bill that stops qualifying simply drops out of the allocator.
+  def save_up_needs_a_rare_bill
+    if category_id.blank?
+      errors.add(:save_up, :needs_category)
+    elsif !RecurringTransaction::SaveUp.eligible?(self)
+      errors.add(:save_up, :needs_rare_bill)
     end
   end
 

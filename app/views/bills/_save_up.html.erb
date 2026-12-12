@@ -1,0 +1,25 @@
+<%# locals: (status:) %>
+<%# What saving up for this bill asks of the current budget month. The share is
+    what Budget::SaveUpAllocator writes into the category's budget line. %>
+<%= render DS::Note.new(title: t("bills.save_up.title")) do %>
+  <p class="privacy-sensitive">
+    <%= t(status.overdue ? "bills.save_up.overdue" : "bills.save_up.due", date: l(status.due_on, format: :long), amount: format_money(status.target)) %>
+  </p>
+  <p class="privacy-sensitive">
+    <% if status.share.nil? %>
+      <%= t("bills.save_up.not_in_budget") %>
+    <% elsif status.share.positive? %>
+      <%= t("bills.save_up.share", amount: format_money(status.share), count: status.months_left) %>
+    <% else %>
+      <%= t("bills.save_up.funded") %>
+    <% end %>
+  </p>
+  <div class="pt-1">
+    <%= render DS::Link.new(
+          text: t("bills.save_up.budget_link"),
+          variant: "outline",
+          href: budgets_path,
+          data: { turbo_frame: "_top" }
+        ) %>
+  </div>
+<% end %>

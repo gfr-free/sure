@@ -171,6 +171,8 @@
               locked: Current.family.categories_locked?
             ) %>
 
+        <%= render "recurring_transactions/save_up_field", form: f %>
+
         <div data-frequency-fields-target="group" data-presets="installment" class="hidden">
           <%= f.number_field :end_after_count,
                 label: t(".installment_count_label"),
@@ -201,6 +203,7 @@
             blank_label: t(".category_blank"),
             locked: Current.family.categories_locked?
           ) %>
+      <%= render "recurring_transactions/save_up_field", form: f %>
     <% end %>
 
     <%= render DS::Disclosure.new(title: t(".more_options")) do %>

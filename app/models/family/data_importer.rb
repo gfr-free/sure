@@ -728,6 +728,14 @@ class Family::DataImporter
 
         recurring_transaction.restoring_from_export = true
         recurring_transaction.save!
+        # Written past validation: whether a bill qualifies for saving up reads
+        # its schedule, and the recurrence rules land after the series. A bill
+        # that turns out not to qualify is skipped by Budget::SaveUpAllocator.
+        # An archive from before the setting existed leaves a matched bill's
+        # choice as it is.
+        if data.key?("save_up")
+          recurring_transaction.update_column(:save_up, boolean_import_value(data, "save_up", default: false) == true)
+        end
         map_source!(:recurring_transactions, old_id, recurring_transaction)
         # A replacement points at another series that may not exist yet, so it
         # is resolved once every series has landed.
@@ -1567,6 +1575,7 @@ class Family::DataImporter
           category_id: new_category_id,
           budgeted_spending: data["budgeted_spending"].present? ? data["budgeted_spending"].to_d : (budget_category.budgeted_spending || 0),
           rollover_enabled: rollover.nil? ? budget_category.rollover_enabled : rollover,
+          save_up_amount: data["save_up_amount"].present? ? data["save_up_amount"].to_d : (budget_category.save_up_amount || 0),
           currency: data["currency"] || budget.currency
         )
 

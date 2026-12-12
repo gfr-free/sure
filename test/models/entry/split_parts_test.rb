@@ -36,7 +36,7 @@ class Entry::SplitPartsTest < ActiveSupport::TestCase
     income = create_transaction(account: accounts(:depository), amount: -100, name: "Pay")
 
     parts = Entry::SplitParts.parse(
-      [ { amount: "60" }, { amount: "40" } ], entry: income, references: @references, magnitudes: true
+      [ { amount: "60" }, { amount: "40" } ], entry: income, references: @references, user: @user, magnitudes: true
     )
 
     assert_equal [ BigDecimal("-60"), BigDecimal("-40") ], parts.map { |p| p[:amount] }
@@ -44,7 +44,7 @@ class Entry::SplitPartsTest < ActiveSupport::TestCase
 
   test "rejects negative magnitudes" do
     invalid = assert_raises(Entry::SplitParts::Invalid) do
-      Entry::SplitParts.parse([ { amount: "-60" } ], entry: @entry, references: @references, magnitudes: true)
+      Entry::SplitParts.parse([ { amount: "-60" } ], entry: @entry, references: @references, user: @user, magnitudes: true)
     end
 
     assert_equal :invalid_amount, invalid.code
@@ -53,7 +53,7 @@ class Entry::SplitPartsTest < ActiveSupport::TestCase
 
   test "rejects extra decimals when exact" do
     invalid = assert_raises(Entry::SplitParts::Invalid) do
-      Entry::SplitParts.parse([ { amount: "60.00001" } ], entry: @entry, references: @references, exact: true)
+      Entry::SplitParts.parse([ { amount: "60.00001" } ], entry: @entry, references: @references, user: @user, exact: true)
     end
 
     assert_equal :invalid_amount, invalid.code
@@ -96,19 +96,19 @@ class Entry::SplitPartsTest < ActiveSupport::TestCase
 
   test "only accepts JSON booleans for excluded when strict" do
     parts = Entry::SplitParts.parse(
-      [ { amount: "60", excluded: true }, { amount: "40" } ], entry: @entry, references: @references, strict_booleans: true
+      [ { amount: "60", excluded: true }, { amount: "40" } ], entry: @entry, references: @references, user: @user, strict_booleans: true
     )
     assert_equal [ true, false ], parts.map { |p| p[:excluded] }
 
     invalid = assert_raises(Entry::SplitParts::Invalid) do
-      Entry::SplitParts.parse([ { amount: "100", excluded: "true" } ], entry: @entry, references: @references, strict_booleans: true)
+      Entry::SplitParts.parse([ { amount: "100", excluded: "true" } ], entry: @entry, references: @references, user: @user, strict_booleans: true)
     end
     assert_equal :invalid_excluded, invalid.code
   end
 
   test "rejects an explicit null excluded when strict" do
     invalid = assert_raises(Entry::SplitParts::Invalid) do
-      Entry::SplitParts.parse([ { "amount" => "100", "excluded" => nil } ], entry: @entry, references: @references, strict_booleans: true)
+      Entry::SplitParts.parse([ { "amount" => "100", "excluded" => nil } ], entry: @entry, references: @references, user: @user, strict_booleans: true)
     end
     assert_equal :invalid_excluded, invalid.code
   end
@@ -126,6 +126,6 @@ class Entry::SplitPartsTest < ActiveSupport::TestCase
 
   private
     def parse(raw)
-      Entry::SplitParts.parse(raw, entry: @entry, references: @references)
+      Entry::SplitParts.parse(raw, entry: @entry, references: @references, user: @user)
     end
 end

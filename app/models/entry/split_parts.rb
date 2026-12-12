@@ -16,6 +16,14 @@
 #   MCP passes arguments through untyped, and "true" would be stored as
 #   included. false (REST) leaves casting to the model, as before.
 #
+# Both callers fill a part the way the split editor does:
+#
+# - An omitted merchant_id keeps the parent's merchant; a null or empty one
+#   leaves the part without a merchant. Pass inherit_merchant: false to
+#   Entry#split_once!/#resplit! so split! doesn't fill the empty ones back in.
+# - A missing or blank name is named by Entry#name_blank_splits, and takes the
+#   parent's name when that leaves it blank.
+#
 # Raises Entry::SplitParts::Invalid on the first bad part. Its #code says what
 # was wrong, #position which part (1-based), and #kind/#id the unknown reference.
 class Entry::SplitParts
@@ -39,13 +47,14 @@ class Entry::SplitParts
     end
   end
 
-  def self.parse(raw, entry:, references:, magnitudes: false, exact: false, strict_booleans: false)
-    new(entry:, references:, magnitudes:, exact:, strict_booleans:).parse(raw)
+  def self.parse(raw, entry:, references:, user:, magnitudes: false, exact: false, strict_booleans: false)
+    new(entry:, references:, user:, magnitudes:, exact:, strict_booleans:).parse(raw)
   end
 
-  def initialize(entry:, references:, magnitudes:, exact:, strict_booleans:)
+  def initialize(entry:, references:, user:, magnitudes:, exact:, strict_booleans:)
     @entry = entry
     @references = references
+    @user = user
     @magnitudes = magnitudes
     @exact = exact
     @strict_booleans = strict_booleans
@@ -54,7 +63,11 @@ class Entry::SplitParts
   def parse(raw)
     raise Invalid.new(:invalid_splits, "splits must be a non-empty array") unless raw.is_a?(Array) && raw.any?
 
-    raw.each_with_index.map { |part, index| parse_part(part, index + 1) }
+    parts = raw.each_with_index.map { |part, index| parse_part(part, index + 1) }
+
+    entry.name_blank_splits(parts, user: @user).map do |part|
+      part[:name].present? ? part : part.merge(name: entry.name)
+    end
   end
 
   private
@@ -78,14 +91,15 @@ class Entry::SplitParts
       kind, id = references.unknown(**ids).first
       raise Invalid.new(:unknown_reference, "Unknown #{kind}: #{id}", position:, kind:, id:) if kind
 
-      {
+      parsed = {
         name: parse_name(part[:name]),
         amount: parse_amount(part[:amount], position),
         excluded: parse_excluded(part, position),
         # Nothing is dropped here (unknown ids were rejected above); scope only
-        # normalizes. Without a merchant_id the child keeps the parent's merchant.
+        # normalizes.
         **references.scope(**ids)
       }
+      part.key?(:merchant_id) ? parsed : parsed.merge(merchant_id: entry.entryable.try(:merchant_id))
     end
 
     # Only the keys read below are used, so unpermitted request params are safe
@@ -99,12 +113,10 @@ class Entry::SplitParts
       end
     end
 
-    # Optional, defaulting to the parent's name; Entry validates presence. A
-    # non-string is treated as missing rather than stored as "[]" or "123".
+    # Optional; a blank one is named in #parse. A non-string is treated as
+    # missing rather than stored as "[]" or "123".
     def parse_name(value)
-      return entry.name unless value.is_a?(String)
-
-      value.strip.presence || entry.name
+      value.strip.presence if value.is_a?(String)
     end
 
     def parse_amount(value, position)

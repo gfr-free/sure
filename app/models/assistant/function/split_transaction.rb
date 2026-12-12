@@ -60,10 +60,10 @@ class Assistant::Function::SplitTransaction < Assistant::Function
             additionalProperties: false,
             required: [ "amount" ],
             properties: {
-              name: { type: "string", description: "Name of this part. Defaults to the transaction's name." },
+              name: { type: "string", description: "Name of this part. Omitted or blank, it is named like a new transaction (\"Category - Merchant\" when the family generates names), else after the transaction." },
               amount: { type: "string", description: "Positive amount of this part as a decimal string, e.g. \"295.00\"." },
               category_id: { type: [ "string", "null" ], description: "Category ID from get_categories." },
-              merchant_id: { type: [ "string", "null" ], description: "Merchant ID from get_merchants. Defaults to the transaction's merchant." },
+              merchant_id: { type: [ "string", "null" ], description: "Merchant ID from get_merchants. Omit to keep the transaction's merchant; null leaves the part without a merchant." },
               tag_ids: { type: "array", items: { type: "string" }, description: "Tag IDs from get_tags." },
               excluded: { type: "boolean", description: "Exclude this part from budgets and reports. Defaults to false." }
             }
@@ -95,7 +95,8 @@ class Assistant::Function::SplitTransaction < Assistant::Function
     splits = build_splits(params["splits"], entry)
     return splits if splits.is_a?(Hash)
 
-    done = replacing ? entry.resplit!(splits) : entry.split_once!(splits)
+    # SplitParts already gave parts without merchant_id the parent's merchant; a null one stays empty.
+    done = replacing ? entry.resplit!(splits, inherit_merchant: false) : entry.split_once!(splits, inherit_merchant: false)
     unless done
       entry.reload
       transaction.reload
@@ -119,7 +120,7 @@ class Assistant::Function::SplitTransaction < Assistant::Function
       end
 
       splits = Entry::SplitParts.parse(
-        raw, entry: entry, references: split_references,
+        raw, entry: entry, references: split_references, user: user,
         magnitudes: true, exact: true, strict_booleans: true
       )
 

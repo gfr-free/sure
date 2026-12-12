@@ -123,6 +123,51 @@ class Assistant::Function::SplitTransactionTest < ActiveSupport::TestCase
     assert_equal [ "Rent", "Rent" ], @entry.reload.child_entries.pluck(:name)
   end
 
+  test "keeps the original's merchant for an omitted merchant_id and none for a null one" do
+    @transaction.update!(merchant: merchants(:netflix))
+
+    result = @function.call(
+      "id" => @transaction.id,
+      "splits" => [ { "amount" => "290" }, { "amount" => "300", "merchant_id" => nil } ]
+    )
+
+    assert_equal true, result[:success], result[:message]
+    children = @entry.reload.child_entries.in_split_order
+    assert_equal [ merchants(:netflix).id, nil ], children.map { |child| child.entryable.merchant_id }
+  end
+
+  test "re-splitting keeps the original's merchant for an omitted merchant_id and none for a null one" do
+    @transaction.update!(merchant: merchants(:netflix))
+    @entry.split!([ { name: "A", amount: 295 }, { name: "B", amount: 295 } ])
+
+    result = @function.call(
+      "id" => @transaction.id,
+      "replace_existing" => true,
+      "splits" => [ { "amount" => "290" }, { "amount" => "300", "merchant_id" => nil } ]
+    )
+
+    assert_equal true, result[:success], result[:message]
+    children = @entry.reload.child_entries.in_split_order
+    assert_equal [ merchants(:netflix).id, nil ], children.map { |child| child.entryable.merchant_id }
+  end
+
+  test "names a part without a name like the split editor when names are generated" do
+    @family.update!(auto_generate_transaction_names: true)
+    @transaction.update!(merchant: merchants(:netflix))
+
+    result = @function.call(
+      "id" => @transaction.id,
+      "splits" => [
+        { "name" => " ", "amount" => "200", "category_id" => categories(:food_and_drink).id, "merchant_id" => merchants(:amazon).id },
+        { "amount" => "190" },
+        { "name" => "", "amount" => "200", "merchant_id" => nil }
+      ]
+    )
+
+    assert_equal true, result[:success], result[:message]
+    assert_equal [ "Food & Drink - Amazon", "Netflix", "Rent" ], @entry.reload.child_entries.in_split_order.pluck(:name)
+  end
+
   test "rejects amounts that do not sum to the original" do
     result = @function.call(
       "id" => @transaction.id,

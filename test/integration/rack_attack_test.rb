@@ -277,6 +277,78 @@ class RackAttackTest < ActionDispatch::IntegrationTest
     assert_nil ip_block.call(unrelated_request)
   end
 
+  test "ip throttles ignore a client-supplied Forwarded header behind a trusted proxy" do
+    # A reverse proxy on a private address (Nginx in the Docker network, as in
+    # the hosting docs) appends the real client to X-Forwarded-For but passes
+    # any RFC 7239 Forwarded header from the client through unchanged.
+    ip_block = Rack::Attack.throttles["logins/ip"].block
+
+    [
+      "for=192.0.2.60",
+      "for=\"[2001:db8::60]\"",
+      # Rails' IP spoofing check skips entries that aren't IP addresses, so a
+      # trailing token like this one would pass it unnoticed.
+      "for=198.51.100.7, for=_rotated"
+    ].each do |forwarded|
+      request = throttle_request("/sessions", method: "POST", params: { "email" => "user@example.com" },
+        remote_addr: "172.18.0.2", headers: { "HTTP_FORWARDED" => forwarded, "HTTP_X_FORWARDED_FOR" => "198.51.100.7" })
+      assert_equal "198.51.100.7", ip_block.call(request), "a client-chosen #{forwarded} must not become the throttle key"
+    end
+
+    # A client can also prepend its own X-Forwarded-For entry; the address the
+    # proxy appended is still the one used.
+    request = throttle_request("/sessions", method: "POST", params: { "email" => "user@example.com" },
+      remote_addr: "172.18.0.2", headers: { "HTTP_X_FORWARDED_FOR" => "192.0.2.61, 198.51.100.7" })
+    assert_equal "198.51.100.7", ip_block.call(request)
+
+    # Without a proxy in front, REMOTE_ADDR is the client and headers are ignored.
+    request = throttle_request("/sessions", method: "POST", params: { "email" => "user@example.com" },
+      headers: { "HTTP_FORWARDED" => "for=192.0.2.62", "HTTP_X_FORWARDED_FOR" => "192.0.2.63" })
+    assert_equal "203.0.113.5", ip_block.call(request)
+
+    # The scheme comes from X-Forwarded-Proto, not from Forwarded.
+    request = throttle_request("/sessions", remote_addr: "172.18.0.2",
+      headers: { "HTTP_FORWARDED" => "proto=https", "HTTP_X_FORWARDED_PROTO" => "http" })
+    assert_equal "http", request.scheme
+  end
+
+  test "login ip throttle blocks a client that rotates a spoofed Forwarded header behind a trusted proxy" do
+    # Each attempt uses a new email so only the per-ip throttle can fire.
+    proxy_env = ->(forwarded) do
+      { "REMOTE_ADDR" => "172.18.0.2", "HTTP_X_FORWARDED_FOR" => "198.51.100.7", "HTTP_FORWARDED" => forwarded }
+    end
+
+    freeze_time
+
+    with_rack_attack_enabled do
+      10.times do |i|
+        post sessions_path, params: { email: "guess#{i}@example.com", password: "wrong" },
+          env: proxy_env.call("for=198.51.100.7, for=_probe#{i}")
+        assert_response :unprocessable_entity
+      end
+
+      post sessions_path, params: { email: "guess-last@example.com", password: "wrong" },
+        env: proxy_env.call("for=198.51.100.7, for=_probe-last")
+      assert_response :too_many_requests
+
+      # Other clients behind the same proxy keep their own budget.
+      post sessions_path, params: { email: "someone@example.com", password: "wrong" },
+        env: { "REMOTE_ADDR" => "172.18.0.2", "HTTP_X_FORWARDED_FOR" => "198.51.100.8" }
+      assert_response :unprocessable_entity
+    end
+  end
+
+  test "a Forwarded header that disagrees with X-Forwarded-For does not fail the request" do
+    # ActionDispatch::RemoteIp compares both headers and raises IpSpoofAttackError
+    # when they name different clients; Rails::Rack::Logger computes remote_ip
+    # for every request, before any error page can be rendered.
+    post sessions_path, params: { email: "user@example.com", password: "wrong" },
+      env: { "REMOTE_ADDR" => "172.18.0.2", "HTTP_X_FORWARDED_FOR" => "198.51.100.7", "HTTP_FORWARDED" => "for=192.0.2.64" }
+    assert_response :unprocessable_entity
+    assert_equal "198.51.100.7", request.remote_ip
+    assert_equal "198.51.100.7", request.ip
+  end
+
   test "json email extraction tolerates non-object JSON payloads without raising" do
     api_login_email_block = Rack::Attack.throttles["api_login/email"].block
 
@@ -328,13 +400,13 @@ class RackAttackTest < ActionDispatch::IntegrationTest
       def read(*args) = io.read(*args)
     end
 
-    def throttle_request(path, method: "GET", params: {}, session: {}, json_body: nil, json_body_raw: nil, non_rewindable_json_body: nil, session_cookie: nil, raw_cookie: nil)
+    def throttle_request(path, method: "GET", params: {}, session: {}, json_body: nil, json_body_raw: nil, non_rewindable_json_body: nil, session_cookie: nil, raw_cookie: nil, remote_addr: "203.0.113.5", headers: {})
       # Rack::MockRequest.env_for doesn't set REMOTE_ADDR, so #ip is nil
       # unless set explicitly — asserting against a real value here (rather
       # than comparing to request.ip, which could trivially be nil on both
       # sides) is what actually proves the ip-based discriminator extracts
       # something.
-      opts = { method: method, params: params, "REMOTE_ADDR" => "203.0.113.5" }
+      opts = { method: method, params: params, "REMOTE_ADDR" => remote_addr }.merge(headers)
 
       if json_body || json_body_raw
         opts[:input] = json_body_raw || json_body.to_json

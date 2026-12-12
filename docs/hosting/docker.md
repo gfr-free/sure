@@ -119,6 +119,18 @@ Prefer `ALLOWED_ORIGINS` when a reverse proxy terminates TLS for you. The
 a Cloudflare Tunnel, it builds an `http://` origin while the browser sends
 `https://` and the request is refused.
 
+Behind a reverse proxy, Sure takes the client address, scheme and host only
+from the `X-Forwarded-*` headers (`X-Forwarded-For`, `X-Forwarded-Proto` and
+the like). It ignores the standard `Forwarded` header, because most proxies pass
+that header from the client through unchanged, and a client could then pick its
+own address to get around the login rate limits. Your proxy must set
+`X-Forwarded-For` itself, appending or overwriting the client's value, and set
+or remove the other `X-Forwarded-*` headers. Caddy, Traefik and Cloudflare
+Tunnel do this by default; NGINX needs `proxy_set_header` lines like the ones
+in the [Hetzner guide](hetzner.md). A proxy that only sends `Forwarded`, such as
+HAProxy with `option forwarded`, lets clients choose their own address until it
+also sets `X-Forwarded-For` (`option forwardfor` in HAProxy).
+
 Setting `ALLOWED_HOSTS` turns on DNS-rebinding protection: any request whose
 `Host` header is neither in `ALLOWED_HOSTS` nor `APP_DOMAIN` is refused with a
 403. List every name you reach the app by, such as a LAN address, a Tailscale

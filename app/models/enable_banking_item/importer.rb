@@ -18,6 +18,13 @@ class EnableBankingItem::Importer
   # incremental_sync_start_date).
   STORED_ROW_LOOKBACK_LIMIT = Provider::EnableBanking::FALLBACK_TRANSACTIONS_DATE_FROM_DAYS.first.days
 
+  # Widest booking-date correction read as the same movement (see #redated_pairs).
+  # Matches the overlap every incremental fetch re-reads.
+  REDATED_MAX_SHIFT = 7.days
+
+  # Marks the temporary external_id an entry holds while ids swap within one re-key.
+  REKEY_TEMPORARY_SUFFIX = "__rekey_"
+
   # A full-history request (set by complete_authorization) is acted on by syncs
   # for this long, then dropped even if a fetch kept failing. Enable Banking
   # says full history is typically only available for about an hour after
@@ -1050,7 +1057,7 @@ class EnableBankingItem::Importer
       start_date = determine_sync_start_date(enable_banking_account)
       include_pending = include_pending?
 
-      all_transactions, book_truncated = fetch_paginated_transactions(
+      all_transactions, book_truncated, book_window_start = fetch_paginated_transactions(
         enable_banking_account,
         start_date: start_date,
         transaction_status: "BOOK",
@@ -1203,8 +1210,17 @@ class EnableBankingItem::Importer
         # a stored one. A row the response left out may lie outside the window the
         # ASPSP served, or on a page that was never fetched.
         ids_by_row = external_ids_by_row(existing_transactions + all_transactions)
-        superseded_rows = content_pairs(existing_transactions, all_transactions, ids_by_row, ids_by_row).map(&:first)
+        same_content_pairs = content_pairs(existing_transactions, all_transactions, ids_by_row, ids_by_row)
+        superseded_rows = same_content_pairs.map(&:first)
         superseded_set = Set.new.compare_by_identity.merge(superseded_rows)
+        redated_pairs = book_truncated ? [] : redated_pairs(
+          enable_banking_account, existing_transactions, all_transactions, same_content_pairs, ids_by_row,
+          [ start_date, book_window_start ].compact.max
+        )
+        redated_pairs.each do |stored_row, _fetched_row|
+          superseded_rows << stored_row
+          superseded_set << stored_row
+        end
         stored_by_id = existing_transactions.group_by { |row| ids_by_row[row] }
         fetched_by_id = all_transactions.group_by { |row| ids_by_row[row] }
         existing_transactions.each do |row|
@@ -1226,7 +1242,8 @@ class EnableBankingItem::Importer
           # The re-keys and the snapshot they describe commit or roll back together.
           write_snapshot_unless_changed(enable_banking_account, stored_payload) do
             rekey_rotated_identifiers!(
-              enable_banking_account, existing_transactions, next_snapshot, superseded_rows, incoming_transactions
+              enable_banking_account, existing_transactions, next_snapshot, superseded_rows, incoming_transactions,
+              redated_pairs: redated_pairs
             )
 
             enable_banking_account.upsert_enable_banking_transactions_snapshot!(next_snapshot)
@@ -1341,12 +1358,15 @@ class EnableBankingItem::Importer
 
     class PaginationTruncatedError < StandardError; end
 
-    # Returns the rows fetched and whether the fetch stopped before the last
-    # page (page cap, repeated continuation key, or a 400/422 on a later page).
+    # Returns the rows fetched, whether the fetch stopped before the last
+    # page (page cap, repeated continuation key, or a 400/422 on a later page),
+    # and the later date_from the ASPSP was served with after rejecting the
+    # requested period (nil when start_date held).
     # A partial result also leaves the account's pending set incomplete.
     def fetch_paginated_transactions(enable_banking_account, start_date:, transaction_status:, psu_headers: {}, strategy: nil)
       all_transactions = []
       truncated = false
+      window_start = nil
       continuation_key = nil
       previous_continuation_key = nil
       page_count = 0
@@ -1406,6 +1426,8 @@ class EnableBankingItem::Importer
 
         transactions = transactions_data[:transactions] || []
         all_transactions.concat(transactions)
+        narrowed = transactions_data[:narrowed_date_from]&.to_date
+        window_start = [ window_start, narrowed ].compact.max if narrowed
 
         previous_continuation_key = continuation_key
         continuation_key = transactions_data[:continuation_key]
@@ -1418,7 +1440,7 @@ class EnableBankingItem::Importer
         break if continuation_key.blank?
       end
 
-      [ all_transactions, truncated ]
+      [ all_transactions, truncated, window_start ]
     rescue PaginationTruncatedError => e
       # Log as warning and return collected partial data instead of failing entirely.
       # This ensures accounts with huge history don't lose all synced data.
@@ -1427,7 +1449,7 @@ class EnableBankingItem::Importer
       if strategy.present?
         capture_longest_truncation_debug_log(enable_banking_account, transactions_kept: all_transactions.count, reason: e.message)
       end
-      [ all_transactions, true ]
+      [ all_transactions, true, window_start ]
     end
 
     # Accounts whose pending rows this sync may not all have seen: the ASPSP
@@ -1513,7 +1535,10 @@ class EnableBankingItem::Importer
     # Points existing entries at the ids the ASPSP now uses for the same
     # movements, so the processor updates them (keeping category, merchant,
     # notes and transfer links) instead of inserting beside them.
-    def rekey_rotated_identifiers!(enable_banking_account, existing_transactions, next_snapshot, superseded_rows, fetched_rows)
+    #
+    # redated_pairs: [stored_row, fetched_row] pairs from #redated_pairs, whose
+    # dates differ and so never pair by content.
+    def rekey_rotated_identifiers!(enable_banking_account, existing_transactions, next_snapshot, superseded_rows, fetched_rows, redated_pairs: [])
       account = enable_banking_account.current_account
       return if account.blank? || superseded_rows.empty?
 
@@ -1521,30 +1546,140 @@ class EnableBankingItem::Importer
       old_ids = existing_transactions.zip(processor.external_ids_for(existing_transactions, account: account)).to_h
       new_ids = next_snapshot.zip(processor.external_ids_for(next_snapshot, account: account)).to_h
 
-      renames = content_pairs(superseded_rows, fetched_rows, old_ids, new_ids).filter_map do |old_row, new_row|
+      redated_rows = Set.new.compare_by_identity.merge(redated_pairs.map(&:first))
+      pairs = content_pairs(superseded_rows.reject { |row| redated_rows.include?(row) }, fetched_rows, old_ids, new_ids) + redated_pairs
+      renames = pairs.filter_map do |old_row, new_row|
         old_id = old_ids[old_row]
         new_id = new_ids[new_row]
         [ old_id, new_id, new_row ] if old_id.present? && new_id.present? && old_id != new_id
       end
+      renames = renames.uniq(&:first).uniq(&:second)
       return if renames.empty?
 
       entries = account.entries.where(source: "enable_banking")
-      taken_ids = entries.where(external_id: renames.map(&:second)).pluck(:external_id).to_set
       entries_by_old_id = entries.where(external_id: renames.map(&:first)).includes(:entryable).lock.index_by(&:external_id)
+      renames.select! { |old_id, _new_id, _row| entries_by_old_id.key?(old_id) }
+      holders = entries.where(external_id: renames.map(&:second)).pluck(:external_id).to_set
 
-      renames.each do |old_id, new_id, new_row|
-        next if taken_ids.include?(new_id)
+      # A target id is free when no entry holds it, or when its holder moves away
+      # in this same pass (the ASPSP reordered a day, so positions shifted). A
+      # holder that stays blocks the rename, and a blocked entry keeps its id,
+      # which can in turn block the rename onto it.
+      loop do
+        moving = renames.map(&:first).to_set
+        blocked = renames.select { |_old_id, new_id, _row| holders.include?(new_id) && !moving.include?(new_id) }
+        break if blocked.empty?
 
+        renames -= blocked
+      end
+      return if renames.empty?
+
+      # entries has a unique index on (account_id, source, external_id), so ids
+      # that swap or shift go through a temporary id first.
+      renames.each do |old_id, _new_id, _row|
         entry = entries_by_old_id[old_id]
-        next unless entry && entry.external_id == old_id
-
+        entry.update_column(:external_id, "#{old_id}#{REKEY_TEMPORARY_SUFFIX}#{entry.id}")
+      end
+      renames.each do |old_id, new_id, new_row|
+        entry = entries_by_old_id[old_id]
         entry.update_column(:external_id, new_id)
-        taken_ids << new_id
         if !pending_row?(new_row) && entry.entryable.is_a?(Transaction)
           new_reference = new_row.with_indifferent_access[:entry_reference].to_s.presence
           entry.entryable.update_column(:provider_entry_reference, new_reference)
         end
       end
+    end
+
+    # Pairs stored booked rows with fetched booked rows that describe the same
+    # movement on a corrected date. Where an ASPSP has no identifiers of its own,
+    # Enable Banking derives entry_reference from the booking date and the row's
+    # position within that day, so a bank that corrects a booking date sends the
+    # movement again under a new reference, which would otherwise import twice.
+    #
+    # Guards, so separate same-content movements are never merged:
+    # - both rows are booked, carry an entry_reference and no transaction_id
+    #   (an ASPSP's own transaction_id would not change with the date);
+    # - every content field but the dates matches (amount, currency, direction,
+    #   counterparties, remittance), and the dates differ by at most
+    #   REDATED_MAX_SHIFT;
+    # - the stored row's id is missing from a response that covers its date:
+    #   start_date is the window actually served (the provider can move date_from
+    #   forward when the ASPSP rejects the period), and the caller skips a
+    #   truncated fetch;
+    # - the fetched row is new: no rotation claimed it, and no stored row that
+    #   stays holds its id;
+    # - the pairing is one to one. Anything else is ambiguous, logged and left alone.
+    #
+    # @return [Array<Array(Hash, Hash)>] [stored_row, fetched_row] pairs
+    def redated_pairs(enable_banking_account, existing_transactions, fetched_transactions, same_content_pairs, ids_by_row, start_date)
+      rotated = Set.new.compare_by_identity.merge(same_content_pairs.flatten(1))
+      fetched_ids = fetched_transactions.map { |row| ids_by_row[row] }.compact.to_set
+      redatable = lambda do |row|
+        tx = row.with_indifferent_access
+        !rotated.include?(row) && !pending_row?(row) && tx[:entry_reference].present? && tx[:transaction_id].blank? &&
+          row_date(row) && undated_content_key(row)
+      end
+
+      vanished = existing_transactions.select do |row|
+        id = ids_by_row[row]
+        next false unless redatable.call(row) && id.present? && !fetched_ids.include?(id)
+
+        start_date.nil? || row_date(row) >= start_date
+      end
+      return [] if vanished.empty?
+
+      vanished_set = Set.new.compare_by_identity.merge(vanished)
+      staying_ids = existing_transactions.filter_map { |row| ids_by_row[row] unless rotated.include?(row) || vanished_set.include?(row) }.to_set
+      arrivals = fetched_transactions.select { |row| redatable.call(row) && ids_by_row[row].present? && !staying_ids.include?(ids_by_row[row]) }
+      arrivals_by_content = arrivals.group_by { |row| undated_content_key(row) }
+
+      candidates = {}.compare_by_identity
+      vanished.each do |stored_row|
+        candidates[stored_row] = arrivals_by_content.fetch(undated_content_key(stored_row), []).select do |fetched_row|
+          shift = (row_date(fetched_row) - row_date(stored_row)).to_i.abs
+          shift.positive? && shift <= REDATED_MAX_SHIFT.in_days.to_i
+        end
+      end
+      claims = Hash.new(0).compare_by_identity
+      candidates.each_value { |matches| matches.each { |fetched_row| claims[fetched_row] += 1 } }
+
+      pairs = []
+      ambiguous = 0
+      candidates.each do |stored_row, matches|
+        next if matches.empty?
+
+        if matches.one? && claims[matches.first] == 1
+          pairs << [ stored_row, matches.first ]
+        else
+          ambiguous += 1
+        end
+      end
+      capture_ambiguous_redated_rows(enable_banking_account, ambiguous) if ambiguous.positive?
+      pairs
+    end
+
+    # Content of a row without its identifiers and dates; nil when nothing is left.
+    def undated_content_key(row)
+      EnableBankingEntry::Processor.compute_external_id(
+        row.with_indifferent_access.except(:transaction_id, :entry_reference, :booking_date, :value_date, :transaction_date)
+      )
+    end
+
+    def capture_ambiguous_redated_rows(enable_banking_account, count)
+      DebugLogEntry.capture(
+        category: "provider_sync_warning",
+        level: "warn",
+        message: "Enable Banking returned a booked row under a new entry_reference and date that matches more than one stored row; left as is",
+        source: self.class.name,
+        provider_key: "enable_banking",
+        family: enable_banking_item.family,
+        account_provider: enable_banking_account.account_provider,
+        metadata: {
+          enable_banking_item_id: enable_banking_item.id,
+          enable_banking_account_id: enable_banking_account.id,
+          ambiguous_rows: count
+        }
+      )
     end
 
     # Skips the write when another sync replaced the snapshot after this one read

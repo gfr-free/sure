@@ -1311,7 +1311,9 @@ class AccountStatementTest < ActiveSupport::TestCase
     end
 
     def upload_paged_statement(pages, filename: "statement.pdf")
-      PDF::Reader.stubs(:new).returns(stub(pages: pages))
+      reader = stub(pages: pages, page_count: pages.size)
+      pages.each.with_index(1) { |page, number| reader.stubs(:page).with(number).returns(page) }
+      PDF::Reader.stubs(:new).returns(reader)
       account = @family.accounts.create!(name: "Bankwest", balance: 0, currency: "AUD", accountable: Depository.new)
       AccountStatement.create_from_upload!(
         family: @family,

@@ -23,6 +23,8 @@ class Account::Syncer
   # sync matches across the account's whole history.
   def perform_post_sync(sync = nil)
     account.family.auto_match_transfers!(account: account, on_or_after: sync&.window_start_date)
+    # Bank accounts get their receipts suggested once the whole family has synced.
+    Receipt.auto_match_open(account.family) if account.unlinked?
     restate_if_cost_basis_method_changed
   end
 

@@ -471,6 +471,45 @@ class ActiveStorageAuthorizationTest < ActionDispatch::IntegrationTest
     assert_response :not_found
   end
 
+  test "uploader can access their receipt file" do
+    receipt = upload_receipt_for(@user_a)
+    sign_in @user_a
+
+    get rails_blob_path(receipt.file)
+
+    assert_response :redirect
+    follow_redirect!
+    assert_response :success
+  end
+
+  test "an uploader who became a guest cannot access their receipt file" do
+    receipt = upload_receipt_for(@user_a)
+    @user_a.update!(role: "guest")
+    sign_in @user_a
+
+    get rails_blob_path(receipt.file)
+
+    assert_response :not_found
+  end
+
+  test "another member of the family cannot access a receipt file" do
+    receipt = upload_receipt_for(@user_a)
+    sign_in users(:family_member)
+
+    get rails_blob_path(receipt.file)
+
+    assert_response :not_found
+  end
+
+  test "raw inbound e-mails are never served" do
+    inbound_email = ActionMailbox::InboundEmail.create_and_extract_message_id!("From: a@example.com\r\nTo: b@example.com\r\nSubject: Receipt\r\n\r\nFamily A secret mail")
+    sign_in @user_a
+
+    get rails_blob_path(inbound_email.raw_email)
+
+    assert_response :not_found
+  end
+
   test "every attachment is either access-checked or intentionally public" do
     assert_empty unchecked_attachment_owners, "Add new attachment owners to PROTECTED_RECORD_TYPES or mark them public here"
   end
@@ -494,6 +533,14 @@ class ActiveStorageAuthorizationTest < ActionDispatch::IntegrationTest
   PUBLIC_ATTACHMENTS = %w[User#profile_image ArchivedExport#export_file Account#logo Merchant#logo].freeze
 
   private
+
+    def upload_receipt_for(user)
+      Receipt.create_from_upload!(
+        family: user.family,
+        user: user,
+        file: uploaded_file(filename: "receipt.pdf", content_type: "application/pdf", content: "%PDF-1.4 Family A Receipt")
+      )
+    end
 
     def unchecked_attachment_owners
       Rails.application.eager_load!

@@ -150,20 +150,7 @@ class Api::V1::SplitsController < Api::V1::BaseController
       raw = params.dig(:split, :splits)
       raw = raw.values if raw.respond_to?(:values)
 
-      splits = Entry::SplitParts.parse(raw, entry: @entry, references: split_references).each_with_index.map do |split, index|
-        part = raw[index]
-        # An omitted merchant_id keeps the parent's merchant. A null or empty one leaves the
-        # child without a merchant, like an empty merchant field in the split editor.
-        split = split.merge(merchant_id: @transaction.merchant_id) unless part.key?(:merchant_id)
-        # SplitParts gives a blank name the parent's; leave it blank so it is named below.
-        part[:name].is_a?(String) && part[:name].strip.present? ? split : split.merge(name: nil)
-      end
-
-      # Blank names are filled like the split editor fills them. With generated names off they
-      # default to the parent's name, as documented, rather than failing presence validation.
-      @entry.name_blank_splits(splits, user: current_resource_owner).map do |split|
-        split[:name].present? ? split : split.merge(name: @entry.name)
-      end
+      Entry::SplitParts.parse(raw, entry: @entry, references: split_references, user: current_resource_owner)
     rescue Entry::SplitParts::Invalid => e
       render_unprocessable(e.message)
       nil

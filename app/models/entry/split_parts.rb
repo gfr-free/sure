@@ -94,6 +94,7 @@ class Entry::SplitParts
       parsed = {
         name: parse_name(part[:name]),
         amount: parse_amount(part[:amount], position),
+        notes: parse_notes(part[:notes], position),
         excluded: parse_excluded(part, position),
         # Nothing is dropped here (unknown ids were rejected above); scope only
         # normalizes.
@@ -117,6 +118,13 @@ class Entry::SplitParts
     # missing rather than stored as "[]" or "123".
     def parse_name(value)
       value.strip.presence if value.is_a?(String)
+    end
+
+    def parse_notes(value, position)
+      return nil if value.nil?
+      raise Invalid.new(:invalid_notes, "notes must be a string", position:) unless value.is_a?(String)
+
+      value.presence
     end
 
     def parse_amount(value, position)

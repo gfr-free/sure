@@ -104,6 +104,7 @@ RSpec.configure do |config|
                       properties: {
                         name: { type: :string, nullable: true, description: 'Omitted or blank, the child is named "Category - Merchant" when the family generates transaction names, else the parent name' },
                         amount: { type: :string, description: 'Same sign convention as the transaction amount' },
+                        notes: { type: :string, nullable: true, description: 'Optional notes for this child transaction' },
                         category_id: { type: :string, nullable: true },
                         merchant_id: { type: :string, nullable: true, description: "Omitted, the child takes the parent's merchant; null or empty, the child has no merchant" },
                         tag_ids: { type: :array, items: { type: :string }, nullable: true, description: 'No tags when omitted' },

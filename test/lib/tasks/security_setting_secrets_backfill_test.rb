@@ -3,6 +3,9 @@
 require "test_helper"
 require "rake"
 
+RakeTaskTestHelper.load_task("security:backfill_encryption", "security_backfill")
+RakeTaskTestHelper.load_task("security:downgrade_setting_secrets", "security_setting_secrets")
+
 # The settings part of security:backfill_encryption and its way back,
 # security:downgrade_setting_secrets.
 class SecuritySettingSecretsBackfillTest < ActiveSupport::TestCase
@@ -10,7 +13,7 @@ class SecuritySettingSecretsBackfillTest < ActiveSupport::TestCase
 
   setup do
     skip "Encryption not configured" unless Setting::SecretCodec.active_record_available?
-    Rails.application.load_tasks unless Rake::Task.task_defined?("security:backfill_encryption")
+    RakeTaskTestHelper.prepare("security:backfill_encryption", "security:downgrade_setting_secrets")
     Setting.where(var: Setting.secret_setting_vars).delete_all
     Setting.settings_secrets_format = Setting::SECRETS_FORMAT_LEGACY
   end

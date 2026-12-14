@@ -126,8 +126,12 @@ that header from the client through unchanged, and a client could then pick its
 own address to get around the login rate limits. Your proxy must set
 `X-Forwarded-For` itself, appending or overwriting the client's value, and set
 or remove the other `X-Forwarded-*` headers. Caddy, Traefik and Cloudflare
-Tunnel do this by default; NGINX needs `proxy_set_header` lines like the ones
-in the [Hetzner guide](hetzner.md). A proxy that only sends `Forwarded`, such as
+Tunnel set `X-Forwarded-For` and `X-Forwarded-Proto` by default, but they pass
+other incoming `X-Forwarded-*` headers through. Rack also reads
+`X-Forwarded-Ssl`, and `X-Forwarded-Ssl: on` makes a request count as HTTPS, so
+remove it if your proxy does not set it (in Caddy:
+`header_up -X-Forwarded-Ssl`). NGINX needs `proxy_set_header` lines like the
+ones in the [Hetzner guide](hetzner.md). A proxy that only sends `Forwarded`, such as
 HAProxy with `option forwarded`, lets clients choose their own address until it
 also sets `X-Forwarded-For` (`option forwardfor` in HAProxy).
 

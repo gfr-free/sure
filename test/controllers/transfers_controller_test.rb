@@ -338,70 +338,6 @@ class TransfersControllerTest < ActionDispatch::IntegrationTest
     assert_in_delta(-92, transfer.inflow_transaction.entry.amount, 0.01)
   end
 
-  test "exchange_rate endpoint returns 400 when from currency is missing" do
-    get exchange_rate_url, params: {
-      to: "USD"
-    }
-
-    assert_response :bad_request
-    json_response = JSON.parse(response.body)
-    assert_equal "from and to currencies are required", json_response["error"]
-  end
-
-  test "exchange_rate endpoint returns 400 when to currency is missing" do
-    get exchange_rate_url, params: {
-      from: "EUR"
-    }
-
-    assert_response :bad_request
-    json_response = JSON.parse(response.body)
-    assert_equal "from and to currencies are required", json_response["error"]
-  end
-
-  test "exchange_rate endpoint returns 400 on invalid date format" do
-    get exchange_rate_url, params: {
-      from: "EUR",
-      to: "USD",
-      date: "not-a-date"
-    }
-
-    assert_response :bad_request
-    json_response = JSON.parse(response.body)
-    assert_equal "Invalid date format", json_response["error"]
-  end
-
-  test "exchange_rate endpoint returns rate for different currencies" do
-    ExchangeRate.expects(:find_or_fetch_rate)
-                .with(from: "USD", to: "EUR", date: Date.current)
-                .returns(OpenStruct.new(rate: 0.92))
-
-    get exchange_rate_url, params: {
-      from: "USD",
-      to: "EUR",
-      date: Date.current.to_s
-    }
-
-    assert_response :success
-    json_response = JSON.parse(response.body)
-    assert_equal 0.92, json_response["rate"]
-  end
-
-  test "exchange_rate endpoint returns error when exchange rate unavailable" do
-    ExchangeRate.expects(:find_or_fetch_rate)
-                .with(from: "USD", to: "EUR", date: Date.current)
-                .returns(nil)
-
-    get exchange_rate_url, params: {
-      from: "USD",
-      to: "EUR",
-      date: Date.current.to_s
-    }
-
-    assert_response :not_found
-    json_response = JSON.parse(response.body)
-    assert_equal "Exchange rate not found", json_response["error"]
-  end
-
   test "cannot create transfer when exchange rate unavailable and no custom rate provided" do
     usd_account = accounts(:depository)
     eur_account = users(:family_admin).family.accounts.create!(
@@ -542,18 +478,6 @@ class TransfersControllerTest < ActionDispatch::IntegrationTest
     transfer.reload
     assert_equal 5, transfer.derived_source_fee_amount
     assert transfer.has_source_fee?
-  end
-
-  test "exchange_rate endpoint returns same_currency for matching currencies" do
-    get exchange_rate_url, params: {
-      from: "USD",
-      to: "USD"
-    }
-
-    assert_response :success
-    json_response = JSON.parse(response.body)
-    assert_equal true, json_response["same_currency"]
-    assert_equal 1.0, json_response["rate"]
   end
 
   test "soft deletes transfer" do

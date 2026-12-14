@@ -466,6 +466,7 @@ en:
           mint_import: "Mint"
           actual_import: "Actual"
           ynab_import: "YNAB"
+          monarch_import: "Monarch"
           qif_import: "QIF"
           category_import: "Category"
           rule_import: "Rule"

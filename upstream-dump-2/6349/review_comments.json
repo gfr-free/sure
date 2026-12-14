@@ -1,0 +1,147 @@
+[
+  {
+    "url": "https://api.github.com/repos/we-promise/sure/pulls/comments/4868980298",
+    "pull_request_review_id": 6275651666,
+    "id": 4868980298,
+    "node_id": "PRRC_kwDOPRMXr88AAAABIja-Sg",
+    "diff_hunk": "@@ -1530,7 +1530,15 @@ def rekey_rotated_identifiers!(enable_banking_account, existing_transactions, ne\n \n       entries = account.entries.where(source: \"enable_banking\")\n       taken_ids = entries.where(external_id: renames.map(&:second)).pluck(:external_id).to_set\n-      entries_by_old_id = entries.where(external_id: renames.map(&:first)).includes(:entryable).lock.index_by(&:external_id)\n+      old_entries = entries.where(external_id: renames.map(&:first))\n+      # Transaction rows before entry rows, each in id order: the order syncs\n+      # and edits take them in, as the reference below is written to the\n+      # transaction.\n+      # Only entries whose transaction is locked: one renamed to an old id in\n+      # between waits for the next sync.\n+      transaction_ids = Transaction.where(id: old_entries.where(entryable_type: \"Transaction\").select(:entryable_id)).order(:id).lock.pluck(:id)\n+      entries_by_old_id = old_entries.where(entryable_type: \"Transaction\", entryable_id: transaction_ids)\n+        .includes(:entryable).order(:id).lock.index_by(&:external_id)",
+    "path": "app/models/enable_banking_item/importer.rb",
+    "commit_id": "bdf722e1f611a9244029b3e35be775ea7726bcf4",
+    "original_commit_id": "bdf722e1f611a9244029b3e35be775ea7726bcf4",
+    "user": {
+      "login": "chatgpt-codex-connector[bot]",
+      "id": 199175422,
+      "node_id": "BOT_kgDOC98s_g",
+      "avatar_url": "https://avatars.githubusercontent.com/in/1144995?v=4",
+      "gravatar_id": "",
+      "url": "https://api.github.com/users/chatgpt-codex-connector%5Bbot%5D",
+      "html_url": "https://github.com/apps/chatgpt-codex-connector",
+      "followers_url": "https://api.github.com/users/chatgpt-codex-connector%5Bbot%5D/followers",
+      "following_url": "https://api.github.com/users/chatgpt-codex-connector%5Bbot%5D/following{/other_user}",
+      "gists_url": "https://api.github.com/users/chatgpt-codex-connector%5Bbot%5D/gists{/gist_id}",
+      "starred_url": "https://api.github.com/users/chatgpt-codex-connector%5Bbot%5D/starred{/owner}{/repo}",
+      "subscriptions_url": "https://api.github.com/users/chatgpt-codex-connector%5Bbot%5D/subscriptions",
+      "organizations_url": "https://api.github.com/users/chatgpt-codex-connector%5Bbot%5D/orgs",
+      "repos_url": "https://api.github.com/users/chatgpt-codex-connector%5Bbot%5D/repos",
+      "events_url": "https://api.github.com/users/chatgpt-codex-connector%5Bbot%5D/events{/privacy}",
+      "received_events_url": "https://api.github.com/users/chatgpt-codex-connector%5Bbot%5D/received_events",
+      "type": "Bot",
+      "user_view_type": "public",
+      "site_admin": false
+    },
+    "body": "**<sub><sub>![P2 Badge](https://img.shields.io/badge/P2-yellow?style=flat)</sub></sub>  Retry skipped rekeys before committing the replacement snapshot**\n\nIf an overlapping `EnableBankingAccount::Transactions::Processor` imports or claims an entry under an old ID between the transaction-lock query and this entry lookup, its transaction is absent from `transaction_ids`, so this filter skips the rekey. However, `fetch_and_store_transactions` still removes the superseded payload row and commits `next_snapshot` (lines 1219–1232). Subsequent syncs therefore have no old-to-new mapping to retry, while `import_transaction` creates a separate entry under the new ID, permanently duplicating the booked movement. Preserve deferred mappings or abort/retry the snapshot update when a matching entry could not be locked, rather than assuming the next sync will repair it.\n\nUseful? React with 👍 / 👎.\n\n<!-- codex-code-review-finding:v1 -->",
+    "created_at": "2026-12-10T07:36:36Z",
+    "updated_at": "2026-12-10T07:36:36Z",
+    "html_url": "https://github.com/we-promise/sure/pull/6349#discussion_r4868980298",
+    "pull_request_url": "https://api.github.com/repos/we-promise/sure/pulls/6349",
+    "_links": {
+      "self": {
+        "href": "https://api.github.com/repos/we-promise/sure/pulls/comments/4868980298"
+      },
+      "html": {
+        "href": "https://github.com/we-promise/sure/pull/6349#discussion_r4868980298"
+      },
+      "pull_request": {
+        "href": "https://api.github.com/repos/we-promise/sure/pulls/6349"
+      }
+    },
+    "reactions": {
+      "url": "https://api.github.com/repos/we-promise/sure/pulls/comments/4868980298/reactions",
+      "total_count": 0,
+      "+1": 0,
+      "-1": 0,
+      "laugh": 0,
+      "hooray": 0,
+      "confused": 0,
+      "heart": 0,
+      "rocket": 0,
+      "eyes": 0
+    },
+    "start_line": null,
+    "original_start_line": 1540,
+    "start_side": "RIGHT",
+    "line": null,
+    "original_line": 1541,
+    "side": "RIGHT",
+    "author_association": "NONE",
+    "original_position": 13,
+    "position": 1,
+    "subject_type": "line",
+    "is_copilot_code_review": false,
+    "copilot_code_review_severity": null,
+    "copilot_code_review_sources": []
+  },
+  {
+    "url": "https://api.github.com/repos/we-promise/sure/pulls/comments/4869075729",
+    "pull_request_review_id": 6275768421,
+    "id": 4869075729,
+    "node_id": "PRRC_kwDOPRMXr88AAAABIjgzEQ",
+    "diff_hunk": "@@ -1530,7 +1530,15 @@ def rekey_rotated_identifiers!(enable_banking_account, existing_transactions, ne\n \n       entries = account.entries.where(source: \"enable_banking\")\n       taken_ids = entries.where(external_id: renames.map(&:second)).pluck(:external_id).to_set\n-      entries_by_old_id = entries.where(external_id: renames.map(&:first)).includes(:entryable).lock.index_by(&:external_id)\n+      old_entries = entries.where(external_id: renames.map(&:first))\n+      # Transaction rows before entry rows, each in id order: the order syncs\n+      # and edits take them in, as the reference below is written to the\n+      # transaction.\n+      # Only entries whose transaction is locked: one renamed to an old id in\n+      # between waits for the next sync.\n+      transaction_ids = Transaction.where(id: old_entries.where(entryable_type: \"Transaction\").select(:entryable_id)).order(:id).lock.pluck(:id)\n+      entries_by_old_id = old_entries.where(entryable_type: \"Transaction\", entryable_id: transaction_ids)\n+        .includes(:entryable).order(:id).lock.index_by(&:external_id)",
+    "path": "app/models/enable_banking_item/importer.rb",
+    "commit_id": "bdf722e1f611a9244029b3e35be775ea7726bcf4",
+    "original_commit_id": "bdf722e1f611a9244029b3e35be775ea7726bcf4",
+    "user": {
+      "login": "gfr-free",
+      "id": 248542187,
+      "node_id": "U_kgDODtBz6w",
+      "avatar_url": "https://avatars.githubusercontent.com/u/248542187?v=4",
+      "gravatar_id": "",
+      "url": "https://api.github.com/users/gfr-free",
+      "html_url": "https://github.com/gfr-free",
+      "followers_url": "https://api.github.com/users/gfr-free/followers",
+      "following_url": "https://api.github.com/users/gfr-free/following{/other_user}",
+      "gists_url": "https://api.github.com/users/gfr-free/gists{/gist_id}",
+      "starred_url": "https://api.github.com/users/gfr-free/starred{/owner}{/repo}",
+      "subscriptions_url": "https://api.github.com/users/gfr-free/subscriptions",
+      "organizations_url": "https://api.github.com/users/gfr-free/orgs",
+      "repos_url": "https://api.github.com/users/gfr-free/repos",
+      "events_url": "https://api.github.com/users/gfr-free/events{/privacy}",
+      "received_events_url": "https://api.github.com/users/gfr-free/received_events",
+      "type": "User",
+      "user_view_type": "public",
+      "site_admin": false
+    },
+    "body": "Good catch, thanks. Confirmed: limiting the entry lock to the transactions locked one statement earlier skipped an entry stored under an old id in between, and since the snapshot written in the same transaction drops the old row, no later sync could re-key it. Fixed in 48337c67a: all entries under an old id are locked again, and an entry that appeared in between gets its transaction locked after it (the only case that takes that order). There is a test that stores the entry right after the transaction lock statement; it books two entries without the fix and one with it.\n\n---\n_Generated by [Claude Code](https://claude.ai/code)_\n",
+    "created_at": "2026-12-10T07:46:25Z",
+    "updated_at": "2026-12-10T07:46:25Z",
+    "html_url": "https://github.com/we-promise/sure/pull/6349#discussion_r4869075729",
+    "pull_request_url": "https://api.github.com/repos/we-promise/sure/pulls/6349",
+    "_links": {
+      "self": {
+        "href": "https://api.github.com/repos/we-promise/sure/pulls/comments/4869075729"
+      },
+      "html": {
+        "href": "https://github.com/we-promise/sure/pull/6349#discussion_r4869075729"
+      },
+      "pull_request": {
+        "href": "https://api.github.com/repos/we-promise/sure/pulls/6349"
+      }
+    },
+    "reactions": {
+      "url": "https://api.github.com/repos/we-promise/sure/pulls/comments/4869075729/reactions",
+      "total_count": 0,
+      "+1": 0,
+      "-1": 0,
+      "laugh": 0,
+      "hooray": 0,
+      "confused": 0,
+      "heart": 0,
+      "rocket": 0,
+      "eyes": 0
+    },
+    "start_line": null,
+    "original_start_line": 1540,
+    "start_side": "RIGHT",
+    "line": null,
+    "original_line": 1541,
+    "side": "RIGHT",
+    "in_reply_to_id": 4868980298,
+    "author_association": "COLLABORATOR",
+    "original_position": 13,
+    "position": 1,
+    "subject_type": "line",
+    "is_copilot_code_review": false,
+    "copilot_code_review_severity": null,
+    "copilot_code_review_sources": []
+  }
+]

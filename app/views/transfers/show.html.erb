@@ -19,6 +19,34 @@
     </div>
   <% end %>
   <% dialog.with_body do %>
+    <% if @can_review_pending_match %>
+      <%# Full page requests: the stream that redraws list rows would leave this
+          drawer open on a decision already made. %>
+      <div class="mb-4">
+        <%= render DS::Alert.new(variant: :info) do %>
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <p class="text-secondary"><%= t(".pending_match_prompt") %></p>
+            <div class="flex shrink-0 items-center gap-2">
+              <%= render DS::Button.new(
+                    text: t(".reject_match"),
+                    variant: :secondary,
+                    icon: "x",
+                    href: transfer_path(@transfer, transfer: { status: "rejected" }),
+                    method: :patch,
+                    data: { turbo: false }
+                  ) %>
+              <%= render DS::Button.new(
+                    text: t(".confirm_match"),
+                    icon: "check",
+                    href: transfer_path(@transfer, transfer: { status: "confirmed" }),
+                    method: :patch,
+                    data: { turbo: false }
+                  ) %>
+            </div>
+          </div>
+        <% end %>
+      </div>
+    <% end %>
     <% dialog.with_section(title: t(".overview"), open: true) do %>
       <div class="pb-4 px-3 pt-2 text-sm space-y-3 text-primary">
         <div class="space-y-3">

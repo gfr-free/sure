@@ -216,6 +216,8 @@ en:
       split: Split
       split_tooltip: This transaction has been split into multiple entries
       split_child_tooltip: Part of a split transaction
+      pending_pair_name: "%{from} ↔ %{to}"
+      suggested_transfer: "Suggested • %{from} → %{to}"
       transfer_hint: Transfer?
       transfer_hint_dismiss: Not a transfer
       transfer_hint_tooltip: A matching transaction in another account looks like the other side of a transfer — click to match them

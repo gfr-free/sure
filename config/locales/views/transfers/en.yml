@@ -28,6 +28,7 @@ en:
     new:
       title: New transfer
     show:
+      confirm_match: Confirm transfer
       delete: Remove transfer
       delete_subtitle: This removes the transfer.  It will not delete the underlying
         transactions.
@@ -44,6 +45,8 @@ en:
       note_label: Notes
       note_placeholder: Add a note to this transfer
       overview: Overview
+      pending_match_prompt: "Suggested automatically: link these two transactions as one transfer?"
+      reject_match: Not a transfer
       settings: Settings
       from: From
       to: To

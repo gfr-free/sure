@@ -1,5 +1,5 @@
 class YnabImport < Import
-  after_create :set_mappings
+  include Import::BudgetAppExport
 
   DEFAULT_COLUMN_MAPPINGS = {
     signage_convention: "inflows_positive",
@@ -46,28 +46,6 @@ class YnabImport < Import
     update_column(:rows_count, rows.count)
   end
 
-  def import!
-    transaction do
-      mappings.each(&:create_mappable!)
-
-      rows.each do |row|
-        account = mappings.accounts.mappable_for(row.account)
-        category = mappings.categories.mappable_for(row.category)
-
-        entry = account.entries.build \
-          date: row.date_iso,
-          amount: row.signed_amount,
-          name: row.name,
-          currency: account.currency.presence || family.currency,
-          notes: row.notes,
-          entryable: Transaction.new(category: category),
-          import: self
-
-        entry.save!
-      end
-    end
-  end
-
   def mapping_steps
     [ Import::CategoryMapping, Import::AccountMapping ]
   end
@@ -111,11 +89,6 @@ class YnabImport < Import
   end
 
   private
-    def set_mappings
-      assign_attributes(self.class.default_column_mappings)
-      save!
-    end
-
     # True when the uploaded file has at least one column the amount can be derived
     # from: Outflow, Inflow, or a single signed Amount.
     def amount_source_columns?

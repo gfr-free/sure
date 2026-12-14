@@ -644,22 +644,4 @@ class QifImport < Import
       else                payee || trn.action
       end
     end
-
-    def find_or_create_security(ticker: nil, exchange_operating_mic: nil)
-      return nil unless ticker.present?
-
-      @security_cache ||= {}
-
-      cache_key = [ ticker, exchange_operating_mic ].compact.join(":")
-      security  = @security_cache[cache_key]
-      return security if security.present?
-
-      security = Security::Resolver.new(
-        ticker,
-        exchange_operating_mic: exchange_operating_mic.presence
-      ).resolve
-
-      @security_cache[cache_key] = security
-      security
-    end
 end

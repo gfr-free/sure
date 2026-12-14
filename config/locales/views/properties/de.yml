@@ -7,21 +7,12 @@ de:
     form:
       address_line1: Straßenadresse
       address_line1_placeholder: Musterstraße 123
-      area: Wohnfläche
-      area_placeholder: '2000'
-      area_unit: Maßeinheit
-      country: Land
-      country_placeholder: DE
       locality: Stadt
       locality_placeholder: München
-      none: Keine
       postal_code: Postleitzahl
       postal_code_placeholder: '80331'
       region: Bundesland
       region_placeholder: BY
-      subtype_prompt: Immobilientyp auswählen
-      year_built: Baujahr
-      year_built_placeholder: '2000'
     new:
       title: Immobiliendetails eingeben
       avm_description: Gib der Immobilie einen Namen und trag ihre Adresse ein. %{provider} sucht die Objektdaten und den geschätzten Marktwert für dich heraus.

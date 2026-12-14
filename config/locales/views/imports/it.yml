@@ -323,8 +323,6 @@ it:
       confirm: Conferma
       select: Seleziona
       progress: "Passo %{step} di %{total}"
-    empty:
-      message: Nessuna importazione trovata.
     index:
       title: Importazioni
       new: Nuova importazione

@@ -361,8 +361,6 @@ fr:
       transactions: Opérations
       transfers: Transferts
       valuations: Évaluations
-    empty:
-      message: Aucune importation trouvée.
     errors:
       custom_column_requires_inflow: Les importations de colonnes personnalisées nécessitent la sélection d'une colonne d'entrée
       interrupted: 'Le worker en arrière-plan a été interrompu avant la fin de l''opération. Les données importées ont été annulées : vous pouvez réessayer sans risque.'

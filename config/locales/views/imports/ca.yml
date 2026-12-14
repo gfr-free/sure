@@ -333,8 +333,6 @@ ca:
       investment_statement: Extracte d'inversions
       other: Altre document
       unknown: Document desconegut
-    empty:
-      message: No s'ha trobat cap importació.
     errors:
       custom_column_requires_inflow: Les importacions amb columna personalitzada requereixen
         seleccionar una columna d'entrada

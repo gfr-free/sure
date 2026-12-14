@@ -261,8 +261,6 @@ hu:
       confirm: Megerősítés
       select: Kiválasztás
       progress: "%{step}. lépés / %{total}"
-    empty:
-      message: Nem található importálás.
     index:
       title: Importálások
       new: Új importálás

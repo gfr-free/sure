@@ -441,8 +441,6 @@ pt-BR:
       select: Selecionar
       label: Etapa %{step}
       progress: Etapa %{step} de %{total}
-    empty:
-      message: Nenhuma importação encontrada.
     index:
       title: Importações
       new: Nova Importação

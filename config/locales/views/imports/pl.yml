@@ -361,8 +361,6 @@ pl:
       transactions: Transakcje
       transfers: Przelewy
       valuations: Wyceny
-    empty:
-      message: Nie znaleziono importów.
     errors:
       custom_column_requires_inflow: Import niestandardowych kolumn wymaga wybrania
         kolumny wpływu

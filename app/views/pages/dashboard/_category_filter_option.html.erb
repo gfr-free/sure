@@ -1,0 +1,19 @@
+<%# locals: (category:, name:, value:, checked:) %>
+<%# Wired to the category-filter controller's cascade: a subcategory is indented under its parent. %>
+<%= render layout: "pages/dashboard/filter_popover_option", locals: {
+      name: name,
+      value: value,
+      checked: checked,
+      filter_name: category.display_name,
+      checkbox_data: {
+        category_filter_target: "checkbox",
+        action: "change->category-filter#toggle",
+        category_id: category.id,
+        parent_id: category.parent_id
+      }
+    } do %>
+  <% if category.parent_id.present? %>
+    <%= icon("corner-down-right", size: "sm") %>
+  <% end %>
+  <%= render partial: "categories/badge", locals: { category: category } %>
+<% end %>

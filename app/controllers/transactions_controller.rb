@@ -28,6 +28,7 @@ class TransactionsController < ApplicationController
     @q.delete(:budget_id) unless @budget_filter
     @accessible_account_ids = Current.user.accessible_accounts.pluck(:id)
     @search = Transaction::Search.new(Current.family, filters: @q.except(:budget_id), accessible_account_ids: @accessible_account_ids, budget: @budget_filter)
+    @disabled_accounts_shown = !@search.active_accounts_only
 
     # transactions_scope already joins entries; Transaction.reverse_chronological
     # would join them a second time and slow the page count.
@@ -869,6 +870,8 @@ class TransactionsController < ApplicationController
               .compact_blank
 
       cleaned_params.delete(:amount_operator) unless cleaned_params[:amount].present?
+      # Only the opt-in value is kept, so the default never shows up as a filter badge.
+      cleaned_params.delete(:active_accounts_only) unless cleaned_params[:active_accounts_only] == "false"
 
       if cleaned_params[:ai_status]
         cleaned_params[:ai_status] &= Transaction::Search::AI_STATUSES

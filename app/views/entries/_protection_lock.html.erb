@@ -1,0 +1,10 @@
+<%# locals: (entry:) %>
+<%# Shown on row hover when the entry is protected from sync overwrites %>
+<% if entry.protected_from_sync? && !entry.excluded? %>
+  <%= link_to entry_path(entry),
+        data: { turbo_frame: "drawer", turbo_prefetch: false },
+        class: "invisible group-hover:visible transition-opacity",
+        title: t("entries.protection.tooltip") do %>
+    <%= icon "lock", size: "sm", class: "text-secondary" %>
+  <% end %>
+<% end %>

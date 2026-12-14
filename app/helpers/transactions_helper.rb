@@ -111,6 +111,7 @@ module TransactionsHelper
     app/views/transactions/_transaction.html.erb
     app/views/transactions/_transaction_category.html.erb
     app/views/transactions/_transfer_match.html.erb
+    app/views/entries/_protection_lock.html.erb
     app/views/categories/_*.html.erb
     app/views/tags/_*.html.erb
     app/views/investment_activity/_*.html.erb

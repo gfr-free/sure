@@ -78,7 +78,7 @@
     "node_id": "PRRC_kwDOPRMXr87-O81W",
     "diff_hunk": "@@ -0,0 +1,24 @@\n+class RemoveRedundantEntriesEntryableTypeIndex < ActiveRecord::Migration[8.1]\n+  disable_ddl_transaction!\n+\n+  INDEX_NAME = \"index_entries_on_entryable_type\"\n+  COVERING_INDEX_NAME = \"index_entries_on_entryable\"\n+\n+  # The composite (entryable_type, entryable_id) index from the previous\n+  # migration covers lookups by entryable_type alone. Keep the old index\n+  # unless that one is in place and valid.\n+  def up\n+    unless select_value(\"SELECT indisvalid FROM pg_index WHERE indexrelid = to_regclass(#{connection.quote(COVERING_INDEX_NAME)})\") == true\n+      raise \"#{COVERING_INDEX_NAME} is missing or invalid; not dropping #{INDEX_NAME}\"\n+    end\n+\n+    remove_index :entries, name: INDEX_NAME, if_exists: true, algorithm: :concurrently\n+  end\n+\n+  def down\n+    add_index :entries, :entryable_type,\n+              name: INDEX_NAME,\n+              if_not_exists: true,\n+              algorithm: :concurrently\n+  end",
     "path": "db/migrate/20261209130000_remove_redundant_entries_entryable_type_index.rb",
-    "commit_id": "5358a798536dba4e55c9a00216aa6b661d9e3a3a",
+    "commit_id": "5ccd2612eee7fec049ae50191a8b85623bc305eb",
     "original_commit_id": "9667e30865129c749799edcbbdde4808f1ebc30a",
     "user": {
       "login": "coderabbitai[bot]",

@@ -502,5 +502,47 @@
     },
     "submitted_at": "2026-09-03T08:39:48Z",
     "commit_id": null
+  },
+  {
+    "id": 6291293972,
+    "node_id": "PRR_kwDOPRMXr88AAAABdv2HFA",
+    "user": {
+      "login": "jjmata",
+      "id": 187772,
+      "node_id": "MDQ6VXNlcjE4Nzc3Mg==",
+      "avatar_url": "https://avatars.githubusercontent.com/u/187772?u=abee790c73cc29e7722f67c144d9b4302a75dfa6&v=4",
+      "gravatar_id": "",
+      "url": "https://api.github.com/users/jjmata",
+      "html_url": "https://github.com/jjmata",
+      "followers_url": "https://api.github.com/users/jjmata/followers",
+      "following_url": "https://api.github.com/users/jjmata/following{/other_user}",
+      "gists_url": "https://api.github.com/users/jjmata/gists{/gist_id}",
+      "starred_url": "https://api.github.com/users/jjmata/starred{/owner}{/repo}",
+      "subscriptions_url": "https://api.github.com/users/jjmata/subscriptions",
+      "organizations_url": "https://api.github.com/users/jjmata/orgs",
+      "repos_url": "https://api.github.com/users/jjmata/repos",
+      "events_url": "https://api.github.com/users/jjmata/events{/privacy}",
+      "received_events_url": "https://api.github.com/users/jjmata/received_events",
+      "type": "User",
+      "user_view_type": "public",
+      "site_admin": false
+    },
+    "body": "Please address the two data-loss cases in the duplicate cleanup before merging. A same-day reconciliation can displace an opening or current balance, and an edit during the migration can cause cleanup to delete a valuation that is now unique. The inline comments also cover the account-save retry, pledge matching, and how the migration verifies the index.",
+    "state": "CHANGES_REQUESTED",
+    "html_url": "https://github.com/we-promise/sure/pull/3340#pullrequestreview-6291293972",
+    "pull_request_url": "https://api.github.com/repos/we-promise/sure/pulls/3340",
+    "author_association": "COLLABORATOR",
+    "is_copilot_code_review": false,
+    "copilot_code_review_effort": null,
+    "_links": {
+      "html": {
+        "href": "https://github.com/we-promise/sure/pull/3340#pullrequestreview-6291293972"
+      },
+      "pull_request": {
+        "href": "https://api.github.com/repos/we-promise/sure/pulls/3340"
+      }
+    },
+    "submitted_at": "2026-12-11T01:21:07Z",
+    "commit_id": "d03f8bdec3158ae0ba2dc5853f4e12d28cee1dea"
   }
 ]

@@ -8,6 +8,7 @@
     "comments": {
       "nodes": [
         {
+          "databaseId": 3916985873,
           "author": {
             "login": "chatgpt-codex-connector"
           },
@@ -27,6 +28,7 @@
     "comments": {
       "nodes": [
         {
+          "databaseId": 3916985878,
           "author": {
             "login": "chatgpt-codex-connector"
           },
@@ -46,6 +48,7 @@
     "comments": {
       "nodes": [
         {
+          "databaseId": 3917059107,
           "author": {
             "login": "coderabbitai"
           },
@@ -65,6 +68,7 @@
     "comments": {
       "nodes": [
         {
+          "databaseId": 3917059130,
           "author": {
             "login": "coderabbitai"
           },
@@ -84,6 +88,7 @@
     "comments": {
       "nodes": [
         {
+          "databaseId": 3917176530,
           "author": {
             "login": "chatgpt-codex-connector"
           },
@@ -103,6 +108,7 @@
     "comments": {
       "nodes": [
         {
+          "databaseId": 3917489929,
           "author": {
             "login": "chatgpt-codex-connector"
           },
@@ -111,6 +117,7 @@
           "url": "https://github.com/we-promise/sure/pull/3340#discussion_r3917489929"
         },
         {
+          "databaseId": 3918685141,
           "author": {
             "login": "gfr-free"
           },
@@ -130,6 +137,7 @@
     "comments": {
       "nodes": [
         {
+          "databaseId": 3917613223,
           "author": {
             "login": "chatgpt-codex-connector"
           },
@@ -138,6 +146,7 @@
           "url": "https://github.com/we-promise/sure/pull/3340#discussion_r3917613223"
         },
         {
+          "databaseId": 3918685684,
           "author": {
             "login": "gfr-free"
           },
@@ -157,6 +166,7 @@
     "comments": {
       "nodes": [
         {
+          "databaseId": 3917653705,
           "author": {
             "login": "coderabbitai"
           },
@@ -165,6 +175,7 @@
           "url": "https://github.com/we-promise/sure/pull/3340#discussion_r3917653705"
         },
         {
+          "databaseId": 3918686666,
           "author": {
             "login": "gfr-free"
           },
@@ -173,6 +184,7 @@
           "url": "https://github.com/we-promise/sure/pull/3340#discussion_r3918686666"
         },
         {
+          "databaseId": 3918769360,
           "author": {
             "login": "coderabbitai"
           },
@@ -192,6 +204,7 @@
     "comments": {
       "nodes": [
         {
+          "databaseId": 3920260729,
           "author": {
             "login": "jjmata"
           },
@@ -200,12 +213,113 @@
           "url": "https://github.com/we-promise/sure/pull/3340#discussion_r3920260729"
         },
         {
+          "databaseId": 3922678590,
           "author": {
             "login": "gfr-free"
           },
           "body": "Fixed in 8d7dc6838: the `RecordNotUnique`-with-no-winner branch now returns `I18n.t(\"valuations.errors.duplicate_date\")` (\"This date already has a balance update. Please refresh and try again.\") instead of `e.message`, so the raw Postgres constraint/index text no longer reaches the HTML flash or the API's JSON `errors` array. Left the `RecordInvalid` path alone since `e.message` there is already Entry's own friendly uniqueness-validation text, not raw DB output. Updated the locking test (\"a RecordNotUnique with no matching valuation is reported, not silently swallowed\") to assert the friendly message and explicitly assert the raw constraint text is absent. Resolving.",
           "createdAt": "2026-09-03T08:39:47Z",
           "url": "https://github.com/we-promise/sure/pull/3340#discussion_r3922678590"
+        }
+      ]
+    }
+  },
+  {
+    "id": "PRRT_kwDOPRMXr87Cpzaz",
+    "isResolved": false,
+    "isOutdated": false,
+    "path": "db/migrate/20261007100000_add_unique_index_for_valuation_per_account_and_date.rb",
+    "line": 54,
+    "comments": {
+      "nodes": [
+        {
+          "databaseId": 4881785595,
+          "author": {
+            "login": "jjmata"
+          },
+          "body": "**[P1] Preserve opening and current balance entries during deduplication.** If a reconciliation is newer than the account’s only opening entry on the same date, this ranking deletes the opening entry and `opening_balance` then returns zero. Losing a current entry similarly sends the provider balance manager back to the cached balance and today’s date. Please handle groups with mixed valuation kinds explicitly, retaining the anchor or flagging the group for resolution before deletion.",
+          "createdAt": "2026-12-11T01:21:07Z",
+          "url": "https://github.com/we-promise/sure/pull/3340#discussion_r4881785595"
+        }
+      ]
+    }
+  },
+  {
+    "id": "PRRT_kwDOPRMXr87Cpza5",
+    "isResolved": false,
+    "isOutdated": false,
+    "path": "db/migrate/20261007100000_add_unique_index_for_valuation_per_account_and_date.rb",
+    "line": 67,
+    "comments": {
+      "nodes": [
+        {
+          "databaseId": 4881785606,
+          "author": {
+            "login": "jjmata"
+          },
+          "body": "**[P1] Recheck duplicates under lock before deleting them.** The ranking query runs before the cleanup transaction. If a user moves one of the selected entries to an unused date in between, this delete still matches its ID and removes a now-unique valuation. Please lock and recheck the affected entries in the cleanup transaction before deciding which IDs to delete.",
+          "createdAt": "2026-12-11T01:21:07Z",
+          "url": "https://github.com/we-promise/sure/pull/3340#discussion_r4881785606"
+        }
+      ]
+    }
+  },
+  {
+    "id": "PRRT_kwDOPRMXr87Cpza7",
+    "isResolved": false,
+    "isOutdated": false,
+    "path": "app/models/account/reconciliation_manager.rb",
+    "line": 63,
+    "comments": {
+      "nodes": [
+        {
+          "databaseId": 4881785608,
+          "author": {
+            "login": "jjmata"
+          },
+          "body": "**[P2] Remove the failed entry from the account’s collection before retrying.** After `account.entries.build` loses the uniqueness race, the unsaved entry stays in the association target. The retry can save the winning row, but `CurrentBalanceManager` then calls `account.update!` on the same manual account, and Rails validates the duplicate child again. Please remove the failed candidate from the in-memory collection and cover a parent save after the retry.",
+          "createdAt": "2026-12-11T01:21:07Z",
+          "url": "https://github.com/we-promise/sure/pull/3340#discussion_r4881785608"
+        }
+      ]
+    }
+  },
+  {
+    "id": "PRRT_kwDOPRMXr87Cpza9",
+    "isResolved": false,
+    "isOutdated": false,
+    "path": "app/models/account/reconciliation_manager.rb",
+    "line": 28,
+    "comments": {
+      "nodes": [
+        {
+          "databaseId": 4881785615,
+          "author": {
+            "login": "jjmata"
+          },
+          "body": "**[P2] Isolate pledge matching from the valuation save.** `GoalPledge::Reconciler#run` catches database errors. If a pledge query times out here, PostgreSQL marks the transaction as aborted even though the reconciler returns. On an HTML create, the transaction can then roll back the valuation while the manager reports success. Please give pledge matching its own rollback boundary or run it after the valuation transaction commits.",
+          "createdAt": "2026-12-11T01:21:07Z",
+          "url": "https://github.com/we-promise/sure/pull/3340#discussion_r4881785615"
+        }
+      ]
+    }
+  },
+  {
+    "id": "PRRT_kwDOPRMXr87CpzbE",
+    "isResolved": false,
+    "isOutdated": false,
+    "path": "db/migrate/20261007100000_add_unique_index_for_valuation_per_account_and_date.rb",
+    "line": 78,
+    "comments": {
+      "nodes": [
+        {
+          "databaseId": 4881785624,
+          "author": {
+            "login": "jjmata"
+          },
+          "body": "**[P2] Scope the index validity check to the active entries table.** `pg_class.relname` can match an index in another schema. If that index is valid, the migration can return successfully while the active `entries` table still accepts duplicates. Please also restrict `pg_index.indrelid` to `'entries'::regclass`.",
+          "createdAt": "2026-12-11T01:21:07Z",
+          "url": "https://github.com/we-promise/sure/pull/3340#discussion_r4881785624"
         }
       ]
     }

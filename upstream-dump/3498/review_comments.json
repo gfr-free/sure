@@ -6,7 +6,7 @@
     "node_id": "PRRC_kwDOPRMXr87tH1oM",
     "diff_hunk": "@@ -0,0 +1,9 @@\n+class CreatePhysicalCashes < ActiveRecord::Migration[7.2]\n+  def change\n+    create_table :physical_cashes, id: :uuid, default: -> { \"gen_random_uuid()\" } do |t|",
     "path": "db/migrate/20260910120100_create_physical_cashes.rb",
-    "commit_id": "d66e81ee5c71d7e4ba95e9a341223eafd68034b3",
+    "commit_id": "7410ea5254363ea7afe24b8a342c4cffd0e2aa4f",
     "original_commit_id": "55af2ffa1b49b15afd06db9e0f39fff5270d970b",
     "user": {
       "login": "chatgpt-codex-connector[bot]",
@@ -78,7 +78,7 @@
     "node_id": "PRRC_kwDOPRMXr87tH1oU",
     "diff_hunk": "@@ -0,0 +1,9 @@\n+class CreatePhysicalCashes < ActiveRecord::Migration[7.2]",
     "path": "db/migrate/20260910120100_create_physical_cashes.rb",
-    "commit_id": "d66e81ee5c71d7e4ba95e9a341223eafd68034b3",
+    "commit_id": "7410ea5254363ea7afe24b8a342c4cffd0e2aa4f",
     "original_commit_id": "55af2ffa1b49b15afd06db9e0f39fff5270d970b",
     "user": {
       "login": "chatgpt-codex-connector[bot]",
@@ -222,7 +222,7 @@
     "node_id": "PRRC_kwDOPRMXr87tH1oj",
     "diff_hunk": "@@ -54,6 +54,8 @@ def tabs\n       [ :activity ]\n     end\n \n+    return base_tabs if account.physical_cash?",
     "path": "app/components/UI/account_page.rb",
-    "commit_id": "d66e81ee5c71d7e4ba95e9a341223eafd68034b3",
+    "commit_id": "7410ea5254363ea7afe24b8a342c4cffd0e2aa4f",
     "original_commit_id": "55af2ffa1b49b15afd06db9e0f39fff5270d970b",
     "user": {
       "login": "chatgpt-codex-connector[bot]",
@@ -276,7 +276,7 @@
     "start_line": null,
     "original_start_line": null,
     "start_side": null,
-    "line": 74,
+    "line": 76,
     "original_line": 57,
     "side": "RIGHT",
     "author_association": "NONE",
@@ -294,7 +294,7 @@
     "node_id": "PRRC_kwDOPRMXr87tH4sP",
     "diff_hunk": "@@ -0,0 +1,27 @@\n+class PhysicalCash < ApplicationRecord\n+  include Accountable\n+\n+  DEFAULT_SUBTYPE = \"wallet\"",
     "path": "app/models/physical_cash.rb",
-    "commit_id": "d66e81ee5c71d7e4ba95e9a341223eafd68034b3",
+    "commit_id": "7410ea5254363ea7afe24b8a342c4cffd0e2aa4f",
     "original_commit_id": "55af2ffa1b49b15afd06db9e0f39fff5270d970b",
     "user": {
       "login": "coderabbitai[bot]",
@@ -366,7 +366,7 @@
     "node_id": "PRRC_kwDOPRMXr87tIhjJ",
     "diff_hunk": "@@ -0,0 +1,9 @@\n+class CreatePhysicalCashes < ActiveRecord::Migration[7.2]",
     "path": "db/migrate/20260910120100_create_physical_cashes.rb",
-    "commit_id": "d66e81ee5c71d7e4ba95e9a341223eafd68034b3",
+    "commit_id": "7410ea5254363ea7afe24b8a342c4cffd0e2aa4f",
     "original_commit_id": "55af2ffa1b49b15afd06db9e0f39fff5270d970b",
     "user": {
       "login": "gfr-free",
@@ -511,7 +511,7 @@
     "node_id": "PRRC_kwDOPRMXr87th1sr",
     "diff_hunk": "@@ -490,17 +490,20 @@ def qif_account_cache\n     end\n \n     def find_or_create_qif_account(name, qif_type)\n-      family.accounts.find_by(name: name) || Account.create_and_sync(\n-        {\n-          family: family,\n-          name: name,\n-          balance: 0,\n-          currency: default_currency,\n-          accountable_type: accountable_type_for_qif_type(qif_type),\n-          import: self\n-        },\n-        skip_initial_sync: true\n-      )\n+      accountable_type = accountable_type_for_qif_type(qif_type)\n+\n+      attributes = {\n+        family: family,\n+        name: name,\n+        balance: 0,\n+        currency: default_currency,\n+        accountable_type: accountable_type,\n+        import: self\n+      }\n+      attributes[:accountable_attributes] = { subtype: PhysicalCash::DEFAULT_SUBTYPE } if accountable_type == \"PhysicalCash\"\n+\n+      family.accounts.find_by(name: name, accountable_type: accountable_type) ||",
     "path": "app/models/qif_import.rb",
-    "commit_id": "d66e81ee5c71d7e4ba95e9a341223eafd68034b3",
+    "commit_id": "7410ea5254363ea7afe24b8a342c4cffd0e2aa4f",
     "original_commit_id": "c49c4fb33d21b726f8225458ac931f8a34ad9010",
     "user": {
       "login": "jjmata",
@@ -727,7 +727,7 @@
     "node_id": "PRRC_kwDOPRMXr87tmIpU",
     "diff_hunk": "@@ -490,17 +490,20 @@ def qif_account_cache\n     end\n \n     def find_or_create_qif_account(name, qif_type)\n-      family.accounts.find_by(name: name) || Account.create_and_sync(\n-        {\n-          family: family,\n-          name: name,\n-          balance: 0,\n-          currency: default_currency,\n-          accountable_type: accountable_type_for_qif_type(qif_type),\n-          import: self\n-        },\n-        skip_initial_sync: true\n-      )\n+      accountable_type = accountable_type_for_qif_type(qif_type)\n+\n+      attributes = {\n+        family: family,\n+        name: name,\n+        balance: 0,\n+        currency: default_currency,\n+        accountable_type: accountable_type,\n+        import: self\n+      }\n+      attributes[:accountable_attributes] = { subtype: PhysicalCash::DEFAULT_SUBTYPE } if accountable_type == \"PhysicalCash\"\n+\n+      family.accounts.find_by(name: name, accountable_type: accountable_type) ||",
     "path": "app/models/qif_import.rb",
-    "commit_id": "d66e81ee5c71d7e4ba95e9a341223eafd68034b3",
+    "commit_id": "7410ea5254363ea7afe24b8a342c4cffd0e2aa4f",
     "original_commit_id": "c49c4fb33d21b726f8225458ac931f8a34ad9010",
     "user": {
       "login": "gfr-free",

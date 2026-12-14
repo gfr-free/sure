@@ -4870,7 +4870,7 @@
     "node_id": "PRRC_kwDOPRMXr88AAAABG0z3fQ",
     "diff_hunk": "@@ -181,7 +191,50 @@ def updated_merchant_return_path\n     def merchant_params\n       # Handle both family_merchant and provider_merchant param keys\n       key = params.key?(:family_merchant) ? :family_merchant : :provider_merchant\n-      params.require(key).permit(:name, :color, :website_url, :logo, :remove_logo)\n+      params.require(key).permit(:name, :color, :website_url, :logo, :remove_logo,\n+        *BankAccountIdentifiable::IDENTIFICATION_ATTRIBUTES, WriteOnlyAccountIdentifierParams::REMOVE_FLAG)\n+    end\n+\n+    # The account identification is write-only (see\n+    # bank_account_identification/_fields.html.erb): a blank number means\n+    # \"unchanged\", not \"clear it\". Every place that writes merchant_params to\n+    # a model goes through this, or a submit that doesn't retype the number\n+    # would wipe it.\n+    def effective_merchant_params\n+      @effective_merchant_params ||= resolve_write_only_account_identifier(merchant_params)",
     "path": "app/controllers/family_merchants_controller.rb",
-    "commit_id": "c7dc5335ba3c5c90774453cd92503b2d240242c3",
+    "commit_id": "d56618a40b4638da4767f0e840d09cc0a97b5607",
     "original_commit_id": "7a3a9db780c760aa100117939573f019a147cc4f",
     "user": {
       "login": "coderabbitai[bot]",
@@ -5014,7 +5014,7 @@
     "node_id": "PRRC_kwDOPRMXr88AAAABG0z3mw",
     "diff_hunk": "@@ -617,6 +617,9 @@ def import_merchants(records)\n         )\n         # Older or hand-built files omit website_url; don't clear an existing one.\n         merchant.website_url = data[\"website_url\"] if data.key?(\"website_url\")\n+        # Same for the account identification; an invalid one is left out\n+        # like an account's, so it never fails the whole import.\n+        assign_bank_account_identification(merchant, data)",
     "path": "app/models/family/data_importer.rb",
-    "commit_id": "c7dc5335ba3c5c90774453cd92503b2d240242c3",
+    "commit_id": "d56618a40b4638da4767f0e840d09cc0a97b5607",
     "original_commit_id": "7a3a9db780c760aa100117939573f019a147cc4f",
     "user": {
       "login": "coderabbitai[bot]",
@@ -5158,7 +5158,7 @@
     "node_id": "PRRC_kwDOPRMXr88AAAABG2nE8A",
     "diff_hunk": "@@ -181,7 +191,50 @@ def updated_merchant_return_path\n     def merchant_params\n       # Handle both family_merchant and provider_merchant param keys\n       key = params.key?(:family_merchant) ? :family_merchant : :provider_merchant\n-      params.require(key).permit(:name, :color, :website_url, :logo, :remove_logo)\n+      params.require(key).permit(:name, :color, :website_url, :logo, :remove_logo,\n+        *BankAccountIdentifiable::IDENTIFICATION_ATTRIBUTES, WriteOnlyAccountIdentifierParams::REMOVE_FLAG)\n+    end\n+\n+    # The account identification is write-only (see\n+    # bank_account_identification/_fields.html.erb): a blank number means\n+    # \"unchanged\", not \"clear it\". Every place that writes merchant_params to\n+    # a model goes through this, or a submit that doesn't retype the number\n+    # would wipe it.\n+    def effective_merchant_params\n+      @effective_merchant_params ||= resolve_write_only_account_identifier(merchant_params)",
     "path": "app/controllers/family_merchants_controller.rb",
-    "commit_id": "c7dc5335ba3c5c90774453cd92503b2d240242c3",
+    "commit_id": "d56618a40b4638da4767f0e840d09cc0a97b5607",
     "original_commit_id": "7a3a9db780c760aa100117939573f019a147cc4f",
     "user": {
       "login": "gfr-free",
@@ -5304,7 +5304,7 @@
     "node_id": "PRRC_kwDOPRMXr88AAAABG2nMhA",
     "diff_hunk": "@@ -617,6 +617,9 @@ def import_merchants(records)\n         )\n         # Older or hand-built files omit website_url; don't clear an existing one.\n         merchant.website_url = data[\"website_url\"] if data.key?(\"website_url\")\n+        # Same for the account identification; an invalid one is left out\n+        # like an account's, so it never fails the whole import.\n+        assign_bank_account_identification(merchant, data)",
     "path": "app/models/family/data_importer.rb",
-    "commit_id": "c7dc5335ba3c5c90774453cd92503b2d240242c3",
+    "commit_id": "d56618a40b4638da4767f0e840d09cc0a97b5607",
     "original_commit_id": "7a3a9db780c760aa100117939573f019a147cc4f",
     "user": {
       "login": "gfr-free",
@@ -5523,7 +5523,7 @@
     "node_id": "PRRC_kwDOPRMXr88AAAABG2oe1Q",
     "diff_hunk": "@@ -181,7 +191,50 @@ def updated_merchant_return_path\n     def merchant_params\n       # Handle both family_merchant and provider_merchant param keys\n       key = params.key?(:family_merchant) ? :family_merchant : :provider_merchant\n-      params.require(key).permit(:name, :color, :website_url, :logo, :remove_logo)\n+      params.require(key).permit(:name, :color, :website_url, :logo, :remove_logo,\n+        *BankAccountIdentifiable::IDENTIFICATION_ATTRIBUTES, WriteOnlyAccountIdentifierParams::REMOVE_FLAG)\n+    end\n+\n+    # The account identification is write-only (see\n+    # bank_account_identification/_fields.html.erb): a blank number means\n+    # \"unchanged\", not \"clear it\". Every place that writes merchant_params to\n+    # a model goes through this, or a submit that doesn't retype the number\n+    # would wipe it.\n+    def effective_merchant_params\n+      @effective_merchant_params ||= resolve_write_only_account_identifier(merchant_params)",
     "path": "app/controllers/family_merchants_controller.rb",
-    "commit_id": "c7dc5335ba3c5c90774453cd92503b2d240242c3",
+    "commit_id": "d56618a40b4638da4767f0e840d09cc0a97b5607",
     "original_commit_id": "7a3a9db780c760aa100117939573f019a147cc4f",
     "user": {
       "login": "coderabbitai[bot]",

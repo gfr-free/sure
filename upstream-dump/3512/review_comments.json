@@ -803,7 +803,7 @@
     "node_id": "PRRC_kwDOPRMXr87tpNl5",
     "diff_hunk": "@@ -133,6 +133,15 @@\n             <% end %>\n           <% end %>\n         <% end %>\n+        <% if Current.user.show_counterparty_account? %>",
     "path": "app/views/transactions/show.html.erb",
-    "commit_id": "b037225c16c5484e7dda5fb42c14d2952857f08b",
+    "commit_id": "4873ccf67d450eccdc15f5d81140f67e18743682",
     "original_commit_id": "86308dfdb761e03c5c44fa7b91c5261bf5febacd",
     "user": {
       "login": "chatgpt-codex-connector[bot]",
@@ -1236,7 +1236,7 @@
     "node_id": "PRRC_kwDOPRMXr87tuIVP",
     "diff_hunk": "@@ -133,6 +133,15 @@\n             <% end %>\n           <% end %>\n         <% end %>\n+        <% if Current.user.show_counterparty_account? %>",
     "path": "app/views/transactions/show.html.erb",
-    "commit_id": "b037225c16c5484e7dda5fb42c14d2952857f08b",
+    "commit_id": "4873ccf67d450eccdc15f5d81140f67e18743682",
     "original_commit_id": "86308dfdb761e03c5c44fa7b91c5261bf5febacd",
     "user": {
       "login": "gfr-free",
@@ -3780,7 +3780,7 @@
     "node_id": "PRRC_kwDOPRMXr88AAAABG0wTFw",
     "diff_hunk": "@@ -139,4 +139,23 @@\n       <% end %>\n     <% end %>\n   </div>\n+\n+  <div>\n+    <%= form_with url: settings_appearance_path, method: :patch,\n+          class: \"p-3\",\n+          data: { controller: \"auto-submit-form\" } do |f| %>\n+      <div class=\"flex cursor-pointer items-center gap-4 justify-between\">\n+        <div class=\"text-sm space-y-1\">\n+          <p class=\"text-primary font-medium\"><%= t(\".show_counterparty_account_title\") %></p>\n+          <p class=\"text-secondary\"><%= t(\".show_counterparty_account_description\") %></p>\n+        </div>\n+        <%= render DS::Toggle.new(\n+              id: \"user_show_counterparty_account\",\n+              name: \"user[show_counterparty_account]\",\n+              checked: @user.show_counterparty_account?,\n+              data: { auto_submit_form_target: \"auto\" }",
     "path": "app/views/settings/appearances/show.html.erb",
-    "commit_id": "b037225c16c5484e7dda5fb42c14d2952857f08b",
+    "commit_id": "4873ccf67d450eccdc15f5d81140f67e18743682",
     "original_commit_id": "aba615c58d4404bc1b48775be00c33392c35e489",
     "user": {
       "login": "coderabbitai[bot]",
@@ -3852,7 +3852,7 @@
     "node_id": "PRRC_kwDOPRMXr88AAAABG2nAfQ",
     "diff_hunk": "@@ -139,4 +139,23 @@\n       <% end %>\n     <% end %>\n   </div>\n+\n+  <div>\n+    <%= form_with url: settings_appearance_path, method: :patch,\n+          class: \"p-3\",\n+          data: { controller: \"auto-submit-form\" } do |f| %>\n+      <div class=\"flex cursor-pointer items-center gap-4 justify-between\">\n+        <div class=\"text-sm space-y-1\">\n+          <p class=\"text-primary font-medium\"><%= t(\".show_counterparty_account_title\") %></p>\n+          <p class=\"text-secondary\"><%= t(\".show_counterparty_account_description\") %></p>\n+        </div>\n+        <%= render DS::Toggle.new(\n+              id: \"user_show_counterparty_account\",\n+              name: \"user[show_counterparty_account]\",\n+              checked: @user.show_counterparty_account?,\n+              data: { auto_submit_form_target: \"auto\" }",
     "path": "app/views/settings/appearances/show.html.erb",
-    "commit_id": "b037225c16c5484e7dda5fb42c14d2952857f08b",
+    "commit_id": "4873ccf67d450eccdc15f5d81140f67e18743682",
     "original_commit_id": "aba615c58d4404bc1b48775be00c33392c35e489",
     "user": {
       "login": "gfr-free",

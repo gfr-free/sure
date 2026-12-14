@@ -3634,7 +3634,7 @@
     "node_id": "PRRC_kwDOPRMXr88AAAABG0zGpg",
     "diff_hunk": "@@ -251,6 +286,19 @@ def import_transaction(external_id:, amount:, currency:, date:, name:, source:,\n       # Persist extra provider metadata on the transaction (non-enriched; always merged)\n       apply_provider_extra(entry, extra, replace_extra_namespaces)\n \n+      # Unlike the protected path above, a payload with an identifier\n+      # replaces all three columns, so a corrected one wins. A non-IBAN\n+      # identifier never replaces a stored IBAN: some ASPSPs drop the IBAN\n+      # once a pending transaction is booked and send only another account\n+      # id, and replacing it would lose what an earlier sync captured.\n+      if counterparty.present? && entry.entryable.is_a?(Transaction)",
     "path": "app/models/account/provider_import_adapter.rb",
-    "commit_id": "ad12148a7d29e7692907c6db85f63fc3512b04d8",
+    "commit_id": "086511f23607b343519a1ab9b67f6819bac192c6",
     "original_commit_id": "3caf78ad2e1ac09cd1c1c39aa76123caba1d69e5",
     "user": {
       "login": "coderabbitai[bot]",
@@ -3706,7 +3706,7 @@
     "node_id": "PRRC_kwDOPRMXr88AAAABG0zGrg",
     "diff_hunk": "@@ -154,6 +183,72 @@ def self.content_external_id(raw_transaction_data)\n     compute_external_id(raw_transaction_data.with_indifferent_access.except(:transaction_id, :entry_reference))\n   end\n \n+  # PSD2/Enable Banking exposes the counterparty's own account/bank details\n+  # on creditor_account/creditor_agent (who we paid) or\n+  # debtor_account/debtor_agent (who paid us), depending on direction.\n+  # Populated for SEPA transfers/direct debits; typically blank for card\n+  # and wallet payments (those aren't account-to-account), so callers must\n+  # treat a blank result as \"no data available\", not an error.\n+  def self.counterparty_account_info(raw_transaction_data)\n+    data = raw_transaction_data.with_indifferent_access\n+    if data[:credit_debit_indicator] == \"CRDT\"\n+      account_key, agent_key, additional_key = :debtor_account, :debtor_agent, :debtor_account_additional_identification\n+    else\n+      account_key, agent_key, additional_key = :creditor_account, :creditor_agent, :creditor_account_additional_identification\n+    end\n+\n+    agent = data[agent_key]\n+    {\n+      account: counterparty_identification(data[account_key], agent, data[additional_key]),\n+      bank_name: (agent[:name].presence if agent.is_a?(Hash) && agent[:name].is_a?(String))\n+    }\n+  end\n+\n+  # The counterparty's account as ISO 20022 sends it (AccountIdentification\n+  # plus the agent's clearing code), with its scheme: the IBAN, else the\n+  # \"other\" identifier, else the first additional identification (sent as a\n+  # list, or as one object by some ASPSPs). A BBAN without a usable bank code\n+  # is kept as OTHER, the way Account stores it. Only string values count.\n+  # Nil when the bank sent none.\n+  def self.counterparty_identification(account, agent, additional)\n+    account = account.is_a?(Hash) ? account.with_indifferent_access : {}\n+    agent = agent.is_a?(Hash) ? agent.with_indifferent_access : {}\n+\n+    # A masked IBAN fails its check digits once the mask is stripped.\n+    iban = identification_string(account[:iban])\n+    return { scheme: \"IBAN\", identifier: iban } if BankAccountIdentifiable.valid_iban?(iban)\n+\n+    candidates = [ account[:other], *Array.wrap(additional) ].select { |value| value.is_a?(Hash) }.map(&:with_indifferent_access)\n+    other = candidates.find do |value|\n+      scheme = value[:scheme_name] if value[:scheme_name].is_a?(String)\n+      value[:identification].is_a?(String) && !BankAccountIdentifiable.masked?(value[:identification], scheme: scheme) &&\n+        identification_string(value[:identification])\n+    end",
     "path": "app/models/enable_banking_entry/processor.rb",
-    "commit_id": "ad12148a7d29e7692907c6db85f63fc3512b04d8",
+    "commit_id": "086511f23607b343519a1ab9b67f6819bac192c6",
     "original_commit_id": "3caf78ad2e1ac09cd1c1c39aa76123caba1d69e5",
     "user": {
       "login": "coderabbitai[bot]",
@@ -4140,7 +4140,7 @@
     "node_id": "PRRC_kwDOPRMXr88AAAABG2mxSA",
     "diff_hunk": "@@ -251,6 +286,19 @@ def import_transaction(external_id:, amount:, currency:, date:, name:, source:,\n       # Persist extra provider metadata on the transaction (non-enriched; always merged)\n       apply_provider_extra(entry, extra, replace_extra_namespaces)\n \n+      # Unlike the protected path above, a payload with an identifier\n+      # replaces all three columns, so a corrected one wins. A non-IBAN\n+      # identifier never replaces a stored IBAN: some ASPSPs drop the IBAN\n+      # once a pending transaction is booked and send only another account\n+      # id, and replacing it would lose what an earlier sync captured.\n+      if counterparty.present? && entry.entryable.is_a?(Transaction)",
     "path": "app/models/account/provider_import_adapter.rb",
-    "commit_id": "ad12148a7d29e7692907c6db85f63fc3512b04d8",
+    "commit_id": "086511f23607b343519a1ab9b67f6819bac192c6",
     "original_commit_id": "3caf78ad2e1ac09cd1c1c39aa76123caba1d69e5",
     "user": {
       "login": "gfr-free",
@@ -4213,7 +4213,7 @@
     "node_id": "PRRC_kwDOPRMXr88AAAABG2m0Hg",
     "diff_hunk": "@@ -154,6 +183,72 @@ def self.content_external_id(raw_transaction_data)\n     compute_external_id(raw_transaction_data.with_indifferent_access.except(:transaction_id, :entry_reference))\n   end\n \n+  # PSD2/Enable Banking exposes the counterparty's own account/bank details\n+  # on creditor_account/creditor_agent (who we paid) or\n+  # debtor_account/debtor_agent (who paid us), depending on direction.\n+  # Populated for SEPA transfers/direct debits; typically blank for card\n+  # and wallet payments (those aren't account-to-account), so callers must\n+  # treat a blank result as \"no data available\", not an error.\n+  def self.counterparty_account_info(raw_transaction_data)\n+    data = raw_transaction_data.with_indifferent_access\n+    if data[:credit_debit_indicator] == \"CRDT\"\n+      account_key, agent_key, additional_key = :debtor_account, :debtor_agent, :debtor_account_additional_identification\n+    else\n+      account_key, agent_key, additional_key = :creditor_account, :creditor_agent, :creditor_account_additional_identification\n+    end\n+\n+    agent = data[agent_key]\n+    {\n+      account: counterparty_identification(data[account_key], agent, data[additional_key]),\n+      bank_name: (agent[:name].presence if agent.is_a?(Hash) && agent[:name].is_a?(String))\n+    }\n+  end\n+\n+  # The counterparty's account as ISO 20022 sends it (AccountIdentification\n+  # plus the agent's clearing code), with its scheme: the IBAN, else the\n+  # \"other\" identifier, else the first additional identification (sent as a\n+  # list, or as one object by some ASPSPs). A BBAN without a usable bank code\n+  # is kept as OTHER, the way Account stores it. Only string values count.\n+  # Nil when the bank sent none.\n+  def self.counterparty_identification(account, agent, additional)\n+    account = account.is_a?(Hash) ? account.with_indifferent_access : {}\n+    agent = agent.is_a?(Hash) ? agent.with_indifferent_access : {}\n+\n+    # A masked IBAN fails its check digits once the mask is stripped.\n+    iban = identification_string(account[:iban])\n+    return { scheme: \"IBAN\", identifier: iban } if BankAccountIdentifiable.valid_iban?(iban)\n+\n+    candidates = [ account[:other], *Array.wrap(additional) ].select { |value| value.is_a?(Hash) }.map(&:with_indifferent_access)\n+    other = candidates.find do |value|\n+      scheme = value[:scheme_name] if value[:scheme_name].is_a?(String)\n+      value[:identification].is_a?(String) && !BankAccountIdentifiable.masked?(value[:identification], scheme: scheme) &&\n+        identification_string(value[:identification])\n+    end",
     "path": "app/models/enable_banking_entry/processor.rb",
-    "commit_id": "ad12148a7d29e7692907c6db85f63fc3512b04d8",
+    "commit_id": "086511f23607b343519a1ab9b67f6819bac192c6",
     "original_commit_id": "3caf78ad2e1ac09cd1c1c39aa76123caba1d69e5",
     "user": {
       "login": "gfr-free",
@@ -4578,7 +4578,7 @@
     "node_id": "PRRC_kwDOPRMXr88AAAABG2n9SQ",
     "diff_hunk": "@@ -251,6 +286,19 @@ def import_transaction(external_id:, amount:, currency:, date:, name:, source:,\n       # Persist extra provider metadata on the transaction (non-enriched; always merged)\n       apply_provider_extra(entry, extra, replace_extra_namespaces)\n \n+      # Unlike the protected path above, a payload with an identifier\n+      # replaces all three columns, so a corrected one wins. A non-IBAN\n+      # identifier never replaces a stored IBAN: some ASPSPs drop the IBAN\n+      # once a pending transaction is booked and send only another account\n+      # id, and replacing it would lose what an earlier sync captured.\n+      if counterparty.present? && entry.entryable.is_a?(Transaction)",
     "path": "app/models/account/provider_import_adapter.rb",
-    "commit_id": "ad12148a7d29e7692907c6db85f63fc3512b04d8",
+    "commit_id": "086511f23607b343519a1ab9b67f6819bac192c6",
     "original_commit_id": "3caf78ad2e1ac09cd1c1c39aa76123caba1d69e5",
     "user": {
       "login": "coderabbitai[bot]",
@@ -4870,7 +4870,7 @@
     "node_id": "PRRC_kwDOPRMXr88AAAABG9TFoA",
     "diff_hunk": "@@ -251,6 +286,19 @@ def import_transaction(external_id:, amount:, currency:, date:, name:, source:,\n       # Persist extra provider metadata on the transaction (non-enriched; always merged)\n       apply_provider_extra(entry, extra, replace_extra_namespaces)\n \n+      # Unlike the protected path above, a payload with an identifier\n+      # replaces all three columns, so a corrected one wins. A non-IBAN\n+      # identifier never replaces a stored IBAN: some ASPSPs drop the IBAN\n+      # once a pending transaction is booked and send only another account\n+      # id, and replacing it would lose what an earlier sync captured.\n+      if counterparty.present? && entry.entryable.is_a?(Transaction)",
     "path": "app/models/account/provider_import_adapter.rb",
-    "commit_id": "ad12148a7d29e7692907c6db85f63fc3512b04d8",
+    "commit_id": "086511f23607b343519a1ab9b67f6819bac192c6",
     "original_commit_id": "3caf78ad2e1ac09cd1c1c39aa76123caba1d69e5",
     "user": {
       "login": "gfr-free",
@@ -5016,7 +5016,7 @@
     "node_id": "PRRC_kwDOPRMXr88AAAABG9UBog",
     "diff_hunk": "@@ -251,6 +286,19 @@ def import_transaction(external_id:, amount:, currency:, date:, name:, source:,\n       # Persist extra provider metadata on the transaction (non-enriched; always merged)\n       apply_provider_extra(entry, extra, replace_extra_namespaces)\n \n+      # Unlike the protected path above, a payload with an identifier\n+      # replaces all three columns, so a corrected one wins. A non-IBAN\n+      # identifier never replaces a stored IBAN: some ASPSPs drop the IBAN\n+      # once a pending transaction is booked and send only another account\n+      # id, and replacing it would lose what an earlier sync captured.\n+      if counterparty.present? && entry.entryable.is_a?(Transaction)",
     "path": "app/models/account/provider_import_adapter.rb",
-    "commit_id": "ad12148a7d29e7692907c6db85f63fc3512b04d8",
+    "commit_id": "086511f23607b343519a1ab9b67f6819bac192c6",
     "original_commit_id": "3caf78ad2e1ac09cd1c1c39aa76123caba1d69e5",
     "user": {
       "login": "coderabbitai[bot]",

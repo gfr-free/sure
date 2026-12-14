@@ -460,5 +460,89 @@
     },
     "submitted_at": "2026-11-21T21:46:19Z",
     "commit_id": "9e7c10ac7ad2036321222ce4587854c45a033c40"
+  },
+  {
+    "id": 6266069000,
+    "node_id": "PRR_kwDOPRMXr88AAAABdXygCA",
+    "user": {
+      "login": "dgilperez",
+      "id": 264590,
+      "node_id": "MDQ6VXNlcjI2NDU5MA==",
+      "avatar_url": "https://avatars.githubusercontent.com/u/264590?v=4",
+      "gravatar_id": "",
+      "url": "https://api.github.com/users/dgilperez",
+      "html_url": "https://github.com/dgilperez",
+      "followers_url": "https://api.github.com/users/dgilperez/followers",
+      "following_url": "https://api.github.com/users/dgilperez/following{/other_user}",
+      "gists_url": "https://api.github.com/users/dgilperez/gists{/gist_id}",
+      "starred_url": "https://api.github.com/users/dgilperez/starred{/owner}{/repo}",
+      "subscriptions_url": "https://api.github.com/users/dgilperez/subscriptions",
+      "organizations_url": "https://api.github.com/users/dgilperez/orgs",
+      "repos_url": "https://api.github.com/users/dgilperez/repos",
+      "events_url": "https://api.github.com/users/dgilperez/events{/privacy}",
+      "received_events_url": "https://api.github.com/users/dgilperez/received_events",
+      "type": "User",
+      "user_view_type": "public",
+      "site_admin": false
+    },
+    "body": "One thing broke since my approve, from merging #4346: `AppendTransactionNotes#execute` takes `entry.lock!` (app/models/rule/action_executor/append_transaction_notes.rb:57) and then calls `enrich_attribute`, which with this PR locks the transaction row after the entry row. That's the reverse of the order the PR sets everywhere else, so a notes-append rule deadlocks with a sync, a category rule or a user edit on the same transaction.\nI reproduced it with two connections: one holds the transaction row and then asks for the entry, the other runs the append rule. On this head the rule gets `ActiveRecord::Deadlocked`; on main it passes.\nSwapping `entry.lock!` for `entry.lock_with_entryable!` fixes it and saves a lock query. Adding the rule to the `assert_transaction_row_first` checks in test/models/entry_test.rb would keep it covered.\n",
+    "state": "CHANGES_REQUESTED",
+    "html_url": "https://github.com/we-promise/sure/pull/4468#pullrequestreview-6266069000",
+    "pull_request_url": "https://api.github.com/repos/we-promise/sure/pulls/4468",
+    "author_association": "COLLABORATOR",
+    "is_copilot_code_review": false,
+    "copilot_code_review_effort": null,
+    "_links": {
+      "html": {
+        "href": "https://github.com/we-promise/sure/pull/4468#pullrequestreview-6266069000"
+      },
+      "pull_request": {
+        "href": "https://api.github.com/repos/we-promise/sure/pulls/4468"
+      }
+    },
+    "submitted_at": "2026-12-09T17:47:45Z",
+    "commit_id": "c9cabbaba184032543ff5b562646441102e6e627"
+  },
+  {
+    "id": 6276779421,
+    "node_id": "PRR_kwDOPRMXr88AAAABdiANnQ",
+    "user": {
+      "login": "dgilperez",
+      "id": 264590,
+      "node_id": "MDQ6VXNlcjI2NDU5MA==",
+      "avatar_url": "https://avatars.githubusercontent.com/u/264590?v=4",
+      "gravatar_id": "",
+      "url": "https://api.github.com/users/dgilperez",
+      "html_url": "https://github.com/dgilperez",
+      "followers_url": "https://api.github.com/users/dgilperez/followers",
+      "following_url": "https://api.github.com/users/dgilperez/following{/other_user}",
+      "gists_url": "https://api.github.com/users/dgilperez/gists{/gist_id}",
+      "starred_url": "https://api.github.com/users/dgilperez/starred{/owner}{/repo}",
+      "subscriptions_url": "https://api.github.com/users/dgilperez/subscriptions",
+      "organizations_url": "https://api.github.com/users/dgilperez/orgs",
+      "repos_url": "https://api.github.com/users/dgilperez/repos",
+      "events_url": "https://api.github.com/users/dgilperez/events{/privacy}",
+      "received_events_url": "https://api.github.com/users/dgilperez/received_events",
+      "type": "User",
+      "user_view_type": "public",
+      "site_admin": false
+    },
+    "body": "Thanks.",
+    "state": "APPROVED",
+    "html_url": "https://github.com/we-promise/sure/pull/4468#pullrequestreview-6276779421",
+    "pull_request_url": "https://api.github.com/repos/we-promise/sure/pulls/4468",
+    "author_association": "COLLABORATOR",
+    "is_copilot_code_review": false,
+    "copilot_code_review_effort": null,
+    "_links": {
+      "html": {
+        "href": "https://github.com/we-promise/sure/pull/4468#pullrequestreview-6276779421"
+      },
+      "pull_request": {
+        "href": "https://api.github.com/repos/we-promise/sure/pulls/4468"
+      }
+    },
+    "submitted_at": "2026-12-10T09:07:41Z",
+    "commit_id": "7b7d2f9f2ed28ada7b24168f2d31f152d8543633"
   }
 ]

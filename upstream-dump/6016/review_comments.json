@@ -510,7 +510,7 @@
     "node_id": "PRRC_kwDOPRMXr88AAAABG0Murw",
     "diff_hunk": "@@ -0,0 +1,25 @@\n+<%# locals: (form:, rule:, picker:, records:, selected_id: nil, fallback_label: nil) %>\n+\n+<%# The same searchable pickers as the transaction form, writing the rule's `value`. %>\n+<div class=\"grow min-w-0\" data-rule-value-picker=\"<%= picker %>\">\n+  <% case picker.to_s %>\n+  <% when \"category\" %>\n+    <%= render DS::CategorySelect.new(\n+          form: form,\n+          categories: records,\n+          selected_id: selected_id,",
     "path": "app/views/rule/_value_picker.html.erb",
-    "commit_id": "508b25bb5efafa36864f2322300ba7b508e7935f",
+    "commit_id": "e09d22a5ecf8d4a212b4913242e70801f7386c89",
     "original_commit_id": "671195d1fc4a35b5c21b141b14ba43bb6dc01a43",
     "user": {
       "login": "coderabbitai[bot]",
@@ -1093,7 +1093,7 @@
     "node_id": "PRRC_kwDOPRMXr88AAAABG0sH9g",
     "diff_hunk": "@@ -0,0 +1,25 @@\n+<%# locals: (form:, rule:, picker:, records:, selected_id: nil, fallback_label: nil) %>\n+\n+<%# The same searchable pickers as the transaction form, writing the rule's `value`. %>\n+<div class=\"grow min-w-0\" data-rule-value-picker=\"<%= picker %>\">\n+  <% case picker.to_s %>\n+  <% when \"category\" %>\n+    <%= render DS::CategorySelect.new(\n+          form: form,\n+          categories: records,\n+          selected_id: selected_id,",
     "path": "app/views/rule/_value_picker.html.erb",
-    "commit_id": "508b25bb5efafa36864f2322300ba7b508e7935f",
+    "commit_id": "e09d22a5ecf8d4a212b4913242e70801f7386c89",
     "original_commit_id": "671195d1fc4a35b5c21b141b14ba43bb6dc01a43",
     "user": {
       "login": "gfr-free",

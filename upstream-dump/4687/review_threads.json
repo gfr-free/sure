@@ -8,6 +8,7 @@
     "comments": {
       "nodes": [
         {
+          "databaseId": 4444148221,
           "author": {
             "login": "chatgpt-codex-connector"
           },
@@ -16,6 +17,7 @@
           "url": "https://github.com/we-promise/sure/pull/4687#discussion_r4444148221"
         },
         {
+          "databaseId": 4444550582,
           "author": {
             "login": "gfr-free"
           },
@@ -35,6 +37,7 @@
     "comments": {
       "nodes": [
         {
+          "databaseId": 4444170257,
           "author": {
             "login": "coderabbitai"
           },
@@ -43,6 +46,7 @@
           "url": "https://github.com/we-promise/sure/pull/4687#discussion_r4444170257"
         },
         {
+          "databaseId": 4444551147,
           "author": {
             "login": "gfr-free"
           },
@@ -51,6 +55,7 @@
           "url": "https://github.com/we-promise/sure/pull/4687#discussion_r4444551147"
         },
         {
+          "databaseId": 4444556316,
           "author": {
             "login": "coderabbitai"
           },
@@ -70,6 +75,7 @@
     "comments": {
       "nodes": [
         {
+          "databaseId": 4444493683,
           "author": {
             "login": "coderabbitai"
           },
@@ -78,6 +84,7 @@
           "url": "https://github.com/we-promise/sure/pull/4687#discussion_r4444493683"
         },
         {
+          "databaseId": 4444558943,
           "author": {
             "login": "gfr-free"
           },
@@ -86,6 +93,7 @@
           "url": "https://github.com/we-promise/sure/pull/4687#discussion_r4444558943"
         },
         {
+          "databaseId": 4444638701,
           "author": {
             "login": "coderabbitai"
           },

@@ -2602,5 +2602,89 @@
     },
     "submitted_at": "2026-12-02T17:18:21Z",
     "commit_id": "977ddf8031e1db80f5906ab9e3ae894a256e6758"
+  },
+  {
+    "id": 6266068504,
+    "node_id": "PRR_kwDOPRMXr88AAAABdXyeGA",
+    "user": {
+      "login": "dgilperez",
+      "id": 264590,
+      "node_id": "MDQ6VXNlcjI2NDU5MA==",
+      "avatar_url": "https://avatars.githubusercontent.com/u/264590?v=4",
+      "gravatar_id": "",
+      "url": "https://api.github.com/users/dgilperez",
+      "html_url": "https://github.com/dgilperez",
+      "followers_url": "https://api.github.com/users/dgilperez/followers",
+      "following_url": "https://api.github.com/users/dgilperez/following{/other_user}",
+      "gists_url": "https://api.github.com/users/dgilperez/gists{/gist_id}",
+      "starred_url": "https://api.github.com/users/dgilperez/starred{/owner}{/repo}",
+      "subscriptions_url": "https://api.github.com/users/dgilperez/subscriptions",
+      "organizations_url": "https://api.github.com/users/dgilperez/orgs",
+      "repos_url": "https://api.github.com/users/dgilperez/repos",
+      "events_url": "https://api.github.com/users/dgilperez/events{/privacy}",
+      "received_events_url": "https://api.github.com/users/dgilperez/received_events",
+      "type": "User",
+      "user_view_type": "public",
+      "site_admin": false
+    },
+    "body": "@gfr-free `db/migrate/20261130120000_add_bank_account_identification_to_merchants.rb` shares its version with #5212 (`add_interest_compounding_to_loans`) and #6228 (`add_aspsp_auth_method_to_enable_banking_items`), and two files on one version make `db:migrate` fail with `DuplicateMigrationVersionError` as soon as either lands. Could you move it to a version no open PR uses, and add `if_not_exists: true` to its `add_column`s (and to `20261201090100_add_account_identifier_issuer_to_merchants.rb` while you're there) so installs that already ran it under the old number re-run it as a no-op? The rest is fine.\n",
+    "state": "CHANGES_REQUESTED",
+    "html_url": "https://github.com/we-promise/sure/pull/3515#pullrequestreview-6266068504",
+    "pull_request_url": "https://api.github.com/repos/we-promise/sure/pulls/3515",
+    "author_association": "COLLABORATOR",
+    "is_copilot_code_review": false,
+    "copilot_code_review_effort": null,
+    "_links": {
+      "html": {
+        "href": "https://github.com/we-promise/sure/pull/3515#pullrequestreview-6266068504"
+      },
+      "pull_request": {
+        "href": "https://api.github.com/repos/we-promise/sure/pulls/3515"
+      }
+    },
+    "submitted_at": "2026-12-09T17:47:43Z",
+    "commit_id": "c7dc5335ba3c5c90774453cd92503b2d240242c3"
+  },
+  {
+    "id": 6276779116,
+    "node_id": "PRR_kwDOPRMXr88AAAABdiAMbA",
+    "user": {
+      "login": "dgilperez",
+      "id": 264590,
+      "node_id": "MDQ6VXNlcjI2NDU5MA==",
+      "avatar_url": "https://avatars.githubusercontent.com/u/264590?v=4",
+      "gravatar_id": "",
+      "url": "https://api.github.com/users/dgilperez",
+      "html_url": "https://github.com/dgilperez",
+      "followers_url": "https://api.github.com/users/dgilperez/followers",
+      "following_url": "https://api.github.com/users/dgilperez/following{/other_user}",
+      "gists_url": "https://api.github.com/users/dgilperez/gists{/gist_id}",
+      "starred_url": "https://api.github.com/users/dgilperez/starred{/owner}{/repo}",
+      "subscriptions_url": "https://api.github.com/users/dgilperez/subscriptions",
+      "organizations_url": "https://api.github.com/users/dgilperez/orgs",
+      "repos_url": "https://api.github.com/users/dgilperez/repos",
+      "events_url": "https://api.github.com/users/dgilperez/events{/privacy}",
+      "received_events_url": "https://api.github.com/users/dgilperez/received_events",
+      "type": "User",
+      "user_view_type": "public",
+      "site_admin": false
+    },
+    "body": "Thanks.",
+    "state": "APPROVED",
+    "html_url": "https://github.com/we-promise/sure/pull/3515#pullrequestreview-6276779116",
+    "pull_request_url": "https://api.github.com/repos/we-promise/sure/pulls/3515",
+    "author_association": "COLLABORATOR",
+    "is_copilot_code_review": false,
+    "copilot_code_review_effort": null,
+    "_links": {
+      "html": {
+        "href": "https://github.com/we-promise/sure/pull/3515#pullrequestreview-6276779116"
+      },
+      "pull_request": {
+        "href": "https://api.github.com/repos/we-promise/sure/pulls/3515"
+      }
+    },
+    "submitted_at": "2026-12-10T09:07:40Z",
+    "commit_id": "7e54a155e8c3d43d5108dafdd2765370ce2dde46"
   }
 ]

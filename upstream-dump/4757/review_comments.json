@@ -294,7 +294,7 @@
     "node_id": "PRRC_kwDOPRMXr88AAAABC2NwMg",
     "diff_hunk": "@@ -215,6 +219,20 @@ def sync_account_later\n     fee_transactions.each { |t| t.entry&.sync_account_later }\n   end\n \n+  def moved_transfer_counting_balances?\n+    confirmed? && (destroyed? || saved_change_to_status?)\n+  end\n+\n+  # Other accounts keep their balance when a transfer is confirmed or removed.\n+  def sync_transfer_counting_accounts_later\n+    [ inflow_transaction, outflow_transaction ].each do |transaction|\n+      entry = transaction&.entry\n+      next unless entry&.account&.balance_counts_transfers? && Entry.exists?(entry.id)\n+\n+      entry.sync_account_later",
     "path": "app/models/transfer.rb",
-    "commit_id": "981e26da6512ffb6e64e5d72a1323583ec9d22b8",
+    "commit_id": "42edf6df73d706b20a1e7af14dbcbad065e76586",
     "original_commit_id": "feab83a849cc4bebf5a19c4fb43dceb6943ccd11",
     "user": {
       "login": "chatgpt-codex-connector[bot]",
@@ -345,10 +345,10 @@
       "rocket": 0,
       "eyes": 0
     },
-    "start_line": 333,
+    "start_line": 336,
     "original_start_line": 228,
     "start_side": "RIGHT",
-    "line": 337,
+    "line": 340,
     "original_line": 232,
     "side": "RIGHT",
     "author_association": "NONE",
@@ -802,7 +802,7 @@
     "node_id": "PRRC_kwDOPRMXr88AAAABC5fQwA",
     "diff_hunk": "@@ -215,6 +219,20 @@ def sync_account_later\n     fee_transactions.each { |t| t.entry&.sync_account_later }\n   end\n \n+  def moved_transfer_counting_balances?\n+    confirmed? && (destroyed? || saved_change_to_status?)\n+  end\n+\n+  # Other accounts keep their balance when a transfer is confirmed or removed.\n+  def sync_transfer_counting_accounts_later\n+    [ inflow_transaction, outflow_transaction ].each do |transaction|\n+      entry = transaction&.entry\n+      next unless entry&.account&.balance_counts_transfers? && Entry.exists?(entry.id)\n+\n+      entry.sync_account_later",
     "path": "app/models/transfer.rb",
-    "commit_id": "981e26da6512ffb6e64e5d72a1323583ec9d22b8",
+    "commit_id": "42edf6df73d706b20a1e7af14dbcbad065e76586",
     "original_commit_id": "feab83a849cc4bebf5a19c4fb43dceb6943ccd11",
     "user": {
       "login": "gfr-free",
@@ -853,10 +853,10 @@
       "rocket": 0,
       "eyes": 0
     },
-    "start_line": 333,
+    "start_line": 336,
     "original_start_line": 228,
     "start_side": "RIGHT",
-    "line": 337,
+    "line": 340,
     "original_line": 232,
     "side": "RIGHT",
     "in_reply_to_id": 4486033458,
@@ -1822,7 +1822,7 @@
     "node_id": "PRRC_kwDOPRMXr88AAAABGaxQZg",
     "diff_hunk": "@@ -328,19 +331,21 @@ def view_ctx_from_referer\n \n     # Unlinking (reject/destroy) needs write access to one endpoint, plus every\n     # account holding a fee transaction, since destroying the transfer deletes\n-    # those fees. Returns the account to run the permission check against: the\n-    # first one the user cannot write to, or a writable endpoint.\n+    # those fees, plus an endpoint whose balance counts confirmed transfers,\n+    # since unlinking moves its balance. Returns the account to run the\n+    # permission check against: the first one the user cannot write to, or a\n+    # writable endpoint.\n     def unlink_permission_account\n       endpoints = [ @transfer.from_account, @transfer.to_account ].compact\n-      fee_accounts = Account.where(id: @transfer.fee_transactions.joins(:entry).select(\"entries.account_id\")).to_a\n+      changed_accounts = @transfer.accounts_changed_by_removal",
     "path": "app/controllers/transfers_controller.rb",
-    "commit_id": "981e26da6512ffb6e64e5d72a1323583ec9d22b8",
+    "commit_id": "42edf6df73d706b20a1e7af14dbcbad065e76586",
     "original_commit_id": "1cf72a87872b387a54f9bfcd65d7e9ae5880b3b6",
     "user": {
       "login": "coderabbitai[bot]",
@@ -1894,7 +1894,7 @@
     "node_id": "PRRC_kwDOPRMXr88AAAABGaxQbQ",
     "diff_hunk": "@@ -257,6 +257,9 @@ def saved_merchant_values(rule)\n     # nil means free text (no fixed list of values).\n     def allowed_values(key)\n       case key\n+      # A confirmed transfer moves the target's balance, so like the rule form\n+      # only accounts the user can write to.\n+      when \"set_as_transfer_or_payment\" then family.accounts.writable_by(user).pluck(:id).map(&:to_s)",
     "path": "app/models/assistant/function/rule_support.rb",
-    "commit_id": "981e26da6512ffb6e64e5d72a1323583ec9d22b8",
+    "commit_id": "42edf6df73d706b20a1e7af14dbcbad065e76586",
     "original_commit_id": "1cf72a87872b387a54f9bfcd65d7e9ae5880b3b6",
     "user": {
       "login": "coderabbitai[bot]",
@@ -2038,7 +2038,7 @@
     "node_id": "PRRC_kwDOPRMXr88AAAABGeAsNQ",
     "diff_hunk": "@@ -328,19 +331,21 @@ def view_ctx_from_referer\n \n     # Unlinking (reject/destroy) needs write access to one endpoint, plus every\n     # account holding a fee transaction, since destroying the transfer deletes\n-    # those fees. Returns the account to run the permission check against: the\n-    # first one the user cannot write to, or a writable endpoint.\n+    # those fees, plus an endpoint whose balance counts confirmed transfers,\n+    # since unlinking moves its balance. Returns the account to run the\n+    # permission check against: the first one the user cannot write to, or a\n+    # writable endpoint.\n     def unlink_permission_account\n       endpoints = [ @transfer.from_account, @transfer.to_account ].compact\n-      fee_accounts = Account.where(id: @transfer.fee_transactions.joins(:entry).select(\"entries.account_id\")).to_a\n+      changed_accounts = @transfer.accounts_changed_by_removal",
     "path": "app/controllers/transfers_controller.rb",
-    "commit_id": "981e26da6512ffb6e64e5d72a1323583ec9d22b8",
+    "commit_id": "42edf6df73d706b20a1e7af14dbcbad065e76586",
     "original_commit_id": "1cf72a87872b387a54f9bfcd65d7e9ae5880b3b6",
     "user": {
       "login": "gfr-free",
@@ -2111,7 +2111,7 @@
     "node_id": "PRRC_kwDOPRMXr88AAAABGeAsgw",
     "diff_hunk": "@@ -257,6 +257,9 @@ def saved_merchant_values(rule)\n     # nil means free text (no fixed list of values).\n     def allowed_values(key)\n       case key\n+      # A confirmed transfer moves the target's balance, so like the rule form\n+      # only accounts the user can write to.\n+      when \"set_as_transfer_or_payment\" then family.accounts.writable_by(user).pluck(:id).map(&:to_s)",
     "path": "app/models/assistant/function/rule_support.rb",
-    "commit_id": "981e26da6512ffb6e64e5d72a1323583ec9d22b8",
+    "commit_id": "42edf6df73d706b20a1e7af14dbcbad065e76586",
     "original_commit_id": "1cf72a87872b387a54f9bfcd65d7e9ae5880b3b6",
     "user": {
       "login": "gfr-free",
@@ -2257,7 +2257,7 @@
     "node_id": "PRRC_kwDOPRMXr88AAAABGeA4ow",
     "diff_hunk": "@@ -328,19 +331,21 @@ def view_ctx_from_referer\n \n     # Unlinking (reject/destroy) needs write access to one endpoint, plus every\n     # account holding a fee transaction, since destroying the transfer deletes\n-    # those fees. Returns the account to run the permission check against: the\n-    # first one the user cannot write to, or a writable endpoint.\n+    # those fees, plus an endpoint whose balance counts confirmed transfers,\n+    # since unlinking moves its balance. Returns the account to run the\n+    # permission check against: the first one the user cannot write to, or a\n+    # writable endpoint.\n     def unlink_permission_account\n       endpoints = [ @transfer.from_account, @transfer.to_account ].compact\n-      fee_accounts = Account.where(id: @transfer.fee_transactions.joins(:entry).select(\"entries.account_id\")).to_a\n+      changed_accounts = @transfer.accounts_changed_by_removal",
     "path": "app/controllers/transfers_controller.rb",
-    "commit_id": "981e26da6512ffb6e64e5d72a1323583ec9d22b8",
+    "commit_id": "42edf6df73d706b20a1e7af14dbcbad065e76586",
     "original_commit_id": "1cf72a87872b387a54f9bfcd65d7e9ae5880b3b6",
     "user": {
       "login": "coderabbitai[bot]",
@@ -2403,7 +2403,7 @@
     "node_id": "PRRC_kwDOPRMXr88AAAABGeA8xw",
     "diff_hunk": "@@ -257,6 +257,9 @@ def saved_merchant_values(rule)\n     # nil means free text (no fixed list of values).\n     def allowed_values(key)\n       case key\n+      # A confirmed transfer moves the target's balance, so like the rule form\n+      # only accounts the user can write to.\n+      when \"set_as_transfer_or_payment\" then family.accounts.writable_by(user).pluck(:id).map(&:to_s)",
     "path": "app/models/assistant/function/rule_support.rb",
-    "commit_id": "981e26da6512ffb6e64e5d72a1323583ec9d22b8",
+    "commit_id": "42edf6df73d706b20a1e7af14dbcbad065e76586",
     "original_commit_id": "1cf72a87872b387a54f9bfcd65d7e9ae5880b3b6",
     "user": {
       "login": "coderabbitai[bot]",

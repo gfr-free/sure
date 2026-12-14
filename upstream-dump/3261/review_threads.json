@@ -8,6 +8,7 @@
     "comments": {
       "nodes": [
         {
+          "databaseId": 3886515463,
           "author": {
             "login": "chatgpt-codex-connector"
           },
@@ -16,6 +17,7 @@
           "url": "https://github.com/we-promise/sure/pull/3261#discussion_r3886515463"
         },
         {
+          "databaseId": 3886642869,
           "author": {
             "login": "gfr-free"
           },
@@ -35,6 +37,7 @@
     "comments": {
       "nodes": [
         {
+          "databaseId": 3886522874,
           "author": {
             "login": "coderabbitai"
           },
@@ -43,6 +46,7 @@
           "url": "https://github.com/we-promise/sure/pull/3261#discussion_r3886522874"
         },
         {
+          "databaseId": 3886642618,
           "author": {
             "login": "gfr-free"
           },
@@ -51,6 +55,7 @@
           "url": "https://github.com/we-promise/sure/pull/3261#discussion_r3886642618"
         },
         {
+          "databaseId": 3886643518,
           "author": {
             "login": "coderabbitai"
           },
@@ -70,6 +75,7 @@
     "comments": {
       "nodes": [
         {
+          "databaseId": 3886522876,
           "author": {
             "login": "coderabbitai"
           },
@@ -78,6 +84,7 @@
           "url": "https://github.com/we-promise/sure/pull/3261#discussion_r3886522876"
         },
         {
+          "databaseId": 3886642651,
           "author": {
             "login": "gfr-free"
           },
@@ -86,6 +93,7 @@
           "url": "https://github.com/we-promise/sure/pull/3261#discussion_r3886642651"
         },
         {
+          "databaseId": 3886666546,
           "author": {
             "login": "coderabbitai"
           },
@@ -105,6 +113,7 @@
     "comments": {
       "nodes": [
         {
+          "databaseId": 3888145592,
           "author": {
             "login": "jjmata"
           },
@@ -113,6 +122,7 @@
           "url": "https://github.com/we-promise/sure/pull/3261#discussion_r3888145592"
         },
         {
+          "databaseId": 3889393330,
           "author": {
             "login": "gfr-free"
           },
@@ -132,6 +142,7 @@
     "comments": {
       "nodes": [
         {
+          "databaseId": 4850439857,
           "author": {
             "login": "jjmata"
           },
@@ -140,6 +151,7 @@
           "url": "https://github.com/we-promise/sure/pull/3261#discussion_r4850439857"
         },
         {
+          "databaseId": 4852589213,
           "author": {
             "login": "gfr-free"
           },
@@ -159,6 +171,7 @@
     "comments": {
       "nodes": [
         {
+          "databaseId": 4850439864,
           "author": {
             "login": "jjmata"
           },
@@ -167,6 +180,7 @@
           "url": "https://github.com/we-promise/sure/pull/3261#discussion_r4850439864"
         },
         {
+          "databaseId": 4852589478,
           "author": {
             "login": "gfr-free"
           },
@@ -186,6 +200,7 @@
     "comments": {
       "nodes": [
         {
+          "databaseId": 4850439868,
           "author": {
             "login": "jjmata"
           },
@@ -194,6 +209,7 @@
           "url": "https://github.com/we-promise/sure/pull/3261#discussion_r4850439868"
         },
         {
+          "databaseId": 4852589749,
           "author": {
             "login": "gfr-free"
           },

@@ -8,6 +8,7 @@
     "comments": {
       "nodes": [
         {
+          "databaseId": 4462243244,
           "author": {
             "login": "coderabbitai"
           },
@@ -16,6 +17,7 @@
           "url": "https://github.com/we-promise/sure/pull/4337#discussion_r4462243244"
         },
         {
+          "databaseId": 4621677147,
           "author": {
             "login": "gfr-free"
           },

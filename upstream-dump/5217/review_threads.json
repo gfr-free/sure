@@ -8,6 +8,7 @@
     "comments": {
       "nodes": [
         {
+          "databaseId": 4603462014,
           "author": {
             "login": "chatgpt-codex-connector"
           },
@@ -16,6 +17,7 @@
           "url": "https://github.com/we-promise/sure/pull/5217#discussion_r4603462014"
         },
         {
+          "databaseId": 4626236550,
           "author": {
             "login": "gfr-free"
           },

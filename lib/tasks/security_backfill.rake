@@ -68,6 +68,9 @@ namespace :security do
     # readable row into a boot-time ActiveRecord::Encryption::Errors::Decryption.
     if !dry_run && all_succeeded
       Setting.encryption_backfill_completed_version = ActiveRecordEncryptionConfig::CURRENT_BACKFILL_VERSION
+      # Every value now decrypts with the configured keys and is written under
+      # the current ones, so these are the keys Sure must start with.
+      EncryptionKeyCheck.write!
     end
 
     # A row that fails here stays unreadable once the app runs with the keys,

@@ -45,6 +45,16 @@ Rails.application.config.after_initialize do
         bin/rails security:backfill_encryption now to close this gap.
       WARN
     end
+
+    if ActiveRecordEncryptionConfig.ready? && !ActiveRecordEncryptionConfig.explicitly_configured?
+      Rails.logger.info(<<~INFO)
+        [SECURITY] ActiveRecord Encryption keys are derived from
+        SECRET_KEY_BASE. Anyone with SECRET_KEY_BASE and a database dump can
+        decrypt the encrypted data. Setting your own
+        ACTIVE_RECORD_ENCRYPTION_* keys, kept apart from database backups, is
+        recommended; see "Encrypting sensitive data" in docs/hosting/docker.md.
+      INFO
+    end
   end
 
   # Deliberately NOT nested inside the `if app_mode.self_hosted?` block

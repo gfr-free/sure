@@ -6,12 +6,19 @@ require "rails/all"
 # you've limited to :test, :development, or :production.
 Bundler.require(*Rails.groups)
 
+require_relative "../lib/secret_file_env"
+
 module Sure
   # Matches Rails::Application::Finisher#setup_default_session_store for Sure::Application
   # ("_#{railtie_name.chomp("_application")}_session" → "_sure_session").
   SESSION_COOKIE_KEY = "_sure_session"
 
   class Application < Rails::Application
+    # Resolve SECRET_KEY_BASE_FILE and ACTIVE_RECORD_ENCRYPTION_*_FILE before
+    # anything reads those secrets. Inside the class body so values that
+    # dotenv loads (it hooks into before_configuration) are seen as well.
+    SecretFileEnv.load!
+
     # Initialize configuration defaults for originally generated Rails version.
     config.load_defaults 8.1
 

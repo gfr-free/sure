@@ -38,6 +38,10 @@ class EnableBankingEntry::Processor
   # characters would otherwise pass as letters. Kept local so card-hold
   # detection, which uses the contiguous form, is unaffected.
   SPACED_MASKED_CARD = /\A\d{4,6}\s+[x*]{4,8}\s+\d{4}\z/i
+  # A remittance line holding only Czech or Slovak payment symbols in the
+  # central bank format ("/VS/2024001/KS/0308/SS/77", any order, any subset).
+  # Enable Banking sends it as reference_number too, but older rows may lack it.
+  PAYMENT_SYMBOLS_LINE = %r{\A(?:[[:space:]]*/(?:VS|KS|SS)/\d{0,10})+/?[[:space:]]*\z}i
 
   # Prefix of the identifier synthesised for a transaction the ASPSP returned
   # with neither transaction_id nor entry_reference.
@@ -560,6 +564,8 @@ class EnableBankingEntry::Processor
       end
 
       eb[:merchant_category_code] = data[:merchant_category_code] if data[:merchant_category_code].present?
+      eb[:reference_number] = data[:reference_number] if data[:reference_number].present?
+      eb[:reference_number_schema] = data[:reference_number_schema] if data[:reference_number_schema].present?
       eb[:pending] = true if pending_payload?
 
       eb.compact!
@@ -644,12 +650,26 @@ class EnableBankingEntry::Processor
     # reads data[:remittance_information] directly, so the wallet used to pay is
     # still recorded on the transaction.
     #
+    # A line that is only the payment reference (reference_number, or Czech and
+    # Slovak payment symbols) names nobody, so it is dropped here as well.
+    # #notes keeps it, and #extra stores reference_number on its own.
+    #
     # @return [Array<String>] non-blank remittance lines, wallet prefix and card wording removed
     def remittance_information_lines
       remittance = data[:remittance_information]
       Array.wrap(remittance)
         .map { |value| value.to_s.strip.sub(WALLET_PREFIX, "").strip.sub(CARD_TRANSACTION_PREFIX, "").strip.presence }
         .compact
+        .reject { |line| payment_reference_line?(line) }
+    end
+
+    # Compared without whitespace (no-break spaces included), since banks print
+    # references in groups ("RF18 5390 0754 7034").
+    def payment_reference_line?(line)
+      return true if line.match?(PAYMENT_SYMBOLS_LINE)
+
+      reference = data[:reference_number].to_s.gsub(/[[:space:]]+/, "")
+      reference.present? && line.gsub(/[[:space:]]+/, "").casecmp?(reference)
     end
 
     def technical_remittance_line?(value)

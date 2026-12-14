@@ -18,12 +18,7 @@ hu:
     update:
       success: "Sophtron kapcsolat sikeresen frissítve! A számláid újracsatlakoztatása folyamatban."
       errors:
-        blank_user_id: Kérlek add meg a Sophtron felhasználói azonosítót.
-        invalid_user_id: Érvénytelen felhasználói azonosító. Kérlek ellenőrizd, hogy a teljes felhasználói azonosítót másoltad-e a Sophtron-ból.
-        user_id_compromised: A felhasználói azonosító lehet, hogy sérült, lejárt, vagy már fel lett használva. Kérlek hozz létre egy újat.
-        blank_access_key: Kérlek add meg a Sophtron hozzáférési kulcsot.
         invalid_access_key: Érvénytelen hozzáférési kulcs. Kérlek ellenőrizd, hogy a teljes hozzáférési kulcsot másoltad-e a Sophtron-ból.
-        access_key_compromised: A hozzáférési kulcs lehet, hogy sérült, lejárt, vagy már fel lett használva. Kérlek hozz létre egy újat.
         update_failed: "Nem sikerült frissíteni a kapcsolatot: %{message}"
         unexpected: Váratlan hiba történt. Kérlek próbáld újra, vagy lépj kapcsolatba a támogatással.
     edit:

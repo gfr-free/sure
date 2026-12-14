@@ -216,9 +216,7 @@ es:
         reconciled_tooltip: Periodo del extracto conciliado por completo. Haz clic para volver a sin conciliar.
     pending_duplicate_merge:
       possible_duplicate: ¿Duplicado?
-      possible_duplicate_short: ¿Dup?
       review_recommended: Revisar
-      review_recommended_short: Rev
       confirm_title: Fusionar con la transacción contabilizada (%{posted_amount})
       reject_title: Mantener como transacciones separadas
     summary:
@@ -289,7 +287,6 @@ es:
       drag_drop_subtitle: Sube transacciones directamente
       transaction: transacción
       transactions: transacciones
-    toggle_recurring_section: Alternar próximas transacciones recurrentes
     search:
       filters:
         account: Cuenta
@@ -419,7 +416,6 @@ es:
       failed_upload: 'Error al subir el adjunto: %{error}'
       no_files_selected: No se han seleccionado archivos para subir
       attachment_deleted: Adjunto eliminado correctamente
-      failed_delete: 'Error al eliminar el adjunto: %{error}'
       upload_failed: Error al subir el adjunto. Inténtalo de nuevo o contacta con soporte.
       delete_failed: Error al eliminar el adjunto. Inténtalo de nuevo o contacta con soporte.
       upload: Subir

@@ -69,8 +69,6 @@ zh-TW:
         navigate: 前往
         close: 關閉
       method_selector:
-        connected_entry: 連結帳戶
-        connected_entry_eu: 連結歐盟 (EU) 帳戶
         link_with_provider: 與 %{provider} 連結
         lunchflow_entry: 連結 Lunch Flow 帳戶
         manual_entry: 輸入帳戶餘額

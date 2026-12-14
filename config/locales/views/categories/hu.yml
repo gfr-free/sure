@@ -26,8 +26,6 @@ hu:
     index:
       bootstrap: Alapértelmezések használata (ajánlott)
       categories: Kategóriák
-      categories_expenses: Kiadás kategóriák
-      categories_incomes: Bevétel kategóriák
       delete_all: Összes törlése
       empty: Nem található kategória
       new: Új kategória

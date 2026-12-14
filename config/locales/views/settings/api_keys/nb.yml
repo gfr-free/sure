@@ -68,11 +68,6 @@ nb:
         name_help: "Velg et beskrivende navn for å hjelpe deg med å identifisere denne nøkkelens formål."
         permissions_label: "Tillatelser"
         permissions_help: "Velg hvilke tillatelser denne API-nøkkelen skal ha:"
-        scope_details:
-          read_accounts: "Vis kontoinformasjon, saldoer og data på kontonivå"
-          read_transactions: "Vis transaksjonsdata, kategorier og transaksjonsdetaljer"
-          read_balances: "Vis historiske saldodata og utvikling i kontoverdi"
-          write_transactions: "Opprett og oppdater transaksjoner (kommer snart)"
         security_warning_title: "Viktig sikkerhetsvarsel"
         security_warning: "Din API-nøkkel vil bare vises én gang etter opprettelse. Lagre den sikkert og del den aldri offentlig. Hvis du mister den, må du opprette en ny."
         create_key: "Opprett API-nøkkel"

@@ -71,7 +71,6 @@ fr:
       section_aria: Section %{title}. Appuyez sur Entrée ou Espace pour la saisir et la réordonner, puis utilisez les flèches pour la déplacer.
       sections_aria: Sections des rapports
       shortcut_hint: "%{action} (%{key})"
-      showing_period: Affichage des données du %{start} au %{end}
       subtitle: Aperçus complets de votre santé financière
       tag_filter:
         all: Toutes les étiquettes
@@ -257,9 +256,6 @@ fr:
           one: Affichage de %{count} entrée
           other: Affichage de %{count} entrées
       sort:
-        amount_asc: Montant (Faible à élevé)
-        amount_desc: Montant (Élevé à faible)
-        date_desc: Date (Plus récent)
         label: Trier par
       table:
         amount: Montant
@@ -277,26 +273,14 @@ fr:
       avg_monthly_expenses: Dépenses mensuelles moyennes
       avg_monthly_income: Revenu mensuel moyen
       avg_monthly_savings: Épargne mensuelle moyenne
-      avg_per_transaction: Moy. par transaction
       current: actuel
       expenses: Dépenses
       income: Revenus
-      insight_higher_weekday: Vous dépensez %{percent}% de plus par transaction en
-        semaine que le week-end
-      insight_higher_weekend: Vous dépensez %{percent}% de plus par transaction le
-        week-end qu'en semaine
-      insight_similar: Vos dépenses par transaction sont similaires en semaine et
-        le week-end
-      insight_title: Aperçu
       month: Mois
       monthly_breakdown: Répartition mensuelle
       net: Net
       no_data: Aucune donnée de tendance disponible
-      no_spending_data: Aucune donnée de dépenses disponible pour cette période
       savings_rate: Taux d'épargne
-      spending_patterns: Modèles de dépenses
       title: Tendances et aperçus
       total: Total
       transactions: Transactions
-      weekday_spending: Dépenses en semaine
-      weekend_spending: Dépenses le week-end

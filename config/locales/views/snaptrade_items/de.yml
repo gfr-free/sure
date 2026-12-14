@@ -197,10 +197,8 @@ de:
         one: "%{count} Broker"
         other: "%{count} Broker"
     syncer:
-      discovering: "Konten werden ermittelt..."
       importing: "Konten werden von SnapTrade importiert..."
       processing: "Bestände und Aktivitäten werden verarbeitet..."
       calculating: "Salden werden berechnet..."
-      checking_config: "Kontokonfiguration wird geprüft..."
       needs_setup: "%{count} Konten müssen eingerichtet werden..."
       activities_fetching_async: "Aktivitäten werden im Hintergrund geladen. Bei neuen Broker-Verbindungen kann das bis zu einer Minute dauern."

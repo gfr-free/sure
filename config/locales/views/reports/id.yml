@@ -18,7 +18,6 @@ id:
       date_range:
         from: Dari
         to: Hingga
-      showing_period: "Menampilkan data dari %{start} hingga %{end}"
       previous_period: "Periode sebelumnya"
       next_period: "Periode berikutnya"
       shortcut_hint: "%{action} (%{key})"
@@ -84,17 +83,8 @@ id:
       avg_monthly_expenses: Rata-rata Pengeluaran Bulanan
       avg_monthly_savings: Rata-rata Tabungan Bulanan
       no_data: Tidak ada data tren yang tersedia
-      spending_patterns: Pola Pengeluaran
-      weekday_spending: Pengeluaran Hari Kerja
-      weekend_spending: Pengeluaran Akhir Pekan
       total: Total
-      avg_per_transaction: Rata-rata per transaksi
       transactions: Transaksi
-      insight_title: Wawasan
-      insight_higher_weekend: "Anda membelanjakan %{percent}% lebih banyak per transaksi pada akhir pekan dibandingkan hari kerja"
-      insight_higher_weekday: "Anda membelanjakan %{percent}% lebih banyak per transaksi pada hari kerja dibandingkan akhir pekan"
-      insight_similar: "Pengeluaran per transaksi Anda relatif serupa antara hari kerja dan akhir pekan"
-      no_spending_data: Tidak ada data pengeluaran yang tersedia untuk periode ini
       category_trend:
         title: "Tren kategori"
         subtitle: "Total bulanan atau tahunan untuk kategori yang dipilih, bersih setelah pengembalian dana."
@@ -137,9 +127,6 @@ id:
         clear: Hapus Filter
       sort:
         label: Urutkan berdasarkan
-        date_desc: Tanggal (Terbaru)
-        amount_desc: Jumlah (Tinggi ke Rendah)
-        amount_asc: Jumlah (Rendah ke Tinggi)
       export:
         label: Ekspor
         csv: CSV

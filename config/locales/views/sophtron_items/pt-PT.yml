@@ -18,12 +18,7 @@ pt-PT:
     update:
       success: Ligação da Sophtron atualizada com sucesso! As suas contas estão a ser religadas.
       errors:
-        blank_user_id: Introduza um ID de utilizador da Sophtron.
-        invalid_user_id: ID de utilizador inválido. Verifique se copiou o ID de utilizador completo da Sophtron.
-        user_id_compromised: O ID de utilizador pode estar comprometido, expirado ou já utilizado. Crie um novo.
-        blank_access_key: Introduza uma chave de acesso da Sophtron.
         invalid_access_key: Chave de acesso inválida. Verifique se copiou a chave de acesso completa da Sophtron.
-        access_key_compromised: A chave de acesso pode estar comprometida, expirada ou já utilizada. Crie uma nova.
         update_failed: "Não foi possível atualizar a ligação: %{message}"
         unexpected: Ocorreu um erro inesperado. Tente novamente ou contacte o suporte.
     edit:

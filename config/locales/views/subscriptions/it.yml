@@ -1,7 +1,6 @@
 ---
 it:
   subscriptions:
-    self_hosted_alert: "%{product_name} non è disponibile in modalità self-hosted."
     upgrade:
       already_contributing: Stai già contribuendo. Grazie!
       page_title: "Aggiorna"

@@ -31,8 +31,6 @@ zh-CN:
     index:
       bootstrap: 使用默认值（推荐）
       categories: 分类
-      categories_expenses: 支出分类
-      categories_incomes: 收入分类
       delete_all: 全部删除
       empty: 未找到分类
       lock_categories: 锁定分类创建

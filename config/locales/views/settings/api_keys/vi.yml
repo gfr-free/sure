@@ -79,11 +79,6 @@ vi:
         scope_read_only_description: "Xem tài khoản, giao dịch và số dư của bạn"
         scope_read_write: "Đọc/Ghi"
         scope_read_write_description: "Xem dữ liệu và tạo giao dịch mới"
-        scope_details:
-          read_accounts: "Xem thông tin tài khoản, số dư và dữ liệu cấp tài khoản"
-          read_transactions: "Xem dữ liệu giao dịch, danh mục và chi tiết giao dịch"
-          read_balances: "Xem dữ liệu số dư lịch sử và xu hướng giá trị tài khoản"
-          write_transactions: "Tạo và cập nhật bản ghi giao dịch (sắp ra mắt)"
         security_warning_title: "Cảnh báo bảo mật"
         security_warning_body: "Khóa API của bạn sẽ chỉ được hiển thị một lần sau khi tạo. Đảm bảo sao chép và lưu trữ an toàn. Bất kỳ ai có quyền truy cập vào khóa này đều có thể truy cập dữ liệu của bạn theo quyền bạn chọn."
         security_warning: "Khóa API của bạn chỉ được hiển thị một lần sau khi tạo. Lưu trữ an toàn và không bao giờ chia sẻ công khai. Nếu mất, bạn cần tạo khóa mới."

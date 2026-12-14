@@ -18,12 +18,7 @@ id:
     update:
       success: Koneksi Sophtron berhasil diperbarui! Rekening Anda sedang dihubungkan ulang.
       errors:
-        blank_user_id: Silakan masukkan ID Pengguna Sophtron.
-        invalid_user_id: ID Pengguna tidak valid. Pastikan Anda menyalin ID Pengguna lengkap dari Sophtron.
-        user_id_compromised: ID Pengguna mungkin telah bocor, kedaluwarsa, atau sudah digunakan. Silakan buat yang baru.
-        blank_access_key: Silakan masukkan Kunci Akses Sophtron.
         invalid_access_key: Kunci Akses tidak valid. Pastikan Anda menyalin Kunci Akses lengkap dari Sophtron.
-        access_key_compromised: Kunci Akses mungkin telah bocor, kedaluwarsa, atau sudah digunakan. Silakan buat yang baru.
         update_failed: "Gagal memperbarui koneksi: %{message}"
         unexpected: Terjadi kesalahan yang tidak terduga. Silakan coba lagi atau hubungi dukungan.
     edit:

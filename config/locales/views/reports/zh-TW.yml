@@ -15,7 +15,6 @@ zh-TW:
       date_range:
         from: 開始
         to: 結束
-      showing_period: 顯示 %{start} 至 %{end} 的資料
       previous_period: 上一期
       next_period: 下一期
       today: 今天
@@ -67,17 +66,8 @@ zh-TW:
       avg_monthly_expenses: 平均月支出
       avg_monthly_savings: 平均月儲蓄
       no_data: 沒有趨勢資料
-      spending_patterns: 消費模式
-      weekday_spending: 平日支出
-      weekend_spending: 週末支出
       total: 總計
-      avg_per_transaction: 每筆平均金額
       transactions: 交易筆數
-      insight_title: 洞察
-      insight_higher_weekend: 您週末每筆交易的平均支出比平日高出 %{percent}%
-      insight_higher_weekday: 您平日每筆交易的平均支出比週末高出 %{percent}%
-      insight_similar: 您平日與週末的每筆交易平均支出相近
-      no_spending_data: 此時段內無消費資料
     empty_state:
       title: 尚無可用資料
       description: 開始新增交易紀錄或連結您的帳戶，以查看詳細的財務報表。
@@ -101,9 +91,6 @@ zh-TW:
         clear: 清除篩選
       sort:
         label: 排序方式
-        date_desc: 日期（從新到舊）
-        amount_desc: 金額（從高到低）
-        amount_asc: 金額（從低到高）
       export:
         label: 匯出
         csv: CSV

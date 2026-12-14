@@ -152,10 +152,8 @@ hu:
         one: "%{count} brókercég"
         other: "%{count} brókercég"
     syncer:
-      discovering: "Számlák felderítése..."
       importing: "Számlák importálása a SnapTrade-ből..."
       processing: "Portfólió és tevékenységek feldolgozása..."
       calculating: "Egyenlegek kiszámítása..."
-      checking_config: "Számlakonfiguráció ellenőrzése..."
       needs_setup: "%{count} számla beállítást igényel..."
       activities_fetching_async: "A tevékenységek a háttérben kerülnek lekérésre. Ez friss brókerkapcsolatoknál akár egy percig is tarthat."

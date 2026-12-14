@@ -63,13 +63,6 @@ ru:
         permissions_help: 'Выберите разрешения, которые должен иметь этот API-ключ:'
         permissions_label: Разрешения
         save_api_key: Сохранить API-ключ
-        scope_details:
-          read_accounts: Просмотр информации о счёте, балансов и данных на уровне
-            счёта
-          read_balances: Просмотр исторических данных балансов и тенденций стоимости
-            счёта
-          read_transactions: Просмотр данных операций, категорий и деталей операций
-          write_transactions: Создание и обновление записей операций (скоро)
         scope_read_only: Только чтение
         scope_read_only_description: Просмотр ваших счетов, операций и балансов
         scope_read_write: Чтение/Запись

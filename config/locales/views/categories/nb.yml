@@ -25,8 +25,6 @@ nb:
     index:
       bootstrap: Bruk standarder (anbefalt)
       categories: Kategorier
-      categories_expenses: Utgiftskategorier
-      categories_incomes: Inntektskategorier
       empty: Ingen kategorier funnet
       new: Ny kategori
       delete_all: Slett alle

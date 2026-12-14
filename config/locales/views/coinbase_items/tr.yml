@@ -17,9 +17,6 @@ tr:
       delete: Sil
       deletion_in_progress: Siliniyor...
       import_wallets_menu: Cüzdanları İçe Aktar
-      more_wallets_available:
-        one: İçe aktarılabilecek %{count} cüzdan daha var
-        other: İçe aktarılabilecek %{count} cüzdan daha var
       no_accounts_message: Coinbase cüzdanlarınız senkronizasyondan sonra burada görünecektir.
       no_accounts_title: Hesap bulunamadı
       provider_name: Coinbase

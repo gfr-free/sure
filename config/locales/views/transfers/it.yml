@@ -12,7 +12,6 @@ it:
       incoming_fee: Commissione bonifico in entrata
       date: Data
       destination_amount: Importo di destinazione
-      destination_amount_display: "Importo di destinazione: %{amount}"
       exchange_rate_display: "Tasso di cambio: %{rate}"
       expense: Spesa
       from: Da

@@ -18,12 +18,7 @@ vi:
     update:
       success: Kết nối Sophtron đã được cập nhật thành công! Các tài khoản của bạn đang được kết nối lại.
       errors:
-        blank_user_id: Vui lòng nhập ID người dùng Sophtron.
-        invalid_user_id: ID người dùng không hợp lệ. Vui lòng kiểm tra rằng bạn đã sao chép toàn bộ ID người dùng từ Sophtron.
-        user_id_compromised: ID người dùng có thể đã bị xâm phạm, hết hạn hoặc đã được sử dụng. Vui lòng tạo mới.
-        blank_access_key: Vui lòng nhập Khóa truy cập Sophtron.
         invalid_access_key: Khóa truy cập không hợp lệ. Vui lòng kiểm tra rằng bạn đã sao chép toàn bộ Khóa truy cập từ Sophtron.
-        access_key_compromised: Khóa truy cập có thể đã bị xâm phạm, hết hạn hoặc đã được sử dụng. Vui lòng tạo mới.
         update_failed: "Cập nhật kết nối thất bại: %{message}"
         unexpected: Đã xảy ra lỗi không mong muốn. Vui lòng thử lại hoặc liên hệ hỗ trợ.
     edit:

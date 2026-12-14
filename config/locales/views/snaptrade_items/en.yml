@@ -205,10 +205,8 @@ en:
         one: "%{count} brokerage"
         other: "%{count} brokerages"
     syncer:
-      discovering: "Discovering accounts..."
       importing: "Importing accounts from SnapTrade..."
       processing: "Processing holdings and activities..."
       calculating: "Calculating balances..."
-      checking_config: "Checking account configuration..."
       needs_setup: "%{count} accounts need setup..."
       activities_fetching_async: "Activities are being fetched in the background. This may take up to a minute for fresh brokerage connections."

@@ -20,7 +20,6 @@ fr:
       browse_to_add: Parcourir pour ajouter des fichiers
       cannot_exceed: Ne peut dépasser %{count} pièces jointes par transaction
       delete_failed: Échec de la suppression de la pièce jointe. Veuillez réessayer ou contacter le support.
-      failed_delete: 'Échec de la suppression de la pièce jointe : %{error}'
       failed_upload: 'Échec du téléversement de la pièce jointe : %{error}'
       files:
         one: Fichier (1)
@@ -207,10 +206,8 @@ fr:
     pending_duplicate_merge:
       confirm_title: Fusionner avec la transaction validée (%{posted_amount})
       possible_duplicate: Doublon ?
-      possible_duplicate_short: Dbl ?
       reject_title: Conserver comme transactions distinctes
       review_recommended: Vérifier
-      review_recommended_short: Vérif
     potential_duplicate_description: Cette transaction en attente peut être identique à la transaction validée ci-dessous. Si c'est le cas, fusionnez-les pour éviter le double comptage.
     potential_duplicate_title: Doublon possible détecté
     reconcile:
@@ -407,7 +404,6 @@ fr:
         one: dont %{count} planifiée
         other: dont %{count} planifiées
       total_transactions: Total des transactions
-    toggle_recurring_section: Afficher/masquer les transactions récurrentes à venir
     transaction:
       activity_type_tooltip: Type d'activité d'investissement
       linked_with_provider: Lié avec %{provider}

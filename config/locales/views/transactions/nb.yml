@@ -298,9 +298,7 @@ nb:
       failure: Kunne ikke avvise duplikatforslaget
     pending_duplicate_merge:
       possible_duplicate: Duplikat?
-      possible_duplicate_short: Dupl.?
       review_recommended: Sjekk
-      review_recommended_short: Sjekk
       confirm_title: Slå sammen med bokført transaksjon (%{posted_amount})
       reject_title: Behold som separate transaksjoner
     summary:
@@ -350,7 +348,6 @@ nb:
       drag_drop_subtitle: Last opp transaksjoner direkte
       transaction: transaksjon
       transactions: transaksjoner
-    toggle_recurring_section: Vis eller skjul kommende gjentakende transaksjoner
     search:
       filters:
         account: Konto
@@ -415,7 +412,6 @@ nb:
       failed_upload: 'Kunne ikke laste opp vedlegg: %{error}'
       no_files_selected: Ingen filer er valgt for opplasting
       attachment_deleted: Vedlegget ble slettet
-      failed_delete: 'Kunne ikke slette vedlegg: %{error}'
       upload_failed: Kunne ikke laste opp vedlegget. Prøv igjen eller kontakt kundestøtte.
       delete_failed: Kunne ikke slette vedlegget. Prøv igjen eller kontakt kundestøtte.
       upload: Last opp

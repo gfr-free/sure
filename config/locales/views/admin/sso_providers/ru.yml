@@ -17,10 +17,8 @@ ru:
         advanced_title: Расширенные настройки OIDC
         basic_information: Основная информация
         cancel: Отмена
-        client_id_help: ID клиента OAuth от вашего поставщика идентификации
         client_id_label: ID клиента
         client_id_placeholder: ваш-client-id
-        client_secret_help: Секрет клиента OAuth (зашифрован в базе данных)
         client_secret_help_existing: Оставьте пустым, чтобы сохранить существующий
           секрет
         client_secret_label: Секрет клиента
@@ -82,7 +80,6 @@ ru:
         provisioning_title: Предоставление пользователей
         redirect_uri_help: Настройте этот URL у вашего поставщика идентификации
         redirect_uri_label: URL обратного вызова
-        redirect_uri_placeholder: https://yourdomain.com/auth/openid_connect/callback
         role_admin: Администратор
         role_guest: Гость
         role_mapping_help: Сопоставьте группы/утверждения IdP с ролями приложения.
@@ -101,7 +98,6 @@ ru:
         scopes_label: Пользовательские области
         strategy_github: GitHub
         strategy_google_oauth2: Google OAuth2
-        strategy_help: Стратегия аутентификации для использования
         strategy_label: Стратегия
         strategy_openid_connect: OpenID Connect
         strategy_saml: SAML 2.0

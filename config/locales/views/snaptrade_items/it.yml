@@ -205,10 +205,8 @@ it:
         one: "%{count} brokerage"
         other: "%{count} brokerage"
     syncer:
-      discovering: "Ricerca conti..."
       importing: "Importazione conti da SnapTrade..."
       processing: "Elaborazione posizioni e attività..."
       calculating: "Calcolo saldi..."
-      checking_config: "Verifica configurazione conti..."
       needs_setup: "%{count} conti da configurare..."
       activities_fetching_async: "Le attività vengono recuperate in background. Potrebbe richiedere fino a un minuto per le nuove connessioni brokerage."

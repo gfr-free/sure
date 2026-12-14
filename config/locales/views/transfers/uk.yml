@@ -14,7 +14,6 @@ uk:
       incoming_fee: Комісія за вхідний переказ
       date: Дата
       destination_amount: Сума зарахування
-      destination_amount_display: "Сума зарахування: %{amount}"
       exchange_rate_display: "Обмінний курс: %{rate}"
       expense: Витрата
       from: З

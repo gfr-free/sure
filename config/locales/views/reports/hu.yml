@@ -15,7 +15,6 @@ hu:
       date_range:
         from: Kezdő dátum
         to: Záró dátum
-      showing_period: "Adatok megjelenítése: %{start} – %{end}"
       previous_period: "Előző időszak"
       next_period: "Következő időszak"
       today: "Ma"
@@ -67,17 +66,8 @@ hu:
       avg_monthly_expenses: Átl. havi kiadás
       avg_monthly_savings: Átl. havi megtakarítás
       no_data: Nem áll rendelkezésre trendadat
-      spending_patterns: Költési szokások
-      weekday_spending: Hétköznapi kiadások
-      weekend_spending: Hétvégi kiadások
       total: Összesen
-      avg_per_transaction: Átl. tranzakciónként
       transactions: Tranzakciók
-      insight_title: Elemzés
-      insight_higher_weekend: "Hétvégén tranzakciónként %{percent}%-kal többet költesz, mint hétköznapokon"
-      insight_higher_weekday: "Hétköznapokon tranzakciónként %{percent}%-kal többet költesz, mint hétvégén"
-      insight_similar: "A tranzakciónkénti kiadásaid hasonlóak hétköznapokon és hétvégén"
-      no_spending_data: Nincs elérhető kiadási adat erre az időszakra
     empty_state:
       title: Nem állnak rendelkezésre adatok
       description: Kezdj el tranzakciókat rögzíteni vagy kapcsold össze a számláidat az átfogó jelentések megtekintéséhez
@@ -101,9 +91,6 @@ hu:
         clear: Szűrők törlése
       sort:
         label: Rendezés
-        date_desc: Dátum (legújabb elöl)
-        amount_desc: Összeg (csökkenő)
-        amount_asc: Összeg (növekvő)
       export:
         label: Exportálás
         csv: CSV

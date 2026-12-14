@@ -113,6 +113,5 @@ nb:
         submit: Fjern bruker permanent
     families:
       destroy:
-        family_has_active_subscription: Husholdningen/gruppen har et aktivt abonnement og kan ikke slettes før abonnementet er sagt opp.
         family_has_users: Husholdningen/gruppen har fortsatt brukere og kan ikke slettes.
         success: Husholdningen/gruppen ble slettet.

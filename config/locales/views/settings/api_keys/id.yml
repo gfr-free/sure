@@ -65,11 +65,6 @@ id:
         scope_read_only_description: "Lihat akun, transaksi, dan saldo Anda"
         scope_read_write: "Baca/Tulis"
         scope_read_write_description: "Lihat data Anda dan buat transaksi baru"
-        scope_details:
-          read_accounts: "Lihat informasi akun, saldo, dan data tingkat akun"
-          read_transactions: "Lihat data transaksi, kategori, dan detail transaksi"
-          read_balances: "Lihat data saldo historis dan tren nilai akun"
-          write_transactions: "Buat dan perbarui catatan transaksi (segera hadir)"
         security_warning_title: "Peringatan Keamanan"
         security_warning_body: "Kunci API Anda hanya akan ditampilkan satu kali setelah dibuat. Pastikan untuk menyalin dan menyimpannya dengan aman. Siapa pun yang memiliki akses ke kunci ini dapat mengakses data Anda sesuai dengan izin yang Anda pilih."
         security_warning: "Kunci API Anda hanya akan ditampilkan sekali setelah dibuat. Simpan dengan aman dan jangan pernah membagikannya secara publik. Jika hilang, Anda harus membuat yang baru."

@@ -200,9 +200,7 @@ nl:
       failure: "Kon duplicaatsuggestie niet afwijzen"
     pending_duplicate_merge:
       possible_duplicate: "Duplicaat?"
-      possible_duplicate_short: "Dup?"
       review_recommended: "Controleren"
-      review_recommended_short: "Contr."
       confirm_title: "Samenvoegen met verwerkte transactie (%{posted_amount})"
       reject_title: "Als afzonderlijke transacties behouden"
     summary:
@@ -270,7 +268,6 @@ nl:
       drag_drop_subtitle: "Transacties direct uploaden"
       transaction: "transactie"
       transactions: "transacties"
-    toggle_recurring_section: "Schakel aankomende terugkerende transacties in/uit"
     search:
       filters:
         balance_updates: Saldi
@@ -404,7 +401,6 @@ nl:
       failed_upload: "Uploaden van bijlage mislukt: %{error}"
       no_files_selected: "Geen bestanden geselecteerd om te uploaden"
       attachment_deleted: "Bijlage verwijderd"
-      failed_delete: "Verwijderen van bijlage mislukt: %{error}"
       upload_failed: "Uploaden van bijlage mislukt. Probeer het opnieuw of neem contact op met support."
       delete_failed: "Verwijderen van bijlage mislukt. Probeer het opnieuw of neem contact op met support."
       upload: "Uploaden"

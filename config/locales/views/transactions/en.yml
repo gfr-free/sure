@@ -241,9 +241,7 @@ en:
         reconciled_tooltip: "Statement period fully reconciled. Click to reset to unreconciled."
     pending_duplicate_merge:
       possible_duplicate: Duplicate?
-      possible_duplicate_short: Dup?
       review_recommended: Review
-      review_recommended_short: Rev
       confirm_title: "Merge with posted transaction (%{posted_amount})"
       reject_title: Keep as separate transactions
     summary:
@@ -314,7 +312,6 @@ en:
       drag_drop_subtitle: Upload transactions directly
       transaction: transaction
       transactions: transactions
-    toggle_recurring_section: Toggle upcoming recurring transactions
     search:
       filters:
         balance_updates: Balances
@@ -453,7 +450,6 @@ en:
       failed_upload: "Failed to upload attachment: %{error}"
       no_files_selected: "No files selected for upload"
       attachment_deleted: "Attachment deleted successfully"
-      failed_delete: "Failed to delete attachment: %{error}"
       upload_failed: "Failed to upload attachment. Please try again or contact support."
       delete_failed: "Failed to delete attachment. Please try again or contact support."
       upload: "Upload"

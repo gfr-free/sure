@@ -73,12 +73,6 @@ tr:
         permissions_help: 'Bu API anahtarının sahip olması gereken yetkileri seçin:'
         permissions_label: Yetkiler
         save_api_key: API Anahtarını Kaydet
-        scope_details:
-          read_accounts: Hesap bilgilerini, bakiyeleri ve hesap düzeyindeki verileri
-            görüntüle
-          read_balances: Geçmiş bakiye verilerini ve hesap değer eğilimlerini görüntüle
-          read_transactions: İşlem verilerini, kategorileri ve işlem detaylarını görüntüle
-          write_transactions: İşlem kayıtları oluştur ve güncelle (yakında)
         scope_read_only: Salt Okunur
         scope_read_only_description: Hesaplarınızı, işlemlerinizi ve bakiyelerinizi
           görüntüleyin

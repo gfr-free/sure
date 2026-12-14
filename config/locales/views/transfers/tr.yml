@@ -13,7 +13,6 @@ tr:
       bank_charges: Banka ücretleri
       date: Tarih
       destination_amount: Hedef tutar
-      destination_amount_display: 'Hedef tutar: %{amount}'
       exchange_rate_display: 'Döviz kuru: %{rate}'
       expense: Gider
       from: Kimden

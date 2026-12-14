@@ -57,7 +57,6 @@ ca:
       previous_period: Període anterior
       previous_year: Any anterior
       print_report: Imprimeix l'informe
-      showing_period: Mostrant dades de %{start} a %{end}
       subtitle: Visió completa de la teva salut financera
       title: Informes
       today: Avui
@@ -198,9 +197,6 @@ ca:
           one: Mostrant %{count} entrada
           other: Mostrant %{count} entrades
       sort:
-        amount_asc: Import (baix a alt)
-        amount_desc: Import (alt a baix)
-        date_desc: Data (més recent)
         label: Ordena per
       table:
         amount: Import
@@ -218,26 +214,14 @@ ca:
       avg_monthly_expenses: Mitjana mensual de despeses
       avg_monthly_income: Mitjana mensual d'ingressos
       avg_monthly_savings: Mitjana mensual d'estalvi
-      avg_per_transaction: Mitjana per transacció
       current: actual
       expenses: Despeses
       income: Ingressos
-      insight_higher_weekday: Gastes un %{percent}% més per transacció en dies laborables
-        que en caps de setmana
-      insight_higher_weekend: Gastes un %{percent}% més per transacció en caps de
-        setmana que en dies laborables
-      insight_similar: La teva despesa per transacció és similar en dies laborables
-        i caps de setmana
-      insight_title: Anàlisi
       month: Mes
       monthly_breakdown: Detall mensual
       net: Net
       no_data: No hi ha dades de tendències disponibles
-      no_spending_data: No hi ha dades de despeses disponibles per a aquest període
       savings_rate: Taxa d'estalvi
-      spending_patterns: Patrons de despesa
       title: Tendències i anàlisi
       total: Total
       transactions: Transaccions
-      weekday_spending: Despeses en dies laborables
-      weekend_spending: Despeses en caps de setmana

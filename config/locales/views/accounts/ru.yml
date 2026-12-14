@@ -85,8 +85,6 @@ ru:
         previous: Назад
       import_accounts: Импортировать счета
       method_selector:
-        connected_entry: Связать счёт
-        connected_entry_eu: Связать счёт ЕС
         link_with_provider: Связать с %{provider}
         lunchflow_entry: Связать счёт Lunch Flow
         manual_entry: Ввести баланс счёта

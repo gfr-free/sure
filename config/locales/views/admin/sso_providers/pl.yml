@@ -16,10 +16,8 @@ pl:
         advanced_title: Zaawansowane ustawienia OIDC
         basic_information: Podstawowe informacje
         cancel: Anuluj
-        client_id_help: ID klienta OAuth od Twojego dostawcy tożsamości
         client_id_label: ID klienta
         client_id_placeholder: twoj-client-id
-        client_secret_help: Sekret klienta OAuth (zaszyfrowany w bazie danych)
         client_secret_help_existing: " - pozostaw puste, aby zachować istniejący"
         client_secret_label: Sekret klienta
         client_secret_placeholder_existing: zapisany-sekret
@@ -77,7 +75,6 @@ pl:
         provisioning_title: Udostępnianie użytkowników
         redirect_uri_help: URL zwrotny do skonfigurowania u Twojego dostawcy tożsamości
         redirect_uri_label: URI przekierowania
-        redirect_uri_placeholder: https://yourdomain.com/auth/openid_connect/callback
         role_admin: Administrator
         role_guest: Gość
         role_mapping_help: Mapuj grupy/claims IdP na role aplikacji. Użytkownicy otrzymują
@@ -94,7 +91,6 @@ pl:
         scopes_label: Własne zakresy
         strategy_github: GitHub
         strategy_google_oauth2: Google OAuth2
-        strategy_help: Strategia uwierzytelniania do użycia
         strategy_label: Strategia
         strategy_openid_connect: OpenID Connect
         strategy_saml: SAML 2.0

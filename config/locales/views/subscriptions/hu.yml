@@ -1,7 +1,6 @@
 ---
 hu:
   subscriptions:
-    self_hosted_alert: "%{product_name} önállóan üzemeltetett módban nem érhető el."
     upgrade:
       already_contributing: Már hozzájárulsz. Köszönjük!
       page_title: "Frissítés"

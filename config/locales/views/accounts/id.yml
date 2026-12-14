@@ -85,8 +85,6 @@ id:
         next: Berikutnya
         previous: Sebelumnya
       method_selector:
-        connected_entry: Hubungkan rekening
-        connected_entry_eu: Hubungkan rekening UE
         link_with_provider: "Hubungkan dengan %{provider}"
         lunchflow_entry: Hubungkan rekening Lunch Flow
         manual_entry: Masukkan saldo rekening

@@ -147,9 +147,7 @@ hu:
       failure: Nem sikerült elvetni a duplikátum-javaslatot
     pending_duplicate_merge:
       possible_duplicate: Duplikátum?
-      possible_duplicate_short: Dup?
       review_recommended: Ellenőrzés
-      review_recommended_short: Ell.
       confirm_title: "Egyesítés a közzétett tranzakcióval (%{posted_amount})"
       reject_title: Különálló tranzakcióként megtartás
     summary:
@@ -217,7 +215,6 @@ hu:
       drag_drop_subtitle: Tranzakciók közvetlen feltöltése
       transaction: tranzakció
       transactions: tranzakció
-    toggle_recurring_section: Közelgő ismétlődő tranzakciók megjelenítése/elrejtése
     search:
       filters:
         account: Számla
@@ -322,7 +319,6 @@ hu:
       failed_upload: "Nem sikerült feltölteni a mellékletet: %{error}"
       no_files_selected: "Nincsenek kijelölt fájlok a feltöltéshez"
       attachment_deleted: "Melléklet sikeresen törölve"
-      failed_delete: "Nem sikerült törölni a mellékletet: %{error}"
       upload_failed: "Nem sikerült feltölteni a mellékletet. Kérlek próbáld újra, vagy lépj kapcsolatba a támogatással."
       delete_failed: "Nem sikerült törölni a mellékletet. Kérlek próbáld újra, vagy lépj kapcsolatba a támogatással."
       upload: "Feltöltés"

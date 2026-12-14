@@ -48,9 +48,6 @@ hu:
       setup_description: Válaszd ki, melyik Coinbase pénztárcákat szeretnéd követni.
       setup_action: Pénztárcák importálása
       import_wallets_menu: Pénztárcák importálása
-      more_wallets_available:
-        one: "%{count} további pénztárca elérhető importálásra"
-        other: "%{count} további pénztárca elérhető importálásra"
     select_existing_account:
       title: Coinbase számla összekapcsolása
       no_accounts_found: Nem találhatók Coinbase számlák.

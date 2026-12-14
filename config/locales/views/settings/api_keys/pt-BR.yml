@@ -92,11 +92,6 @@ pt-BR:
         scope_read_only_description: Ver suas contas, transações e saldos
         scope_read_write: Leitura/Gravação
         scope_read_write_description: Ver seus dados e criar novas transações
-        scope_details:
-          read_accounts: "Ver informações da conta, saldos e dados a nível de conta"
-          read_transactions: "Ver dados de transação, categorias e detalhes de transação"
-          read_balances: "Ver dados históricos de saldo e tendências de valor da conta"
-          write_transactions: "Criar e atualizar registros de transação (em breve)"
         security_warning_title: "Aviso de Segurança"
         security_warning_body: Sua chave de API será exibida apenas uma vez após a criação. Copie-a e guarde-a com segurança. Qualquer pessoa com acesso a esta chave poderá acessar seus dados de acordo com as permissões que você selecionar.
         security_warning: "Sua chave de API será mostrada apenas uma vez após a criação. Armazene-a com segurança e nunca a compartilhe publicamente. Se você perdê-la, precisará criar uma nova."

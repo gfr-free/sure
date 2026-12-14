@@ -79,8 +79,6 @@ ca:
         previous: Anterior
       import_accounts: Importa comptes
       method_selector:
-        connected_entry: Enllaça el compte
-        connected_entry_eu: Enllaça el compte de la UE
         link_with_provider: Enllaça amb %{provider}
         lunchflow_entry: Enllaça compte de Lunch Flow
         manual_entry: Introdueix el saldo del compte

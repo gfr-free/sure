@@ -22,7 +22,6 @@ nb:
       outgoing_fee: Gebyr for utgående overføring
       incoming_fee: Gebyr for innkommende overføring
       destination_amount: Mottatt beløp
-      destination_amount_display: 'Mottatt beløp: %{amount}'
       exchange_rate_display: 'Valutakurs: %{rate}'
       source_amount: Sendt beløp
     new:

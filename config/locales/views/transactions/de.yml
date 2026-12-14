@@ -200,7 +200,6 @@ de:
       drag_drop_subtitle: Transaktionen direkt hochladen
       transaction: Transaktion
       transactions: Transaktionen
-    toggle_recurring_section: Anstehende wiederkehrende Transaktionen ein-/ausblenden
     search:
       filters:
         account: Konto
@@ -336,7 +335,6 @@ de:
       browse_to_add: Dateien auswählen
       cannot_exceed: Maximal %{count} Anhänge pro Transaktion
       delete_failed: Der Anhang ließ sich nicht löschen. Versuch es noch einmal oder wende dich an den Support.
-      failed_delete: 'Anhang konnte nicht gelöscht werden: %{error}'
       failed_upload: 'Anhang konnte nicht hochgeladen werden: %{error}'
       files:
         one: Datei (1)
@@ -409,10 +407,8 @@ de:
     pending_duplicate_merge:
       confirm_title: Mit gebuchter Transaktion zusammenführen (%{posted_amount})
       possible_duplicate: Duplikat?
-      possible_duplicate_short: Dup?
       reject_title: Als getrennte Transaktionen behalten
       review_recommended: Prüfen
-      review_recommended_short: Prüf
     selection_bar:
       duplicate: Duplizieren
       edit: Bearbeiten

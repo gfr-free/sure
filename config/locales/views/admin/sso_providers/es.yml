@@ -58,7 +58,6 @@ es:
         basic_information: Información básica
         oauth_configuration: Configuración OAuth/OIDC
         strategy_label: Estrategia
-        strategy_help: La estrategia de autenticación a utilizar
         strategy_openid_connect: OpenID Connect
         strategy_saml: SAML 2.0
         strategy_google_oauth2: Google OAuth2
@@ -79,14 +78,11 @@ es:
         issuer_help: URL del emisor OIDC (validará el punto de conexión .well-known/openid-configuration)
         client_id_label: ID de cliente (Client ID)
         client_id_placeholder: tu-id-de-cliente
-        client_id_help: ID de cliente OAuth de tu proveedor de identidad
         client_secret_label: Secreto de cliente (Client Secret)
         client_secret_placeholder_new: tu-secreto-de-cliente
         client_secret_placeholder_existing: ••••••••••••••••
-        client_secret_help: Secreto de cliente OAuth (encriptado en la base de datos)
         client_secret_help_existing: ' - dejar en blanco para mantener el actual'
         redirect_uri_label: URI de redirección
-        redirect_uri_placeholder: https://tudominio.com/auth/openid_connect/callback
         redirect_uri_help: URL de retorno para configurar en tu proveedor de identidad
         saml_sp_callback_url_label: URL de callback del SP (URL ACS)
         saml_sp_callback_url_help: Configura esta URL como Assertion Consumer Service URL en tu IdP

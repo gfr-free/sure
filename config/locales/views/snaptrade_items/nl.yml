@@ -194,10 +194,8 @@ nl:
         one: "%{count} broker"
         other: "%{count} brokers"
     syncer:
-      discovering: "Accounts zoeken..."
       importing: "Accounts importeren uit SnapTrade..."
       processing: "Posities en activiteiten verwerken..."
       calculating: "Saldi berekenen..."
-      checking_config: "Accountconfiguratie controleren..."
       needs_setup: "%{count} accounts moeten worden ingesteld..."
       activities_fetching_async: "Activiteiten worden op de achtergrond opgehaald. Bij nieuwe brokerkoppelingen kan dit tot een minuut duren."

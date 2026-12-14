@@ -27,8 +27,6 @@ pt-PT:
     index:
       bootstrap: Utilizar predefinições (recomendado)
       categories: Categorias
-      categories_expenses: Categorias de despesas
-      categories_incomes: Categorias de rendimentos
       delete_all: Eliminar tudo
       empty: Nenhuma categoria encontrada
       merge: Unir categorias

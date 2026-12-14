@@ -31,8 +31,6 @@ es:
     index:
       bootstrap: Usar predeterminadas (recomendado)
       categories: Categorías
-      categories_expenses: Categorías de gastos
-      categories_incomes: Categorías de ingresos
       delete_all: Eliminar todo
       empty: No se encontraron categorías
       lock_categories: Bloquear creación de categorías

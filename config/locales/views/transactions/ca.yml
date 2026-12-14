@@ -21,7 +21,6 @@ ca:
       cannot_exceed: No es poden superar %{count} adjunts per transacció
       delete_failed: No s'ha pogut eliminar l'adjunt. Torna-ho a provar o contacta
         amb suport.
-      failed_delete: 'No s''ha pogut eliminar l''adjunt: %{error}'
       failed_upload: 'No s''ha pogut pujar l''adjunt: %{error}'
       files:
         one: Fitxer (%{count})
@@ -217,10 +216,8 @@ ca:
     pending_duplicate_merge:
       confirm_title: Fusiona amb la transacció comptabilitzada (%{posted_amount})
       possible_duplicate: Duplicat?
-      possible_duplicate_short: Dup?
       reject_title: Mantén com a transaccions separades
       review_recommended: Revisa
-      review_recommended_short: Rev
     potential_duplicate_description: Aquesta transacció pendent pot ser la mateixa
       que la transacció comptabilitzada a sota. Si és així, fusiona-les per evitar comptabilitzar
       dues vegades.
@@ -374,7 +371,6 @@ ca:
       inflow: Entrada
       outflow: Sortida
       total_transactions: Total de transaccions
-    toggle_recurring_section: Mostra/Amaga les transaccions recurrents properes
     transaction:
       activity_type_tooltip: Tipus d'activitat d'inversió
       linked_with_provider: Enllaçat amb %{provider}

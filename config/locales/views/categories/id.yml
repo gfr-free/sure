@@ -31,8 +31,6 @@ id:
     index:
       bootstrap: Gunakan default (disarankan)
       categories: Kategori
-      categories_expenses: Kategori pengeluaran
-      categories_incomes: Kategori pemasukan
       delete_all: Hapus semua
       empty: Kategori tidak ditemukan
       lock_categories: Kunci pembuatan kategori

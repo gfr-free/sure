@@ -48,9 +48,6 @@ vi:
       setup_description: Chọn ví Coinbase bạn muốn theo dõi.
       setup_action: Nhập ví
       import_wallets_menu: Nhập ví
-      more_wallets_available:
-        one: "%{count} ví khác có sẵn để nhập"
-        other: "%{count} ví khác có sẵn để nhập"
     select_existing_account:
       title: Liên kết tài khoản Coinbase
       no_accounts_found: Không tìm thấy tài khoản Coinbase nào.

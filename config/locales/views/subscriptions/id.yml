@@ -1,7 +1,6 @@
 ---
 id:
   subscriptions:
-    self_hosted_alert: "%{product_name} tidak tersedia dalam mode self-hosted."
     upgrade:
       already_contributing: Anda sudah berkontribusi. Terima kasih!
       page_title: Tingkatkan

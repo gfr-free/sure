@@ -362,18 +362,10 @@ fr:
     type: type
     update:
       errors:
-        access_key_compromised: La clé d'accès peut être compromise, expirée ou déjà
-          utilisée. Veuillez en créer un nouveau.
-        blank_access_key: Veuillez saisir une clé d'accès Sophtron.
-        blank_user_id: Veuillez saisir un identifiant utilisateur Sophtron.
         invalid_access_key: Clé d'accès invalide. Veuillez vérifier que vous avez
           copié la clé d'accès complète de Sophtron.
-        invalid_user_id: ID utilisateur invalide. Veuillez vérifier que vous avez
-          copié l'ID utilisateur complet de Sophtron.
         unexpected: Une erreur inattendue s'est produite. Veuillez réessayer ou contacter
           l'assistance.
         update_failed: 'Échec de la mise à jour de la connexion : %{message}'
-        user_id_compromised: L'ID utilisateur peut être compromis, expiré ou déjà
-          utilisé. Veuillez en créer un nouveau.
       success: Connexion Sophtron mise à jour avec succès ! Vos comptes sont en cours
         de reconnexion.

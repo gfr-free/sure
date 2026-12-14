@@ -15,7 +15,6 @@ id:
       incoming_fee: Biaya transfer masuk
       date: Tanggal
       destination_amount: Jumlah tujuan
-      destination_amount_display: "Jumlah tujuan: %{amount}"
       exchange_rate_display: "Kurs valas: %{rate}"
       expense: Pengeluaran
       from: Dari

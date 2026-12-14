@@ -27,8 +27,6 @@ pl:
     index:
       bootstrap: Użyj domyślnych (zalecane)
       categories: Kategorie
-      categories_expenses: Kategorie wydatków
-      categories_incomes: Kategorie przychodów
       delete_all: Usuń wszystkie
       empty: Nie znaleziono kategorii
       merge: Scal kategorie

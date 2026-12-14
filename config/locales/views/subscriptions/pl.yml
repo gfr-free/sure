@@ -5,7 +5,6 @@ pl:
       trial_already_used: Okres próbny już się rozpoczął albo zakończył. Przejdź na
         wersję płatną, aby kontynuować.
       welcome: Witaj w Sure!
-    self_hosted_alert: "%{product_name} nie jest dostępny w trybie self-hosted."
     success:
       contribution_failed: Coś poszło nie tak podczas przetwarzania Twojej wpłaty.
         Spróbuj ponownie.

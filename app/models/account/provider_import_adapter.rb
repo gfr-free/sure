@@ -268,12 +268,18 @@ class Account::ProviderImportAdapter
       auto_category = nil
       if Transaction::INTERNAL_MOVEMENT_LABELS.include?(detected_label)
         auto_kind = "funds_movement"
-      elsif detected_label == "Contribution" && (account.investment? || account.crypto?)
+      elsif detected_label == "Contribution" && account.supports_contribution_default?
         # Some providers (SnapTrade for Wealthsimple cash accounts) label every
         # deposit on a bank account CONTRIBUTION. There it is salary or another
         # inflow, not money moving into an investment, so it keeps its own kind.
-        auto_kind = "investment_contribution"
-        auto_category = account.family.investment_contributions_category
+        # An account whose transfers don't count as contributions books the
+        # deposit as a plain transfer, as Transfer.kind_for_account does.
+        if account.transfers_count_as_contribution?
+          auto_kind = "investment_contribution"
+          auto_category = account.family.investment_contributions_category
+        else
+          auto_kind = "funds_movement"
+        end
       elsif account.accountable_type == "Loan" && entry.amount.negative?
         auto_kind = "loan_payment"
       end

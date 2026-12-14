@@ -46,6 +46,25 @@ class Transfer::CreatorTest < ActiveSupport::TestCase
     assert_equal "Transfer from #{@source_account.name}", inflow.entry.name
   end
 
+  test "creates a plain transfer into an account whose transfers don't count as contributions" do
+    @destination_account.update!(transfers_count_as_contribution: false)
+
+    transfer = Transfer::Creator.new(
+      family: @family,
+      source_account_id: @source_account.id,
+      destination_account_id: @destination_account.id,
+      date: @date,
+      amount: @amount
+    ).create
+
+    assert transfer.persisted?
+    outflow = transfer.outflow_transaction
+    assert_equal "funds_movement", outflow.kind
+    assert_nil outflow.category
+    assert_equal "funds_movement", transfer.inflow_transaction.kind
+    assert transfer.investment_contribution_switchable?
+  end
+
   test "creates basic transfer between depository accounts" do
     other_depository = @family.accounts.create!(name: "Savings", balance: 1000, currency: "USD", accountable: Depository.new)
 

@@ -152,6 +152,35 @@ class Account::ProviderImportAdapterTest < ActiveSupport::TestCase
     assert_nil broker_entry.transaction.category
   end
 
+  test "a deposit labelled as a contribution is a plain transfer on an account whose transfers don't count as contributions" do
+    account = accounts(:investment)
+    account.update!(transfers_count_as_contribution: false)
+
+    entry = Account::ProviderImportAdapter.new(account).import_transaction(
+      external_id: "broker_deposit_flag_off", amount: -250.00, currency: "USD", date: Date.current,
+      name: "Deposit", source: "plaid", investment_activity_label: "Contribution"
+    )
+
+    assert_equal "funds_movement", entry.transaction.kind
+    assert_nil entry.transaction.category
+    assert_equal "Contribution", entry.transaction.investment_activity_label
+  end
+
+  test "re-importing a provider contribution after the account stopped counting contributions makes it a plain transfer" do
+    account = accounts(:crypto)
+    adapter = Account::ProviderImportAdapter.new(account)
+    deposit = { external_id: "crypto_deposit_resync", amount: -100.00, currency: "USD", date: Date.current,
+                name: "Deposit", source: "coinbase", investment_activity_label: "Contribution" }
+    entry = adapter.import_transaction(**deposit)
+    assert_equal "investment_contribution", entry.transaction.kind
+
+    account.update_columns(transfers_count_as_contribution: false)
+    adapter.import_transaction(**deposit)
+
+    assert_equal "funds_movement", entry.transaction.reload.kind
+    assert_nil entry.transaction.category
+  end
+
   test "a deposit labelled as a contribution on a bank account stays a standard inflow" do
     entry = @adapter.import_transaction(
       external_id: "snaptrade_chequing_deposit_1",

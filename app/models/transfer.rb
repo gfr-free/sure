@@ -43,24 +43,43 @@ class Transfer < ApplicationRecord
     # it (the inflow leg is always funds_movement, see kind_for_leg).
     # from_account: an investment/crypto destination only counts as a
     # contribution when the source isn't itself an investment/crypto account,
-    # otherwise it's a plain funds movement.
+    # otherwise it's a plain funds movement. A destination whose
+    # transfers_count_as_contribution is off gets a plain funds movement
+    # instead of a contribution (see Account#transfers_count_as_contribution).
     def kind_for_account(account, from_account: nil)
-      if account.loan?
-        "loan_payment"
-      elsif account.credit_card?
-        "cc_payment"
-      elsif account.investment? || account.crypto?
-        if from_account && (from_account.investment? || from_account.crypto?)
-          "funds_movement"
-        else
-          "investment_contribution"
-        end
-      elsif account.liability?
-        "cc_payment"
-      else
+      kind = kind_for_account_type(account, from_account: from_account)
+
+      if kind == "investment_contribution" && !account.transfers_count_as_contribution?
         "funds_movement"
+      else
+        kind
       end
     end
+
+    # Whether a transfer into this account can be an investment contribution
+    # at all, regardless of the account's transfers_count_as_contribution.
+    def contribution_destination?(account, from_account: nil)
+      kind_for_account_type(account, from_account: from_account) == "investment_contribution"
+    end
+
+    private
+      def kind_for_account_type(account, from_account: nil)
+        if account.loan?
+          "loan_payment"
+        elsif account.credit_card?
+          "cc_payment"
+        elsif account.investment? || account.crypto?
+          if from_account && (from_account.investment? || from_account.crypto?)
+            "funds_movement"
+          else
+            "investment_contribution"
+          end
+        elsif account.liability?
+          "cc_payment"
+        else
+          "funds_movement"
+        end
+      end
   end
 
   def has_source_fee?
@@ -135,9 +154,11 @@ class Transfer < ApplicationRecord
   # A transfer into an investment or crypto account counts as an investment
   # contribution (a budgeted expense) by default. A user can make it a plain
   # transfer instead, e.g. when a brokerage or crypto account only converts
-  # money into another currency.
+  # money into another currency. The destination account's
+  # transfers_count_as_contribution only sets the default, so a transfer into
+  # an account with it off can still be switched to a contribution.
   def investment_contribution_switchable?
-    confirmed? && contribution_by_default?
+    confirmed? && contribution_destination?
   end
 
   def investment_contribution?
@@ -290,15 +311,15 @@ class Transfer < ApplicationRecord
       outflow_transaction&.reload
     end
 
-    def contribution_by_default?
-      to_account.present? && Transfer.kind_for_account(to_account, from_account: from_account) == "investment_contribution"
+    def contribution_destination?
+      to_account.present? && Transfer.contribution_destination?(to_account, from_account: from_account)
     end
 
     # The outflow kind update_investment_contribution! set and locked.
     def investment_contribution_chosen?(transaction)
       transaction.locked?(:kind) &&
         %w[investment_contribution funds_movement].include?(transaction.kind) &&
-        contribution_by_default?
+        contribution_destination?
     end
 
     # Gives each surviving transaction back its standalone state. When the

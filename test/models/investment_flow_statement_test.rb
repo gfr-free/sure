@@ -77,6 +77,31 @@ class InvestmentFlowStatementTest < ActiveSupport::TestCase
     assert_equal 500, expenses_after - expenses_before, "the contribution is budgeted once, on the cash leg"
   end
 
+  test "contributions keep counting when the account's transfers do not count as contributions" do
+    family = families(:dylan_family)
+    brokerage = accounts(:investment)
+    brokerage.update!(transfers_count_as_contribution: false)
+    period = Period.custom(start_date: Date.current, end_date: Date.current)
+    expenses_before = IncomeStatement.new(family).expense_totals(period: period).total
+
+    provider = Account::ProviderImportAdapter.new(brokerage).import_transaction(
+      external_id: "plaid_brokerage_standalone_contribution", amount: -500, currency: "USD",
+      date: Date.current, name: "Contribution", source: "plaid",
+      investment_activity_label: "Contribution"
+    )
+    assert_equal "funds_movement", provider.transaction.reload.kind
+
+    user_made = create_matched_contribution(family, from: accounts(:depository), to: brokerage)
+    assert_equal "funds_movement", user_made.transaction.reload.kind
+    assert_equal "funds_movement", user_made.transaction.transfer.outflow_transaction.kind
+
+    totals = InvestmentFlowStatement.new(family).period_totals(period: period)
+    assert_equal Money.new(750, "USD"), totals.contributions
+
+    expenses_after = IncomeStatement.new(family).expense_totals(period: period).total
+    assert_equal expenses_before, expenses_after, "neither contribution is budgeted as spending"
+  end
+
   test "a matched provider withdrawal still counts once" do
     family = families(:dylan_family)
     period = Period.custom(start_date: Date.current, end_date: Date.current)

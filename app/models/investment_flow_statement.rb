@@ -32,6 +32,7 @@ class InvestmentFlowStatement
     # confirmed later, so a part of a confirmed leg is left to
     # matched_investment_flows and its endpoint rule.
     ordinary = base.where(kind: %w[standard investment_contribution])
+      .or(contributions_booked_as_transfers(base))
     scope = ordinary.where(entries: { parent_entry_id: nil })
       .or(ordinary.where.not(entries: { parent_entry_id: confirmed_transfer_leg_entries }))
       .or(matched_investment_flows(base))
@@ -69,6 +70,24 @@ class InvestmentFlowStatement
   PeriodTotals = Data.define(:contributions, :withdrawals, :net_flow)
 
   private
+    # A provider-reported contribution on an account whose transfers don't count
+    # as contributions is booked as funds_movement (see
+    # Account::ProviderImportAdapter). That switch only affects budget and
+    # spending, so the deposit still counts here. A kind the user chose stays
+    # out, as it does with the switch on.
+    def contributions_booked_as_transfers(base)
+      accounts = family.accounts
+        .where(accountable_type: INVESTMENT_ACCOUNT_TYPES, transfers_count_as_contribution: false)
+        .select(:id)
+
+      base
+        .where("transactions.investment_activity_label = ?", "Contribution")
+        .where(kind: "funds_movement")
+        .where(entries: { account_id: accounts })
+        .where.not(entries: { id: confirmed_transfer_leg_entries })
+        .enrichable(:kind)
+    end
+
     # Matching a provider "Contribution" or "Withdrawal" on an investment/crypto
     # account to its cash counterpart turns that leg into funds_movement
     # (Transfer#kind_for_leg), so the kind filter above would drop it. Count it

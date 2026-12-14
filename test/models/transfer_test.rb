@@ -366,6 +366,88 @@ class TransferTest < ActiveSupport::TestCase
     assert_equal "investment_contribution", Transfer.kind_for_account(accounts(:investment), from_account: accounts(:depository))
   end
 
+  test "kind_for_account returns funds_movement into an account whose transfers don't count as contributions" do
+    accounts(:investment).update_columns(transfers_count_as_contribution: false)
+    accounts(:crypto).update_columns(transfers_count_as_contribution: false)
+
+    assert_equal "funds_movement", Transfer.kind_for_account(accounts(:investment), from_account: accounts(:depository))
+    assert_equal "funds_movement", Transfer.kind_for_account(accounts(:crypto))
+    assert Transfer.contribution_destination?(accounts(:investment), from_account: accounts(:depository))
+  end
+
+  test "kind_for_account ignores transfers_count_as_contribution on accounts that are never a contribution" do
+    accounts(:credit_card).update_columns(transfers_count_as_contribution: false)
+    accounts(:loan).update_columns(transfers_count_as_contribution: false)
+
+    assert_equal "cc_payment", Transfer.kind_for_account(accounts(:credit_card))
+    assert_equal "loan_payment", Transfer.kind_for_account(accounts(:loan))
+  end
+
+  test "confirm! makes a transfer into an account whose transfers don't count as contributions a plain transfer" do
+    accounts(:investment).update_columns(transfers_count_as_contribution: false)
+    transfer = create_pending_transfer(from: accounts(:depository), to: accounts(:investment))
+
+    transfer.confirm!
+
+    outflow = transfer.outflow_transaction.reload
+    assert_equal "funds_movement", outflow.kind
+    assert_nil outflow.category
+    assert_not outflow.locked?(:kind)
+    assert_not transfer.investment_contribution?
+    assert_nil transfer.investment_contribution_choice
+  end
+
+  test "a transfer into an account whose transfers don't count as contributions can still be switched to one" do
+    accounts(:investment).update_columns(transfers_count_as_contribution: false)
+    transfer = create_pending_transfer(from: accounts(:depository), to: accounts(:investment))
+    transfer.confirm!
+
+    assert transfer.investment_contribution_switchable?
+    assert transfer.update_investment_contribution!(true)
+
+    outflow = transfer.outflow_transaction.reload
+    assert_equal "investment_contribution", outflow.kind
+    assert_equal families(:dylan_family).investment_contributions_category, outflow.category
+    assert transfer.investment_contribution?
+    assert_equal true, transfer.investment_contribution_choice
+  end
+
+  test "a per-transfer contribution choice wins over the account default" do
+    transfer = create_pending_transfer(from: accounts(:depository), to: accounts(:investment))
+    transfer.confirm!
+    transfer.update_investment_contribution!(true)
+
+    accounts(:investment).update!(transfers_count_as_contribution: false)
+
+    transfer = Transfer.find(transfer.id)
+    assert_equal "investment_contribution", transfer.outflow_transaction.kind
+    assert transfer.investment_contribution?
+    assert_equal true, transfer.investment_contribution_choice
+  end
+
+  test "turning off transfers_count_as_contribution reconciles existing unlocked transfers into the account" do
+    category = families(:dylan_family).investment_contributions_category
+    unlocked = create_pending_transfer(from: accounts(:depository), to: accounts(:investment))
+    unlocked.confirm!
+    locked = create_pending_transfer(from: accounts(:depository), to: accounts(:investment))
+    locked.confirm!
+    locked.update_investment_contribution!(true)
+    elsewhere = create_pending_transfer(from: accounts(:depository), to: accounts(:crypto))
+    elsewhere.confirm!
+
+    accounts(:investment).update!(transfers_count_as_contribution: false)
+
+    assert_equal "funds_movement", unlocked.outflow_transaction.reload.kind
+    assert_nil unlocked.outflow_transaction.category_id
+    assert_equal "investment_contribution", locked.outflow_transaction.reload.kind
+    assert_equal category, locked.outflow_transaction.category
+    assert_equal "investment_contribution", elsewhere.outflow_transaction.reload.kind
+
+    accounts(:investment).update!(transfers_count_as_contribution: true)
+
+    assert_equal "investment_contribution", unlocked.outflow_transaction.reload.kind
+  end
+
   test "categorizable? is true for loan payment transfers" do
     outflow_entry = create_transaction(date: Date.current, account: accounts(:depository), amount: 500, kind: "loan_payment")
     inflow_entry = create_transaction(date: Date.current, account: accounts(:loan), amount: -500, kind: "loan_payment")

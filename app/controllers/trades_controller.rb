@@ -143,6 +143,12 @@ class TradesController < ApplicationController
         elsif !update_params[:entryable_attributes].key?(:qty)
           stored.qty
         end
+        # The drawer shows a zero fee as an empty field, so empty means no fee.
+        # Only here, where the amount is recalculated with it.
+        if update_params[:entryable_attributes].key?(:fee) && fee.blank?
+          fee = update_params[:entryable_attributes][:fee] = 0
+        end
+
         fee_val = fee.present? ? fee.to_d : (stored.fee || 0)
 
         # Text or a blank as qty goes to the model as sent, which refuses it;

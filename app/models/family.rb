@@ -60,6 +60,7 @@ class Family < ApplicationRecord
   has_many :categories, dependent: :destroy
   has_many :ai_comparisons, class_name: "Ai::Comparison", dependent: :delete_all
   has_many :merchants, dependent: :destroy, class_name: "FamilyMerchant"
+  has_many :merchant_website_lookups, dependent: :delete_all
 
   has_many :budgets, dependent: :destroy
   has_many :budget_categories, through: :budgets

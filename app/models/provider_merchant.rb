@@ -50,6 +50,25 @@ class ProviderMerchant < Merchant
   # from a provider or the LLM before Brandfetch was configured.
   scope :missing_logo, -> { where.not(website_url: [ nil, "" ]).where(logo_url: [ nil, "" ]) }
 
+  # Merchants without a website that the LLM may still be asked about on
+  # behalf of this family. A merchant this family's lookup answered with
+  # not_found is never sent again for it: most of these are people (bank
+  # transfers), whose names would otherwise go to the LLM on every run without
+  # ever producing a website. Other families are not affected, since their
+  # model may know the name. A failed lookup says nothing about the merchant,
+  # so it stays due.
+  #
+  # NOT EXISTS instead of where.not(id:): callers merge this into a scope that
+  # already filters on merchants.id, and merge would replace that condition.
+  scope :website_lookup_due_for, ->(family) {
+    lookups = MerchantWebsiteLookup.arel_table
+    known_misses = MerchantWebsiteLookup.not_found
+      .where(family_id: family.id)
+      .where(lookups[:merchant_id].eq(arel_table[:id]))
+
+    where(website_url: [ nil, "" ]).where.not(known_misses.arel.exists)
+  }
+
   # Generates Brandfetch logos for merchants in the current scope that have a
   # website but no logo. Needs no LLM. Returns the number of logos generated.
   def self.backfill_logos

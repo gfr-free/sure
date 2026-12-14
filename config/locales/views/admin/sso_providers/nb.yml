@@ -91,6 +91,8 @@ nb:
         saml_sp_callback_url_label: SP-tilbakekallings-URL (ACS-URL)
         saml_sp_callback_url_help: Konfigurer denne URL-en som Assertion Consumer Service-URL hos IdP-en din
         copy_button: Kopier
+        copied: "Kopiert!"
+        copy_failed: "Kopiering mislyktes"
         cancel: Avbryt
         submit: Lagre leverandør
         create_provider: Opprett leverandør

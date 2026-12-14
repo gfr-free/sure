@@ -1,0 +1,52 @@
+<%# locals: (breakdown:, currency:) %>
+<%# The Activity Breakdown by month. Months are split into tables of six so a
+    long period still fits the A4 page; the last table carries the total. %>
+<% month_chunks = breakdown[:months].each_slice(6).to_a %>
+<section class="tufte-section">
+  <h2 class="tufte-section-title"><%= t("reports.print.monthly_breakdown.title") %></h2>
+  <% [ [ :income, t("reports.print.monthly_breakdown.income"), "tufte-income" ], [ :expenses, t("reports.print.monthly_breakdown.expenses"), "tufte-expense" ] ].each do |type, label, amount_class| %>
+    <% rows = breakdown[type] %>
+    <% next if rows.empty? %>
+    <h3 class="tufte-subsection"><%= label %></h3>
+    <% month_chunks.each_with_index do |months, chunk_index| %>
+      <% last_chunk = chunk_index == month_chunks.size - 1 %>
+      <table class="tufte-table tufte-compact">
+        <thead>
+          <tr>
+            <th><%= t("reports.print.monthly_breakdown.category") %></th>
+            <% months.each do |month| %>
+              <th class="tufte-right"><%= l(month, format: "%b %Y") %></th>
+            <% end %>
+            <% if last_chunk %>
+              <th class="tufte-right"><%= t("reports.print.monthly_breakdown.total") %></th>
+            <% end %>
+          </tr>
+        </thead>
+        <tbody>
+          <% rows.each do |row| %>
+            <tr>
+              <td><%= row[:uncategorized] ? t("reports.transactions_breakdown.table.uncategorized") : row[:category] %></td>
+              <% months.each do |month| %>
+                <td class="tufte-right"><%= Money.new(row[:months][month] || 0, currency).format %></td>
+              <% end %>
+              <% if last_chunk %>
+                <td class="tufte-right <%= amount_class %>"><%= Money.new(row[:total], currency).format %></td>
+              <% end %>
+            </tr>
+          <% end %>
+        </tbody>
+        <tfoot>
+          <tr>
+            <td><%= t("reports.print.monthly_breakdown.total") %></td>
+            <% months.each do |month| %>
+              <td class="tufte-right"><%= Money.new(rows.sum { |row| row[:months][month] || 0 }, currency).format %></td>
+            <% end %>
+            <% if last_chunk %>
+              <td class="tufte-right <%= amount_class %>"><%= Money.new(rows.sum { |row| row[:total] }, currency).format %></td>
+            <% end %>
+          </tr>
+        </tfoot>
+      </table>
+    <% end %>
+  <% end %>
+</section>

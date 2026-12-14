@@ -4,7 +4,7 @@ class ReportsController < ApplicationController
   SIGN_AGNOSTIC_EXPENSE_KINDS = %w[loan_payment investment_contribution].freeze
 
   # Bump when the body's markup changes, so a deploy never serves the old one.
-  REPORT_BODY_CACHE_VERSION = 6
+  REPORT_BODY_CACHE_VERSION = 7
   # Every parameter the body is built from, as a background rebuild repeats
   # it and as part of the cache key: the period, the tag and entry filters,
   # the breakdown's sort and the trend chart's selection.
@@ -52,6 +52,7 @@ class ReportsController < ApplicationController
   def print
     # The print view does not render the chart, so skip its bucket queries.
     setup_report_data(show_flash: false, include_trend: false)
+    @monthly_breakdown = build_monthly_breakdown_for_export
 
     render layout: "print"
   end
@@ -119,22 +120,14 @@ class ReportsController < ApplicationController
                   type: "text/csv"
       end
 
-      # Excel and PDF exports require additional gems (caxlsx and prawn)
-      # Uncomment and install gems if needed:
-      #
-      # format.xlsx do
-      #   xlsx_data = generate_transactions_xlsx
-      #   send_data xlsx_data,
-      #             filename: "transactions_breakdown_#{@start_date.strftime('%Y%m%d')}_to_#{@end_date.strftime('%Y%m%d')}.xlsx",
-      #             type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-      # end
-      #
-      # format.pdf do
-      #   pdf_data = generate_transactions_pdf
-      #   send_data pdf_data,
-      #             filename: "transactions_breakdown_#{@start_date.strftime('%Y%m%d')}_to_#{@end_date.strftime('%Y%m%d')}.pdf",
-      #             type: "application/pdf"
-      # end
+      format.xlsx do
+        workbook = Reports::TransactionsBreakdownWorkbook.new(
+          breakdown: @export_data, currency: Current.family.currency, start_date: @start_date, end_date: @end_date
+        )
+        send_data workbook.to_xlsx,
+                  filename: "transactions_breakdown_#{@start_date.strftime('%Y%m%d')}_to_#{@end_date.strftime('%Y%m%d')}.xlsx",
+                  type: Mime[:xlsx].to_s
+      end
     end
   end
 
@@ -1208,7 +1201,9 @@ class ReportsController < ApplicationController
       transactions.each do |transaction|
         entry = transaction.entry
         next if entry.amount.zero? # neither income nor expense
-        is_expense = entry.amount > 0
+        # Loan payments and investment contributions are expenses whatever
+        # their sign, as in the income statement.
+        is_expense = entry.amount > 0 || SIGN_AGNOSTIC_EXPENSE_KINDS.include?(transaction.kind)
         type = is_expense ? "expense" : "income"
         category_name = transaction.category&.name || "Uncategorized"
         month_key = entry.date.beginning_of_month
@@ -1217,8 +1212,10 @@ class ReportsController < ApplicationController
         converted_amount = convert.call(entry)
         next if converted_amount.nil?
 
-        key = [ category_name, type ]
-        breakdown[key] ||= { category: category_name, type: type, months: {}, total: 0 }
+        # A category the family named "Uncategorized" stays apart from no category.
+        uncategorized = transaction.category.nil?
+        key = [ category_name, uncategorized, type ]
+        breakdown[key] ||= { category: category_name, uncategorized: uncategorized, type: type, months: {}, total: 0 }
         breakdown[key][:months][month_key] ||= 0
         breakdown[key][:months][month_key] += converted_amount
         breakdown[key][:total] += converted_amount
@@ -1228,6 +1225,7 @@ class ReportsController < ApplicationController
       result = breakdown.map do |key, data|
         {
           category: data[:category],
+          uncategorized: data[:uncategorized],
           type: data[:type],
           months: data[:months],
           total: data[:total]
@@ -1319,184 +1317,6 @@ class ReportsController < ApplicationController
           csv << totals_row
         end
       end
-    end
-
-    def generate_transactions_xlsx
-      require "caxlsx"
-
-      package = Axlsx::Package.new
-      workbook = package.workbook
-      bold_style = workbook.styles.add_style(b: true)
-
-      workbook.add_worksheet(name: "Breakdown") do |sheet|
-        # Build header row: Category + Month columns + Total
-        month_headers = @export_data[:months].map { |m| m.strftime("%b %Y") }
-        header_row = [ "Category" ] + month_headers + [ "Total" ]
-        sheet.add_row header_row, style: bold_style
-
-        # Income section
-        if @export_data[:income].any?
-          sheet.add_row [ "INCOME" ] + Array.new(month_headers.length + 1, ""), style: bold_style
-
-          @export_data[:income].each do |category_data|
-            row = [ category_data[:category] ]
-
-            # Add amounts for each month
-            @export_data[:months].each do |month|
-              amount = category_data[:months][month] || 0
-              row << Money.new(amount, Current.family.currency).format
-            end
-
-            # Add row total
-            row << Money.new(category_data[:total], Current.family.currency).format
-            sheet.add_row row
-          end
-
-          # Income totals row
-          totals_row = [ "TOTAL INCOME" ]
-          @export_data[:months].each do |month|
-            month_total = @export_data[:income].sum { |c| c[:months][month] || 0 }
-            totals_row << Money.new(month_total, Current.family.currency).format
-          end
-          grand_income_total = @export_data[:income].sum { |c| c[:total] }
-          totals_row << Money.new(grand_income_total, Current.family.currency).format
-          sheet.add_row totals_row, style: bold_style
-
-          # Blank row
-          sheet.add_row []
-        end
-
-        # Expenses section
-        if @export_data[:expenses].any?
-          sheet.add_row [ "EXPENSES" ] + Array.new(month_headers.length + 1, ""), style: bold_style
-
-          @export_data[:expenses].each do |category_data|
-            row = [ category_data[:category] ]
-
-            # Add amounts for each month
-            @export_data[:months].each do |month|
-              amount = category_data[:months][month] || 0
-              row << Money.new(amount, Current.family.currency).format
-            end
-
-            # Add row total
-            row << Money.new(category_data[:total], Current.family.currency).format
-            sheet.add_row row
-          end
-
-          # Expenses totals row
-          totals_row = [ "TOTAL EXPENSES" ]
-          @export_data[:months].each do |month|
-            month_total = @export_data[:expenses].sum { |c| c[:months][month] || 0 }
-            totals_row << Money.new(month_total, Current.family.currency).format
-          end
-          grand_expenses_total = @export_data[:expenses].sum { |c| c[:total] }
-          totals_row << Money.new(grand_expenses_total, Current.family.currency).format
-          sheet.add_row totals_row, style: bold_style
-        end
-      end
-
-      package.to_stream.read
-    end
-
-    def generate_transactions_pdf
-      require "prawn"
-
-      Prawn::Document.new(page_layout: :landscape) do |pdf|
-        pdf.text "Transaction Breakdown Report", size: 20, style: :bold
-        pdf.text "Period: #{@start_date.strftime('%b %-d, %Y')} to #{@end_date.strftime('%b %-d, %Y')}", size: 12
-        pdf.move_down 20
-
-        if @export_data[:income].any? || @export_data[:expenses].any?
-          # Build header row
-          month_headers = @export_data[:months].map { |m| m.strftime("%b %Y") }
-          header_row = [ "Category" ] + month_headers + [ "Total" ]
-
-          # Income section
-          if @export_data[:income].any?
-            pdf.text "INCOME", size: 14, style: :bold
-            pdf.move_down 10
-
-            income_table_data = [ header_row ]
-
-            @export_data[:income].each do |category_data|
-              row = [ category_data[:category] ]
-
-              @export_data[:months].each do |month|
-                amount = category_data[:months][month] || 0
-                row << Money.new(amount, Current.family.currency).format
-              end
-
-              row << Money.new(category_data[:total], Current.family.currency).format
-              income_table_data << row
-            end
-
-            # Income totals row
-            totals_row = [ "TOTAL INCOME" ]
-            @export_data[:months].each do |month|
-              month_total = @export_data[:income].sum { |c| c[:months][month] || 0 }
-              totals_row << Money.new(month_total, Current.family.currency).format
-            end
-            grand_income_total = @export_data[:income].sum { |c| c[:total] }
-            totals_row << Money.new(grand_income_total, Current.family.currency).format
-            income_table_data << totals_row
-
-            pdf.table(income_table_data, header: true, width: pdf.bounds.width, cell_style: { size: 8 }) do
-              row(0).font_style = :bold
-              row(0).background_color = "CCFFCC"
-              row(-1).font_style = :bold
-              row(-1).background_color = "99FF99"
-              columns(0).align = :left
-              columns(1..-1).align = :right
-              self.row_colors = [ "FFFFFF", "F9F9F9" ]
-            end
-
-            pdf.move_down 20
-          end
-
-          # Expenses section
-          if @export_data[:expenses].any?
-            pdf.text "EXPENSES", size: 14, style: :bold
-            pdf.move_down 10
-
-            expenses_table_data = [ header_row ]
-
-            @export_data[:expenses].each do |category_data|
-              row = [ category_data[:category] ]
-
-              @export_data[:months].each do |month|
-                amount = category_data[:months][month] || 0
-                row << Money.new(amount, Current.family.currency).format
-              end
-
-              row << Money.new(category_data[:total], Current.family.currency).format
-              expenses_table_data << row
-            end
-
-            # Expenses totals row
-            totals_row = [ "TOTAL EXPENSES" ]
-            @export_data[:months].each do |month|
-              month_total = @export_data[:expenses].sum { |c| c[:months][month] || 0 }
-              totals_row << Money.new(month_total, Current.family.currency).format
-            end
-            grand_expenses_total = @export_data[:expenses].sum { |c| c[:total] }
-            totals_row << Money.new(grand_expenses_total, Current.family.currency).format
-            expenses_table_data << totals_row
-
-            pdf.table(expenses_table_data, header: true, width: pdf.bounds.width, cell_style: { size: 8 }) do
-              row(0).font_style = :bold
-              row(0).background_color = "FFCCCC"
-              row(-1).font_style = :bold
-              row(-1).background_color = "FF9999"
-              columns(0).align = :left
-              columns(1..-1).align = :right
-              self.row_colors = [ "FFFFFF", "F9F9F9" ]
-            end
-          end
-        else
-          pdf.text "No transactions found for this period.", size: 12
-        end
-      end.render
     end
 
     # Export Authentication - handles both session and API key auth

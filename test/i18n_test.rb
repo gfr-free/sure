@@ -62,11 +62,35 @@ class I18nTest < ActiveSupport::TestCase
                  "Missing #{missing_keys.leaves.count} i18n keys, run `i18n-tasks missing' to show them"
   end
 
-  def test_no_unused_keys
-    skip "Skipping unused keys test"
-    unused_keys = @i18n.unused_keys(locales: [ :en ])
-    assert_empty unused_keys,
-                 "#{unused_keys.leaves.count} unused i18n keys, run `i18n-tasks unused' to show them"
+  UNUSED_KEYS_BASELINE = Rails.root.join("test/architecture/baselines/unused_translations.txt")
+
+  # Existing unused keys are frozen in the baseline; a key added without a
+  # reader fails. After deleting unused keys, regenerate the baseline with
+  #   UPDATE_BASELINE=1 bin/rails test test/i18n_test.rb -n test_no_new_unused_keys
+  def test_no_new_unused_keys
+    unused = @i18n.unused_keys(locales: [ :en ]).key_names(root: false).map(&:to_s)
+      .reject { |key| quoted_key_literals.include?(key) }.sort
+    if ENV["UPDATE_BASELINE"]
+      UNUSED_KEYS_BASELINE.write(UNUSED_KEYS_BASELINE.readlines.first + unused.map { |key| "#{key}\n" }.join)
+    end
+
+    known = UNUSED_KEYS_BASELINE.readlines(chomp: true).reject { |line| line.blank? || line.start_with?("#") }
+    new_unused = unused - known
+    assert_empty new_unused, <<~MESSAGE
+      These translation keys are not read anywhere. Use them via t(), or delete them from every locale
+      (never with `i18n-tasks normalize` or `remove-unused`, which reformat all files):
+      #{new_unused.join("\n")}
+    MESSAGE
+  end
+
+  # i18n-tasks only sees t() calls; a full key name passed as a string (to
+  # I18n.t in a ternary, or as a local such as waiting_key: to a shared
+  # partial) is a reader too.
+  def quoted_key_literals
+    @quoted_key_literals ||= Dir[Rails.root.join("{app,lib,config}/**/*.{rb,erb,js}")]
+      .reject { |path| path.include?("/locales/") }
+      .flat_map { |path| File.read(path, encoding: "UTF-8").scan(/["']([a-z0-9_]+(?:\.[a-z0-9_]+)+)["']/).flatten }
+      .to_set
   end
 
   def test_files_are_normalized

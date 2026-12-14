@@ -45,17 +45,18 @@ module Authentication
     # Every sign-in path (password, OIDC, passkey, desktop exchange, MFA) mints
     # its session here, so this is where the pre-auth Rails session is rotated
     # to prevent fixation (CWE-384). Only an OIDC sign-in should ask to keep
-    # the federated-logout keys it just stored. A path that checked the
+    # the federated-logout keys it just stored and hands on its id_token, which
+    # the new Session keeps for RP-initiated logout. A path that checked the
     # password passes the #password_fingerprint it saw, so a password change
     # since that check ends the sign-in.
-    def create_session_for(user, preserve_oidc_handoff: false, password_fingerprint: nil)
+    def create_session_for(user, preserve_oidc_handoff: false, password_fingerprint: nil, id_token_hint: nil)
       return false unless user&.persisted?
 
       # with_active_lock! has already refused an inactive user by the time the
       # block runs, so a rejected sign-in never rotates the session.
       user.with_active_lock!(password_fingerprint: password_fingerprint) do
         rotate_rails_session(preserve_oidc_handoff: preserve_oidc_handoff)
-        session = user.sessions.create!
+        session = user.sessions.create!(id_token_hint: id_token_hint)
         cookies.signed.permanent[:session_token] = { value: session.id, httponly: true }
         session
       end
@@ -70,7 +71,10 @@ module Authentication
     # factor that checked the password hands its #password_fingerprint on to
     # the MFA step; any other first factor clears one left behind.
     def begin_mfa_handoff(user, from_oidc: false, password_fingerprint: nil)
-      SESSION_KEYS_OIDC_HANDOFF.each { |key| session.delete(key) } unless from_oidc
+      unless from_oidc
+        SESSION_KEYS_OIDC_HANDOFF.each { |key| session.delete(key) }
+        session.delete(:pending_id_token_hint)
+      end
       session[:mfa_user_id] = user.id
 
       if password_fingerprint

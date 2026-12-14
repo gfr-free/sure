@@ -1,10 +1,16 @@
 class Session < ApplicationRecord
   include Encryptable
 
-  # Encrypt user_agent if ActiveRecord encryption is configured
+  # Encrypt user_agent and ip_address if ActiveRecord encryption is configured
   if encryption_ready?
     encrypts :user_agent
+    encrypts :ip_address
   end
+
+  # Nothing looks sessions up by IP, and an unkeyed hash of an IPv4 address is
+  # reversible by hashing the whole address space, so the digest is no longer
+  # written. The column is dropped once no release writes it any more.
+  self.ignored_columns += %w[ip_address_digest]
 
   # Sessions have no explicit expiry column; a session is considered expired
   # once it hasn't been touched (see Authentication#find_session_by_cookie)
@@ -102,9 +108,7 @@ class Session < ApplicationRecord
 
     def capture_session_info
       self.user_agent = Current.user_agent
-      raw_ip = Current.ip_address
-      self.ip_address = raw_ip
-      self.ip_address_digest = Digest::SHA256.hexdigest(raw_ip.to_s) if raw_ip.present?
+      self.ip_address = Current.ip_address
     end
 
     def update_user_last_login

@@ -40,9 +40,6 @@ nl:
       success: "Lunch Flow-koppeling verwijderd"
     index:
       title: "Lunch Flow-koppelingen"
-    loading:
-      loading_message: "Lunch Flow-accounts laden..."
-      loading_title: "Laden"
     link_accounts:
       all_already_linked:
         one: "Het geselecteerde account (%{names}) is al gekoppeld"

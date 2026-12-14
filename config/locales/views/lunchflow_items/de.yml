@@ -9,9 +9,6 @@ de:
       success: Lunch‑Flow-Verbindung entfernt
     index:
       title: Lunch‑Flow-Verbindungen
-    loading:
-      loading_message: Lunch‑Flow-Konten werden geladen...
-      loading_title: Wird geladen
     link_accounts:
       all_already_linked:
         one: "Das ausgewählte Konto (%{names}) ist bereits verknüpft"

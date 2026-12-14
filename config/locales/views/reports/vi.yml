@@ -42,14 +42,12 @@ vi:
       of_budget_used: ngân sách đã dùng
       no_budget_data: Không có dữ liệu ngân sách cho kỳ này
     budget_performance:
-      title: Hiệu suất ngân sách
       spent: Đã chi
       budgeted: Ngân sách
       remaining: Còn lại
       over_by: Vượt
       shared: chia sẻ
       suggested_daily: "%{amount} đề xuất mỗi ngày cho %{days} ngày còn lại"
-      no_budgets: Chưa thiết lập danh mục ngân sách tháng này
       status:
         good: Đúng kế hoạch
         warning: Gần giới hạn

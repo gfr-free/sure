@@ -158,21 +158,16 @@ pt-BR:
         statements: Extratos
       activity:
         amount: Valor
-        balance: Saldo
         date: Data
-        entries: lançamentos
-        entry: lançamento
         filter: Filtrar
         new: Nova
         new_activity: Nova atividade
         new_balance: Novo saldo
-        new_trade: Nova negociação
         new_transaction: Nova transação
         new_transfer: Nova transferência
         no_entries: Nenhum lançamento encontrado
         search:
           placeholder: Buscar lançamentos por nome
-        search_placeholder: Buscar lançamentos por nome
         title: Atividade
       chart:
         balance: Saldo

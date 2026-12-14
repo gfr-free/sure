@@ -111,23 +111,18 @@ pl:
     show:
       activity:
         amount: Kwota
-        balance: Saldo
         confirmed: Potwierdzone
         date: Data
-        entries: wpisy
-        entry: wpis
         filter: Filtr
         new: Nowy
         new_activity: Nowa aktywność
         new_balance: Nowe saldo
-        new_trade: Nowa transakcja giełdowa
         new_transaction: Nowa transakcja
         new_transfer: Nowy przelew
         no_entries: Nie znaleziono wpisów
         pending: Oczekujące
         search:
           placeholder: Szukaj wpisów po nazwie
-        search_placeholder: Szukaj wpisów po nazwie
         status: Status
         title: Aktywność
       chart:

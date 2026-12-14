@@ -100,16 +100,12 @@ de:
     show:
       activity:
         amount: Betrag
-        balance: Kontostand
         confirmed: Bestätigt
         date: Datum
-        entries: Buchungen
-        entry: Buchung
         filter: Filtern
         new: Neu
         new_activity: Neue Aktivität
         new_balance: Neuer Kontostand
-        new_trade: Neuer Trade
         new_transaction: Neue Transaktion
         new_transfer: Neue Überweisung
         no_entries: Keine Buchungen gefunden
@@ -118,7 +114,6 @@ de:
           placeholder: Buchungen nach Name suchen
         status: Status
         title: Aktivität
-        search_placeholder: Einträge nach Name suchen
       chart:
         balance: Kontostand
         owed: Geschuldeter Betrag

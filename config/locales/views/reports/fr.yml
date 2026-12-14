@@ -11,7 +11,6 @@ fr:
         amount: Montant
     budget_performance:
       budgeted: Budgété
-      no_budgets: Aucune catégorie de budget définie pour ce mois
       over_by: Dépassé de
       remaining: Restant
       shared: partagé
@@ -21,7 +20,6 @@ fr:
         over: Budget dépassé
         warning: Proche de la limite
       suggested_daily: "%{amount} suggéré par jour pour les %{days} jours restants"
-      title: Performance budgétaire
     empty_state:
       add_account: Ajouter un compte
       add_transaction: Ajouter une transaction

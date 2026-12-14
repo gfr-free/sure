@@ -42,14 +42,12 @@ zh-TW:
       of_budget_used: 已使用預算
       no_budget_data: 此時段內無預算資料
     budget_performance:
-      title: 預算執行狀況
       spent: 已支出
       budgeted: 預算
       remaining: 剩餘
       over_by: 超支
       shared: 共享
       suggested_daily: 剩餘 %{days} 天，建議每日支出為 %{amount}
-      no_budgets: 本月尚未設定預算分類
       status:
         good: 正常
         warning: 接近上限

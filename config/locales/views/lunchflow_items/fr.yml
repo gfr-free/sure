@@ -62,9 +62,6 @@ fr:
         compte
       provider_account_not_found: Compte Lunch Flow introuvable
       success: "%{account_name} lié avec succès à Lunch Flow"
-    loading:
-      loading_message: Chargement des comptes Lunch Flow...
-      loading_title: Chargement
     lunchflow_item:
       accounts_need_setup: Des comptes doivent être configurés
       delete: Supprimer la connexion

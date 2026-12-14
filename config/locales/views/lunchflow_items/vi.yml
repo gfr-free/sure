@@ -32,9 +32,6 @@ vi:
       success: Kết nối Lunchflow đã được xóa
     index:
       title: Kết nối Lunchflow
-    loading:
-      loading_message: Đang tải tài khoản Lunchflow...
-      loading_title: Đang tải
     link_accounts:
       all_already_linked:
         one: "Tài khoản đã chọn (%{names}) đã được liên kết"

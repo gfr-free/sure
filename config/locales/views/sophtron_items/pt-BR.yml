@@ -37,9 +37,6 @@ pt-BR:
         help_text: "A chave de acesso deve ser uma sequência longa que começa com letras e números"
     index:
       title: Conexões da Sophtron
-    loading:
-      loading_message: Carregando contas da Sophtron...
-      loading_title: Carregando
     link_accounts:
       all_already_linked:
         one: "A conta selecionada (%{names}) já está vinculada"

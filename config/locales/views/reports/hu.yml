@@ -42,14 +42,12 @@ hu:
       of_budget_used: a költségvetés felhasználva
       no_budget_data: Nincs költségvetési adat erre az időszakra
     budget_performance:
-      title: Költségvetés teljesítése
       spent: Elköltve
       budgeted: Tervezett
       remaining: Maradék
       over_by: Túllépés
       shared: megosztott
       suggested_daily: "Javasolt napi összeg: %{amount} a hátralévő %{days} napra"
-      no_budgets: Erre a hónapra nincsenek beállított költségvetési kategóriák
       status:
         good: Tervezett szerint
         warning: Közel a határhoz

@@ -110,9 +110,6 @@ tr:
       sophtron_account_not_found: Sophtron hesabı bulunamadı
       success: "%{account_name} Sophtron ile başarıyla bağlandı"
       unexpected_error: Beklenmeyen bir hata oluştu
-    loading:
-      loading_message: Sophtron hesapları yükleniyor...
-      loading_title: Yükleniyor
     manual_sync_complete:
       close: Kapat
       description: Hesap bakiyeleri arka planda güncellenmeye devam edecek.

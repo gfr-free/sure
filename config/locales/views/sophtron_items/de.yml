@@ -37,9 +37,6 @@ de:
         help_text: "Der Zugriffsschlüssel sollte eine lange Zeichenfolge sein, die mit Buchstaben und Zahlen beginnt"
     index:
       title: Sophtron-Verbindungen
-    loading:
-      loading_message: Sophtron-Konten werden geladen...
-      loading_title: Wird geladen
     link_accounts:
       all_already_linked:
         one: "Das ausgewählte Konto (%{names}) ist bereits verknüpft"

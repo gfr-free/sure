@@ -89,23 +89,18 @@ hu:
         statements: Kimutatások
       activity:
         amount: Összeg
-        balance: Egyenleg
         confirmed: Megerősített
         date: Dátum
-        entries: tétel
-        entry: tétel
         filter: Szűrő
         new: Új
         new_activity: Új tevékenység
         new_balance: Új egyenleg
-        new_trade: Új ügylet
         new_transaction: Új tranzakció
         new_transfer: Új átutalás
         no_entries: Nem található tétel
         pending: Függőben lévő
         search:
           placeholder: Tételek keresése név alapján
-        search_placeholder: Tételek keresése név alapján
         status: Állapot
         title: Tevékenység
       chart:

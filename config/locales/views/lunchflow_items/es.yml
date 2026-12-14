@@ -40,9 +40,6 @@ es:
       success: Conexión con Lunch Flow eliminada
     index:
       title: Conexiones de Lunch Flow
-    loading:
-      loading_message: Cargando cuentas de Lunch Flow...
-      loading_title: Cargando
     link_accounts:
       all_already_linked:
         one: La cuenta seleccionada (%{names}) ya está vinculada

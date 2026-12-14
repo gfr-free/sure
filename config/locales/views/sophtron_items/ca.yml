@@ -113,9 +113,6 @@ ca:
       sophtron_account_not_found: No s'ha trobat el compte Sophtron
       success: S'ha enllaçat correctament %{account_name} amb Sophtron
       unexpected_error: S'ha produït un error inesperat
-    loading:
-      loading_message: Carregant comptes de Sophtron...
-      loading_title: Carregant
     manual_sync_complete:
       close: Tanca
       description: Els saldos dels comptes acabaran d'actualitzar-se en segon pla.

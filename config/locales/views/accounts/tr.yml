@@ -110,23 +110,18 @@ tr:
     show:
       activity:
         amount: Tutar
-        balance: Bakiye
         confirmed: Onaylandı
         date: Tarih
-        entries: kayıt
-        entry: kayıt
         filter: Filtrele
         new: Yeni
         new_activity: Yeni aktivite
         new_balance: Yeni bakiye
-        new_trade: Yeni alım satım
         new_transaction: Yeni işlem
         new_transfer: Yeni transfer
         no_entries: Kayıt bulunamadı
         pending: Beklemede
         search:
           placeholder: Kayıtları isme göre ara
-        search_placeholder: Kayıtları isme göre ara
         status: Durum
         title: Aktivite
       chart:

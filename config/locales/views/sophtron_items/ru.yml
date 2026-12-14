@@ -121,9 +121,6 @@ ru:
       sophtron_account_not_found: Счёт Sophtron не найден
       success: Успешно связан %{account_name} с Sophtron
       unexpected_error: Произошла непредвиденная ошибка
-    loading:
-      loading_message: Загрузка счетов Sophtron...
-      loading_title: Загрузка
     manual_sync_complete:
       close: Закрыть
       description: Балансы счетов будут обновлены в фоновом режиме.

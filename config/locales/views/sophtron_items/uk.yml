@@ -36,9 +36,6 @@ uk:
         help_text: "Ключ доступу має бути довгим рядком, що починається з літер і цифр"
     index:
       title: З'єднання Sophtron
-    loading:
-      loading_message: Завантаження рахунків Sophtron...
-      loading_title: Завантаження
     link_accounts:
       all_already_linked:
         one: "Вибраний рахунок (%{names}) вже пов'язано"

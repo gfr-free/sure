@@ -40,18 +40,18 @@ class RecurringTransaction::ScheduleTest < ActiveSupport::TestCase
     end
   end
 
-  # --- RecurringTransaction.calculate_next_expected_date_for ---
+  # --- Schedule#next_occurrence_after with a monthly expected day ---
 
   test "for clamps to end of month when the day does not exist" do
-    assert_equal Date.new(2026, 2, 28), RecurringTransaction.calculate_next_expected_date_for(Date.new(2026, 1, 31), 31)
+    assert_equal Date.new(2026, 2, 28), RecurringTransaction::Schedule.new(expected_day_of_month: 31).next_occurrence_after(Date.new(2026, 1, 31))
   end
 
   test "for clamps to Feb 29 in a leap year" do
-    assert_equal Date.new(2024, 2, 29), RecurringTransaction.calculate_next_expected_date_for(Date.new(2024, 1, 15), 31)
+    assert_equal Date.new(2024, 2, 29), RecurringTransaction::Schedule.new(expected_day_of_month: 31).next_occurrence_after(Date.new(2024, 1, 15))
   end
 
   test "for lands on the expected day in the month after from_date" do
-    assert_equal Date.new(2026, 9, 15), RecurringTransaction.calculate_next_expected_date_for(Date.new(2026, 8, 10), 15)
+    assert_equal Date.new(2026, 9, 15), RecurringTransaction::Schedule.new(expected_day_of_month: 15).next_occurrence_after(Date.new(2026, 8, 10))
   end
 
   # --- RecurringTransaction#calculate_next_expected_date ---

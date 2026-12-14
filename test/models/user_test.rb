@@ -998,8 +998,8 @@ class UserTest < ActiveSupport::TestCase
   test "handles empty preferences gracefully for reports methods" do
     @user.update!(preferences: {})
 
-    # reports_section_collapsed? should return false when key is missing
-    assert_not @user.reports_section_collapsed?("trends_insights"),
+    # section_collapsed? should return false when key is missing
+    assert_not @user.section_collapsed?("reports", "trends_insights"),
       "Should return false when reports_collapsed_sections key is missing"
 
     # reports_section_order should return default order when key is missing
@@ -1025,10 +1025,9 @@ class UserTest < ActiveSupport::TestCase
 
     assert_equal %w[transactions_breakdown net_worth trends_insights], @user.reports_section_order
     assert_equal @user.reports_section_order, @user.section_order("reports")
-    assert @user.reports_section_collapsed?("net_worth")
     assert @user.section_collapsed?("reports", "net_worth")
-    assert_not @user.reports_section_collapsed?("trends_insights")
-    assert_not @user.reports_section_collapsed?("transactions_breakdown")
+    assert_not @user.section_collapsed?("reports", "trends_insights")
+    assert_not @user.section_collapsed?("reports", "transactions_breakdown")
   end
 
   test "update_reports_preferences keeps writing the original keys and merges each toggle" do
@@ -1063,7 +1062,6 @@ class UserTest < ActiveSupport::TestCase
     assert_not @user.section_collapsed?("portfolio", "trends_insights")
 
     assert_equal %w[transactions_breakdown], @user.reports_section_order
-    assert @user.reports_section_collapsed?("trends_insights")
     assert_equal %w[reports_section_order reports_collapsed_sections portfolio_section_order portfolio_collapsed_sections].sort,
       @user.preferences.keys.sort
   end

@@ -517,7 +517,6 @@ class TransfersControllerTest < ActionDispatch::IntegrationTest
     dest_fee_tx = transfer.fee_transactions.find { |t| t.entry.account_id == accounts(:credit_card).id }
     assert_equal 2, source_fee_tx.entry.amount
     assert_equal 3, dest_fee_tx.entry.amount
-    assert transfer.has_fees?
   end
 
   test "derived fee methods reflect fee transaction entry edits" do

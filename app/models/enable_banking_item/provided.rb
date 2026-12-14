@@ -1,6 +1,9 @@
 module EnableBankingItem::Provided
   extend ActiveSupport::Concern
 
+  # Raises an :undecryptable_certificate EnableBankingError when this process
+  # cannot decrypt the stored key, whether Rails raises on the read (fallback
+  # off) or hands back the ciphertext (legacy-plaintext fallback on).
   def enable_banking_provider
     return nil unless credentials_configured?
 
@@ -8,6 +11,12 @@ module EnableBankingItem::Provided
       application_id: application_id,
       client_certificate: client_certificate
     )
+  rescue ActiveRecord::Encryption::Errors::Decryption
+    capture_undecryptable_certificate
+    raise Provider::EnableBanking.undecryptable_certificate_error
+  rescue Provider::EnableBanking::EnableBankingError => e
+    capture_undecryptable_certificate if e.error_type == :undecryptable_certificate
+    raise
   end
 
   # Build PSU context headers for data endpoint calls.
@@ -29,6 +38,18 @@ module EnableBankingItem::Provided
   end
 
   private
+    def capture_undecryptable_certificate
+      DebugLogEntry.capture(
+        category: "provider_sync_error",
+        level: "error",
+        message: "Stored Enable Banking private key cannot be decrypted with this process's Active Record encryption keys",
+        source: self.class.name,
+        provider_key: "enable_banking",
+        family: family,
+        metadata: { enable_banking_item_id: id, error_type: "undecryptable_certificate" }
+      )
+    end
+
     # last_psu_ip is the browser's address as Rails saw it. On a self-hosted
     # instance reached over a LAN or VPN that is a private or other
     # special-purpose address, which banks reject as an invalid PSU IP, so only

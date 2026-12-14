@@ -154,8 +154,7 @@ class EnableBankingAccount::Transactions::Processor
           # carrying the identifier the ASPSP has since assigned. Pending rows stay
           # out, as they do in identifierless_external_ids_for: their settlement
           # belongs to ProviderImportAdapter's pending->booked reconciliation.
-          if ext_id && EnableBankingEntry::Processor.identifierless?(transaction_data) &&
-             !EnableBankingEntry::Processor.pending_payload?(transaction_data)
+          if ext_id && identifierless_booked?(transaction_data)
             shared_identifierless_external_ids.add(ext_id)
           end
         end
@@ -203,10 +202,42 @@ class EnableBankingAccount::Transactions::Processor
 
     # Rows keeping their plain id go first, so a pending entry under a shared
     # transaction_id settles into the row that keeps that id, not a same-amount sibling.
+    #
+    # A booked identifierless row whose identified copy is in the same batch is
+    # processed directly before that copy (the copy processed first, if there are
+    # several): the ASPSP's row order is not guaranteed, and the copy can only
+    # claim the identifierless entry once it is stored under its content hash.
+    # Every other row keeps its place, so the batch imports as it would without
+    # the twin. Pending rows never move; their settlement belongs to
+    # ProviderImportAdapter's pending->booked reconciliation.
     def rows_in_import_order
-      enable_banking_account.raw_transactions_payload.each_with_index.sort_by do |data, index|
-        [ external_ids[index] == EnableBankingEntry::Processor.compute_external_id(data) ? 0 : 1, index ]
+      rows = enable_banking_account.raw_transactions_payload
+      place = ->(index) { [ external_ids[index] == EnableBankingEntry::Processor.compute_external_id(rows[index]) ? 0 : 1, index ] }
+
+      copy_place_by_content = {}
+      rows.each_with_index do |data, index|
+        next if EnableBankingEntry::Processor.identifierless?(data) || EnableBankingEntry::Processor.pending_payload?(data)
+
+        content_id = safe_content_external_id(data)
+        copy_place_by_content[content_id] = [ copy_place_by_content[content_id], place.call(index) ].compact.min if content_id
       end
+
+      rows.each_with_index.sort_by do |data, index|
+        copy_place = identifierless_booked?(data) && copy_place_by_content[safe_content_external_id(data)]
+        copy_place ? [ *copy_place, 0, index ] : [ *place.call(index), 1, index ]
+      end
+    end
+
+    def identifierless_booked?(data)
+      EnableBankingEntry::Processor.identifierless?(data) && !EnableBankingEntry::Processor.pending_payload?(data)
+    end
+
+    # A row whose content key raises is left out; processing it raises again
+    # inside its own rescue, which records the failure against that row.
+    def safe_content_external_id(data)
+      EnableBankingEntry::Processor.content_external_id(data)
+    rescue StandardError
+      nil
     end
 
     # External ids of the account's stored pending entries.
@@ -252,16 +283,10 @@ class EnableBankingAccount::Transactions::Processor
       end
       return rows if settling.empty?
 
-      settling_content_ids = settling.filter_map do |transaction_data, _index|
-        EnableBankingEntry::Processor.content_external_id(transaction_data)
-      rescue StandardError
-        nil
-      end.to_set
+      settling_content_ids = settling.filter_map { |transaction_data, _index| safe_content_external_id(transaction_data) }.to_set
 
       predecessors, others = others.partition do |transaction_data, _index|
-        EnableBankingEntry::Processor.identifierless?(transaction_data) &&
-          !EnableBankingEntry::Processor.pending_payload?(transaction_data) &&
-          settling_content_ids.include?(EnableBankingEntry::Processor.content_external_id(transaction_data))
+        identifierless_booked?(transaction_data) && settling_content_ids.include?(safe_content_external_id(transaction_data))
       end
       predecessors + settling + others
     end

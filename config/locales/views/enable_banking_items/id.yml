@@ -14,6 +14,7 @@ id:
       unexpected_error: Terjadi kesalahan yang tidak terduga. Silakan coba lagi.
     callback:
       authorization_error: Otorisasi gagal
+      authorization_error_with_reason: "Otorisasi gagal: %{reason}"
       invalid_callback: Parameter callback tidak valid.
       item_not_found: Koneksi tidak ditemukan.
       session_failed: Tidak dapat menyelesaikan otorisasi

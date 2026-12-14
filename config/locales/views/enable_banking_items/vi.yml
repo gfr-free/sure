@@ -14,6 +14,7 @@ vi:
       unexpected_error: Đã xảy ra lỗi không mong muốn. Vui lòng thử lại.
     callback:
       authorization_error: Ủy quyền thất bại
+      authorization_error_with_reason: "Ủy quyền thất bại: %{reason}"
       invalid_callback: Tham số callback không hợp lệ.
       item_not_found: Không tìm thấy kết nối.
       session_failed: Không thể hoàn tất ủy quyền

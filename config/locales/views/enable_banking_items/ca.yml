@@ -10,6 +10,7 @@ ca:
       unexpected_error: S'ha produït un error inesperat. Torna-ho a provar.
     callback:
       authorization_error: L'autorització ha fallat
+      authorization_error_with_reason: "L'autorització ha fallat: %{reason}"
       invalid_callback: Paràmetres de callback no vàlids.
       item_not_found: Connexió no trobada.
       session_failed: No s'ha pogut completar l'autorització

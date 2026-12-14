@@ -14,6 +14,7 @@ nb:
       unexpected_error: Det oppstod en uventet feil. Prøv igjen.
     callback:
       authorization_error: Autoriseringen mislyktes
+      authorization_error_with_reason: "Autoriseringen mislyktes: %{reason}"
       invalid_callback: Ugyldige callback-parametere.
       item_not_found: Fant ikke tilkoblingen.
       session_failed: Kunne ikke fullføre autoriseringen

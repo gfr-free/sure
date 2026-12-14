@@ -445,7 +445,8 @@ class Entry < ApplicationRecord
 
   # True when no other live pending could claim this posted entry: the same
   # amount/currency lookup Account::ProviderImportAdapter#find_pending_transaction
-  # runs at import time, seen from the posted side.
+  # runs at import time, seen from the posted side. A purchase-day match
+  # (find_pending_match) is not repeated here.
   def self.sole_pending_for?(posted_entry, date_window:)
     posted_entry.account.entries.pending
       .where(excluded: false)

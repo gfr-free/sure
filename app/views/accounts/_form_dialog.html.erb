@@ -1,0 +1,7 @@
+<%# locals: (title:, form:, url:) %>
+<%= render DS::Dialog.new do |dialog| %>
+  <% dialog.with_header(title: title) %>
+  <% dialog.with_body do %>
+    <%= render form, account: @account, url: url %>
+  <% end %>
+<% end %>

@@ -276,6 +276,9 @@ zh-TW:
       description: 請確認您的檔案格式無誤、沒有錯誤，且所有必填欄位都已填寫，然後回到這裡重試。
       try_again: 再試一次
     success:
+      discarded_identifiers:
+        one: "%{count} 個帳號未匯入，因為它無效，或該帳戶類型沒有帳號。"
+        other: "%{count} 個帳號未匯入，因為它們無效，或該帳戶類型沒有帳號。"
       title: 匯入成功
       description: 您匯入的資料已成功加入應用程式，現在可以使用了。
       back_to_dashboard: 回到儀表板

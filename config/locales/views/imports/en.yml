@@ -393,6 +393,9 @@ en:
       description: Please check that your file format, for any errors and that all required fields are filled, then come back and try again.
       try_again: Try again
     success:
+      discarded_identifiers:
+        one: "%{count} account number was not imported because it was invalid or its account type has no account number."
+        other: "%{count} account numbers were not imported because they were invalid or their account type has no account number."
       title: Import successful
       description: Your imported data has been successfully added to the app and is now ready for use.
       back_to_dashboard: Back to dashboard

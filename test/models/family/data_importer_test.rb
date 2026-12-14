@@ -354,6 +354,50 @@ class Family::DataImporterTest < ActiveSupport::TestCase
     assert_equal "DE89370400440532013000", accounts["Checking"].reload.account_identifier # pipelock:ignore IBAN
   end
 
+  test "counts the account identifiers it leaves out without keeping them" do
+    account_data = { balance: "100.00", currency: "EUR" }
+
+    result = Family::DataImporter.new(@family, build_ndjson([
+      { type: "Account", data: account_data.merge(id: "old-1", name: "Checking", accountable_type: "Depository", accountable: { subtype: "checking" },
+                                                  account_identifier: "DE89370400440532013000") }, # pipelock:ignore IBAN
+      { type: "Account", data: account_data.merge(id: "old-2", name: "Savings", accountable_type: "Depository", accountable: { subtype: "savings" },
+                                                  account_identifier: "DE89370400440532013001") }, # pipelock:ignore IBAN
+      { type: "Account", data: account_data.merge(id: "old-3", name: "Car", accountable_type: "Vehicle", accountable: {},
+                                                  account_identifier: "GB82WEST12345698765432") }, # pipelock:ignore IBAN
+      { type: "Account", data: account_data.merge(id: "old-4", name: "Cash", accountable_type: "Depository", accountable: { subtype: "checking" },
+                                                  account_identifier: nil) }
+    ])).import!
+
+    assert_equal({ "discarded" => 2 }, result[:summary]["account_identifiers"])
+    assert_not_includes result[:summary].to_json, "53201300", "the summary never holds an identifier"
+  end
+
+  test "leaves the identifier count out of the summary when nothing was dropped" do
+    result = Family::DataImporter.new(@family, build_ndjson([
+      { type: "Account", data: { id: "old-1", name: "Checking", balance: "100.00", currency: "EUR", accountable_type: "Depository",
+                                 accountable: { subtype: "checking" }, account_identifier: "DE89370400440532013000" } } # pipelock:ignore IBAN
+    ])).import!
+
+    assert_not result[:summary].key?("account_identifiers")
+  end
+
+  test "round trips an account's identification through full export" do
+    source_family = Family.create!(name: "Source Iban Family", currency: "EUR", locale: "en", date_format: "%Y-%m-%d")
+    source_family.accounts.create!(
+      name: "Round Trip Checking", balance: 100, currency: "EUR",
+      accountable: Depository.new(subtype: "checking"),
+      account_identifier: "DE89370400440532013000", # pipelock:ignore IBAN
+      account_identifier_scheme: "IBAN", bank_bic: "COBADEFFXXX"
+    )
+
+    Family::DataImporter.new(@family, full_export_ndjson(source_family)).import!
+
+    account = @family.accounts.find_by!(name: "Round Trip Checking")
+    assert_equal "DE89370400440532013000", account.account_identifier # pipelock:ignore IBAN
+    assert_equal "IBAN", account.account_identifier_scheme
+    assert_equal "COBADEFFXXX", account.bank_bic
+  end
+
   test "restores an account's cost basis method" do
     ndjson = build_ndjson([
       {

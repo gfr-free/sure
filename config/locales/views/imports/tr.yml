@@ -484,6 +484,9 @@ tr:
       upload: Yükle
       label: Adım %{step}
     success:
+      discarded_identifiers:
+        one: "%{count} hesap numarası geçersiz olduğu veya hesap türünde hesap numarası bulunmadığı için içe aktarılmadı."
+        other: "%{count} hesap numarası geçersiz olduğu veya hesap türünde hesap numarası bulunmadığı için içe aktarılmadı."
       back_to_dashboard: Panele dön
       description: İçe aktarılan verileriniz uygulamaya başarıyla eklendi ve artık
         kullanıma hazır.

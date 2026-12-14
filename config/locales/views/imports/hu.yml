@@ -224,6 +224,9 @@ hu:
       description: Kérjük, ellenőrizd a fájlformátumot, az esetleges hibákat és hogy minden kötelező mező ki van töltve, majd próbáld újra.
       try_again: Újrapróbálkozás
     success:
+      discarded_identifiers:
+        one: "%{count} számlaszám nem került importálásra, mert érvénytelen volt, vagy a számlatípushoz nem tartozik számlaszám."
+        other: "%{count} számlaszám nem került importálásra, mert érvénytelen volt, vagy a számlatípushoz nem tartozik számlaszám."
       title: Importálás sikeres
       description: Az importált adatok sikeresen hozzáadásra kerültek az alkalmazáshoz, és most már használhatók.
       back_to_dashboard: Vissza az irányítópultra

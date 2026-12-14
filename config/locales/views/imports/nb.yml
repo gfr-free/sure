@@ -501,6 +501,9 @@ nb:
       description: Kontroller filformatet, se etter feil og sørg for at alle obligatoriske felt er fylt ut. Kom deretter tilbake og prøv igjen.
       try_again: Prøv igjen
     success:
+      discarded_identifiers:
+        one: "%{count} kontonummer ble ikke importert fordi det var ugyldig eller kontotypen ikke har kontonummer."
+        other: "%{count} kontonumre ble ikke importert fordi de var ugyldige eller kontotypen ikke har kontonummer."
       title: Importen er fullført
       description: De importerte dataene er lagt til i appen og er klare til bruk.
       back_to_dashboard: Tilbake til oversikten

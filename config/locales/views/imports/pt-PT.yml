@@ -320,6 +320,9 @@ pt-PT:
       description: Verifique se o formato do seu ficheiro não tem erros e se todos os campos obrigatórios estão preenchidos, e depois volte e tente novamente.
       try_again: Tentar novamente
     success:
+      discarded_identifiers:
+        one: "%{count} número de conta não foi importado porque era inválido ou o tipo de conta não tem número de conta."
+        other: "%{count} números de conta não foram importados porque eram inválidos ou o tipo de conta não tem número de conta."
       title: Importação bem-sucedida
       description: Os seus dados importados foram adicionados com sucesso à aplicação e estão agora prontos a utilizar.
       back_to_dashboard: Voltar ao painel

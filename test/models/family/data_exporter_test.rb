@@ -371,6 +371,19 @@ class Family::DataExporterTest < ActiveSupport::TestCase
     end
   end
 
+  test "exports an account's identification in the NDJSON file" do
+    @account.update!(account_identifier: "DE89370400440532013000", account_identifier_scheme: "IBAN", bank_bic: "COBADEFFXXX") # pipelock:ignore IBAN
+
+    Zip::File.open_buffer(@exporter.generate_export) do |zip|
+      record = zip.read("all.ndjson").split("\n").map { |line| JSON.parse(line) }
+        .find { |line| line["type"] == "Account" && line.dig("data", "id") == @account.id }
+
+      assert_equal "DE89370400440532013000", record.dig("data", "account_identifier") # pipelock:ignore IBAN
+      assert_equal "IBAN", record.dig("data", "account_identifier_scheme")
+      assert_equal "COBADEFFXXX", record.dig("data", "bank_bic")
+    end
+  end
+
   test "only exports data from the specified family" do
     # Create data for another family that should NOT be exported
     other_account = @other_family.accounts.create!(

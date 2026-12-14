@@ -179,6 +179,13 @@ de:
           legend: Diagrammreihen
     period_picker:
       aria_label: 'Zeitraum: %{period}'
+      custom_range:
+        open: Benutzerdefiniert…
+        title: Eigener Zeitraum
+        start_date: Startdatum
+        end_date: Enddatum
+        apply: Übernehmen
+        cancel: Abbrechen
   ds:
     alert:
       variants:

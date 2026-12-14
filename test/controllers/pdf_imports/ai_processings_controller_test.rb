@@ -28,6 +28,16 @@ class PdfImports::AiProcessingsControllerTest < ActionDispatch::IntegrationTest
     assert @import.reload.pending?
   end
 
+  test "cannot stop an import into an account not shared with the member" do
+    hidden = PdfImport.create!(family: @user.family, document_type: "bank_statement", account: accounts(:investment), status: :importing, claim: "read")
+    sign_in users(:family_member)
+
+    delete pdf_import_ai_processing_path(hidden)
+
+    assert_response :not_found
+    assert hidden.reload.importing?
+  end
+
   test "cannot stop another family's import" do
     @import.update!(status: :importing, claim: "read")
     sign_in users(:empty)

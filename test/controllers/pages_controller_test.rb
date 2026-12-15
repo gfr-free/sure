@@ -15,6 +15,13 @@ class PagesControllerTest < ActionDispatch::IntegrationTest
     assert_response :ok
   end
 
+  # Turbo's snapshot cache would otherwise keep the last confirmation's texts in the dialog
+  test "confirm dialog resets its texts before Turbo caches the page" do
+    get root_path
+
+    assert_select "#confirm-dialog[data-action~='turbo:before-cache@document->confirm-dialog#reset']"
+  end
+
   test "balance sheet net cash saves the accounts the user picks, including none" do
     patch dashboard_preferences_path, params: {
       preferences: { net_cash_account_ids: [ "", accounts(:depository).id, accounts(:credit_card).id ] }

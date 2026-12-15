@@ -365,10 +365,12 @@ class Family::DataImporterTest < ActiveSupport::TestCase
       { type: "Account", data: account_data.merge(id: "old-3", name: "Car", accountable_type: "Vehicle", accountable: {},
                                                   account_identifier: "GB82WEST12345698765432") }, # pipelock:ignore IBAN
       { type: "Account", data: account_data.merge(id: "old-4", name: "Cash", accountable_type: "Depository", accountable: { subtype: "checking" },
-                                                  account_identifier: nil) }
+                                                  account_identifier: nil) },
+      { type: "Account", data: account_data.merge(id: "old-5", name: "Dashes", accountable_type: "Depository", accountable: { subtype: "checking" },
+                                                  account_identifier: "---") }
     ])).import!
 
-    assert_equal({ "discarded" => 2 }, result[:summary]["account_identifiers"])
+    assert_equal({ "discarded" => 3 }, result[:summary]["account_identifiers"])
     assert_not_includes result[:summary].to_json, "53201300", "the summary never holds an identifier"
   end
 

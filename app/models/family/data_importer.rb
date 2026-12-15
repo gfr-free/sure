@@ -186,12 +186,11 @@ class Family::DataImporter
       account.assign_attributes(attributes.index_with { |attribute| data[attribute] })
       account.valid?
 
-      if (account.errors.attribute_names.map(&:to_s) & attributes).any?
-        account.assign_attributes(previous)
-        @discarded_identifiers += 1
-      elsif data["account_identifier"].present? && !account.supports_account_identifier?
-        @discarded_identifiers += 1
-      end
+      invalid = (account.errors.attribute_names.map(&:to_s) & attributes).any?
+      account.assign_attributes(previous) if invalid
+      # Validation clears an identifier that normalizes to nothing ("---")
+      # or that the account type can't hold, without an error.
+      @discarded_identifiers += 1 if invalid || (data["account_identifier"].present? && account.account_identifier.blank?)
     end
 
 

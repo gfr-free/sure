@@ -377,6 +377,8 @@ class ImportsControllerTest < ActionDispatch::IntegrationTest
     get import_url(import)
 
     assert_response :success
+    assert_includes response.body, I18n.t("imports.success.title")
+    assert_not_includes response.body, I18n.t("imports.success.discarded_identifiers", count: 0)
     assert_not_includes response.body, I18n.t("imports.success.discarded_identifiers", count: 2)
   end
 

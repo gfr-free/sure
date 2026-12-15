@@ -122,7 +122,9 @@ class CoinspotAccount::Processor
       external_id = order_external_id(order, type, symbol, date)
 
       Entry.transaction do
-        import_adapter.import_trade(
+        # A trade the rules refuse is skipped and logged by the adapter; its
+        # fee is not booked on its own.
+        trade_entry = import_adapter.import_trade(
           external_id: external_id,
           security: security,
           quantity: signed_quantity,
@@ -135,7 +137,7 @@ class CoinspotAccount::Processor
           activity_label: type == "sell" ? "Sell" : "Buy"
         )
 
-        import_fee(order, fee_aud, date, symbol) if fee_aud.positive?
+        import_fee(order, fee_aud, date, symbol) if trade_entry && fee_aud.positive?
       end
       nil
     rescue StandardError => e

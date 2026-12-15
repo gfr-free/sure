@@ -28,14 +28,21 @@ class HoldingsController < ApplicationController
     # price below a cent is not lost to a total rounded to cents. A total is still
     # accepted and divided by the quantity. Zero is valid for gifted/inherited shares,
     # an empty field is not: it would lock an unknown basis as 0.
+    # Text is refused rather than read as 0 by to_d.
     per_share_cost = if holding_params.key?(:per_share_cost_basis)
-      holding_params[:per_share_cost_basis].presence&.to_d
-    elsif @holding.qty.positive? && (total_cost_basis = holding_params[:cost_basis].presence)
-      total_cost_basis.to_d / @holding.qty
+      BigDecimal(holding_params[:per_share_cost_basis].to_s.strip, exception: false)
+    elsif @holding.qty.positive? && (total_cost_basis = BigDecimal(holding_params[:cost_basis].to_s.strip, exception: false))
+      total_cost_basis / @holding.qty
     end
 
-    if per_share_cost && per_share_cost >= 0 && @holding.qty.positive?
-      @holding.set_manual_cost_basis!(per_share_cost)
+    saved = per_share_cost && per_share_cost >= 0 && @holding.qty.positive? &&
+      begin
+        @holding.set_manual_cost_basis!(per_share_cost)
+      rescue ActiveRecord::RecordInvalid
+        false
+      end
+
+    if saved
       flash[:notice] = t(".success")
     else
       flash[:alert] = t(".error")

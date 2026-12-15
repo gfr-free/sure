@@ -417,7 +417,7 @@ class Portfolio::DriversTest < ActiveSupport::TestCase
           name: qty.negative? ? "Sell" : "Buy", date: trade[:date], currency: currency,
           amount: qty * price + (trade.fetch(:fee_in_amount, true) ? fee : 0),
           entryable: Trade.new(security: security_under_test, qty: qty, price: price, fee: fee, currency: currency,
-                               investment_activity_label: qty.negative? ? "Sell" : "Buy")
+                               investment_activity_label: (qty.negative? ? "Sell" : "Buy" unless qty.zero?))
         )
       end
       yield if block_given?

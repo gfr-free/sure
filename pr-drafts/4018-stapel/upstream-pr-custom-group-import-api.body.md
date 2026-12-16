@@ -9,7 +9,7 @@ Reported while testing #4018 on a self-hosted instance:
 ## What changes
 
 - `Family::DataImporter#import_accounts` restores `custom_group`:
-  - a string is squished and cut to `AccountGrouping::CUSTOM_GROUP_MAX_LENGTH` (the form's limit), so one hand-edited long name can't fail the whole import;
+  - a string has NUL bytes removed, which PostgreSQL can't store, and is then squished and cut to `AccountGrouping::CUSTOM_GROUP_MAX_LENGTH` (the form's limit), so one bad name can't fail the whole import;
   - `null` clears the group, because the file says the account has none;
   - a missing key (an export from before the field) or a value that isn't text leaves the account's own group alone.
 - The v1 account JSON returns `custom_group`. `AccountDetail` documents it as a nullable string, and `docs/api/openapi.yaml` is regenerated.
@@ -22,6 +22,6 @@ This PR is based on `stack/account-subgroups`, which is the head of #4018, becau
 
 ## Validation
 
-- New Minitest coverage: a full export round trip into another family, an older export without the key, `null` vs. a non-text value, an over-long name, and the API field on show and index. The importer and API tests fail without the fix.
+- New Minitest coverage: a full export round trip into another family, an older export without the key, `null` vs. a non-text value, an over-long name, a NUL byte, and the API field on show and index. The importer and API tests fail without the fix.
 - `rake rswag:specs:swaggerize`: the openapi diff only adds `custom_group`.
 - Rubocop, erb_lint and Brakeman are clean; CI is green.

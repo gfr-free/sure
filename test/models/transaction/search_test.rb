@@ -753,6 +753,16 @@ class Transaction::SearchTest < ActiveSupport::TestCase
     assert_equal 2, totals.transfer_count
   end
 
+  test "totaled currencies include loan payments the expense sum covers" do
+    create_transaction(account: @checking_account, amount: 400, currency: "EUR", kind: "loan_payment")
+    create_transaction(account: @checking_account, amount: 1000, currency: "GBP", kind: "funds_movement")
+
+    currencies = Transaction::Search.new(@family).totaled_currencies
+    assert_includes currencies, "EUR"
+    assert_not_includes currencies, "GBP"
+    assert_not_includes Transaction::Search.new(@family, filters: { types: [ "transfer" ] }).totaled_currencies, "EUR"
+  end
+
   test "totals handles empty results" do
     search = Transaction::Search.new(@family)
     totals = search.totals

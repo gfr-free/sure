@@ -1,6 +1,8 @@
 require "test_helper"
 
 class Assistant::Function::GetCategoriesTest < ActiveSupport::TestCase
+  include AssistantListFunctionInterfaceTest
+
   setup do
     @user = users(:family_admin)
     @family = @user.family
@@ -64,39 +66,10 @@ class Assistant::Function::GetCategoriesTest < ActiveSupport::TestCase
     assert_not_includes category_names, "Foreign Category"
   end
 
-  test "defaults to page 1 when page param is omitted" do
-    result_with_page = @fn.call({ "page" => 1 })
-    result_without_page = @fn.call
+  private
+    def list_key = :categories
 
-    assert_equal result_with_page[:page], result_without_page[:page]
-    assert_equal result_with_page[:total_results], result_without_page[:total_results]
-  end
-
-  test "paginates correctly when there are multiple pages" do
-    50.times { |i| @family.categories.create!(name: "PaginationCategory#{format('%02d', i)}", color: "#e99537", lucide_icon: "shapes") }
-
-    page1 = @fn.call({ "page" => 1 })
-    page2 = @fn.call({ "page" => 2 })
-
-    assert page1[:total_pages] > 1
-    assert_equal 1, page1[:page]
-    assert_equal 2, page2[:page]
-    assert_not_equal page1[:categories].map { |c| c[:name] }, page2[:categories].map { |c| c[:name] }
-  end
-  test "is not in strict mode" do
-    refute @fn.to_definition[:strict]
-  end
-
-  test "honors and clamps page_size" do
-    10.times { |i| @family.categories.create!(name: "SizedCategory#{format('%02d', i)}", color: "#e99537", lucide_icon: "shapes") }
-
-    result = @fn.call({ "page_size" => 5 })
-
-    assert_equal 5, result[:page_size]
-    assert_equal 5, result[:categories].size
-
-    clamped = @fn.call({ "page_size" => 5000 })
-
-    assert_equal 100, clamped[:page_size]
-  end
+    def create_listed_records(count)
+      count.times { |i| @family.categories.create!(name: "ListedCategory#{format('%02d', i)}", color: "#e99537", lucide_icon: "shapes") }
+    end
 end

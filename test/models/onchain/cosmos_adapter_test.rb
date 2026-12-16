@@ -3,6 +3,8 @@
 require "test_helper"
 
 class Onchain::CosmosAdapterTest < ActiveSupport::TestCase
+  include OnchainAdapterInterfaceTest
+
   ADDRESS = "cosmos1qypqxpq9qcrsszg2pvxq6rs0zqg3yyc5lzv7xu"
   MODULE_ADDRESS = "cosmos1qypqxpq9qcrsszg2pvxq6rs0zqg3yyc5z5tpwxqergd3c8g7rusqqlvp8l"
 
@@ -125,12 +127,6 @@ class Onchain::CosmosAdapterTest < ActiveSupport::TestCase
 
     error = assert_raises(Onchain::Chains::Error) { @adapter.fetch_snapshot(ADDRESS) }
     assert_not_kind_of Onchain::Chains::UnreachableError, error
-  end
-
-  test "fetch_snapshot refuses a malformed address before any request" do
-    assert_raises Onchain::Chains::Error do
-      @adapter.fetch_snapshot("not-an-address")
-    end
   end
 
   test "a timed-out node is reported as unreachable" do

@@ -1,6 +1,8 @@
 require "test_helper"
 
 class Assistant::Function::CreateTagTest < ActiveSupport::TestCase
+  include AssistantCreateFunctionInterfaceTest
+
   setup do
     @user = users(:family_admin)
     @family = @user.family
@@ -32,30 +34,9 @@ class Assistant::Function::CreateTagTest < ActiveSupport::TestCase
     assert_includes Tag::COLORS, result[:tag][:color]
   end
 
-  test "soft error when name is blank" do
-    result = @fn.call("name" => "")
-
-    assert_equal false, result[:success]
-    assert_equal "name_required", result[:error]
-  end
-
   test "soft error on duplicate name within family" do
     existing = tags(:one)
     result = @fn.call("name" => existing.name)
-
-    assert_equal false, result[:success]
-    assert_equal "validation_failed", result[:error]
-  end
-
-  test "soft error when name is whitespace only" do
-    result = @fn.call("name" => "   ")
-
-    assert_equal false, result[:success]
-    assert_equal "name_required", result[:error]
-  end
-
-  test "soft error when color format is invalid" do
-    result = @fn.call("name" => "Bad Color", "color" => "not-a-color")
 
     assert_equal false, result[:success]
     assert_equal "validation_failed", result[:error]

@@ -281,7 +281,10 @@ class Transaction::Search
       # old logic (or by the merged-in branch) must not be loaded into the
       # new Totals: the field sets differ, and a size mismatch makes
       # Marshal.load raise a TypeError that the cache store does not rescue.
-      Rails.cache.fetch("transaction_search_totals/v5/#{ExchangeRate::CONVERSION_CACHE_VERSION}/#{cache_key_base}") do
+      # v6: expenses and expense_count now include loan payments (and
+      # contributions when they count as spending); v5 entries cached with
+      # other field sets or meanings must not be loaded.
+      Rails.cache.fetch("transaction_search_totals/v6/#{ExchangeRate::CONVERSION_CACHE_VERSION}/#{cache_key_base}") do
         # The list still shows scheduled entries, so count how many the totals
         # left out -- the summary uses it to say how many of the listed rows
         # are scheduled. (Tax-advantaged accounts also stay out of the money
@@ -304,15 +307,26 @@ class Transaction::Search
         # because its entries are excluded, and expense_count counts the rows
         # the expense sum covers, leaving out a row with no rate, so a
         # per-purchase average divides by purchases rather than listed rows.
+        #
+        # Loan payments (and contributions, for a family that counts investing
+        # as spending) are expenses in the income statement and the cash flow
+        # Sankey, so they count as expenses here too rather than as transfers.
+        # A Transfer-only filter keeps them as transfers, so its summary still
+        # shows every listed row under Inflow/Outflow.
+        spending_kinds = totals_spending_kinds
+        transfer_kinds = Transaction::TRANSFER_KINDS - spending_kinds
+        expense_row = "(transactions.kind IN (:spending) OR (entries.amount >= 0 AND transactions.kind NOT IN (:transfer_kinds))) AND entries.excluded = false"
+        expense_binds = { spending: spending_kinds, transfer_kinds: Transaction::TRANSFER_KINDS }
+
         result = scope
                   .select(
                     ActiveRecord::Base.sanitize_sql_array([
-                      "COALESCE(SUM(CASE WHEN entries.amount >= 0 AND transactions.kind NOT IN (?) AND entries.excluded = false THEN ABS(entries.amount * #{rate}) ELSE 0 END), 0) as expense_total",
-                      Transaction::TRANSFER_KINDS
+                      "COALESCE(SUM(CASE WHEN #{expense_row} THEN ABS(entries.amount * #{rate}) ELSE 0 END), 0) as expense_total",
+                      expense_binds
                     ]),
                     ActiveRecord::Base.sanitize_sql_array([
-                      "COUNT(CASE WHEN entries.amount >= 0 AND transactions.kind NOT IN (?) AND entries.excluded = false AND #{rate} IS NOT NULL THEN entries.id END) as expense_count",
-                      Transaction::TRANSFER_KINDS
+                      "COUNT(CASE WHEN #{expense_row} AND #{rate} IS NOT NULL THEN entries.id END) as expense_count",
+                      expense_binds
                     ]),
                     ActiveRecord::Base.sanitize_sql_array([
                       "COALESCE(SUM(CASE WHEN entries.amount < 0 AND transactions.kind NOT IN (?) AND entries.excluded = false THEN ABS(entries.amount * #{rate}) ELSE 0 END), 0) as income_total",
@@ -320,15 +334,15 @@ class Transaction::Search
                     ]),
                     ActiveRecord::Base.sanitize_sql_array([
                       "COALESCE(SUM(CASE WHEN entries.amount < 0 AND transactions.kind IN (?) AND entries.excluded = false THEN ABS(entries.amount * #{rate}) ELSE 0 END), 0) as transfer_inflow_total",
-                      Transaction::TRANSFER_KINDS
+                      transfer_kinds
                     ]),
                     ActiveRecord::Base.sanitize_sql_array([
                       "COALESCE(SUM(CASE WHEN entries.amount >= 0 AND transactions.kind IN (?) AND entries.excluded = false THEN ABS(entries.amount * #{rate}) ELSE 0 END), 0) as transfer_outflow_total",
-                      Transaction::TRANSFER_KINDS
+                      transfer_kinds
                     ]),
                     ActiveRecord::Base.sanitize_sql_array([
                       "COUNT(CASE WHEN transactions.kind IN (?) THEN entries.id END) as transfer_count",
-                      Transaction::TRANSFER_KINDS
+                      transfer_kinds
                     ]),
                     "COUNT(entries.id) as transactions_count"
                   )
@@ -349,11 +363,12 @@ class Transaction::Search
   end
 
   # Currencies of the rows the income and expense sums cover, with or without a
-  # rate. Transfers and excluded rows are listed, but add to neither sum.
+  # rate. Transfers and excluded rows are listed, but add to neither sum;
+  # transfer kinds that count as spending are part of the expense sum.
   def totaled_currencies
     totals_scope
       .where(entries: { excluded: false })
-      .where.not(kind: Transaction::TRANSFER_KINDS)
+      .where.not(kind: Transaction::TRANSFER_KINDS - totals_spending_kinds)
       .where.not(entries: { amount: 0 })
       .distinct.pluck("entries.currency")
   end
@@ -363,6 +378,7 @@ class Transaction::Search
     [
       family.id,
       family.currency,
+      family.investment_contributions_as_spending?, # decides whether contributions are expenses
       Digest::SHA256.hexdigest(attributes.sort.to_h.to_json), # cached by filters
       family.entries_cache_version,
       ExchangeRate.updated_at_version, # a rate stored later can complete the totals
@@ -386,6 +402,15 @@ class Transaction::Search
       :transfer_inflow_money,
       :transfer_outflow_money
     )
+
+    # Transfer kinds the totals count as expenses (loan payments, and
+    # contributions when they count as spending). A Transfer-only filter
+    # keeps them as transfers.
+    def totals_spending_kinds
+      return [] if Array(types).sort == [ "transfer" ]
+
+      Transaction::TRANSFER_KINDS - family.analytics_excluded_kinds
+    end
 
     # The listed rows `totals` covers.
     #

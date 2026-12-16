@@ -38,10 +38,6 @@ class AccountPolicy < ApplicationPolicy
     record.owned_by?(user)
   end
 
-  def manage_sharing?
-    record.owned_by?(user)
-  end
-
   class Scope < ApplicationPolicy::Scope
     def resolve
       scope.accessible_by(user)

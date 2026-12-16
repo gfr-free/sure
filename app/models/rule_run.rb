@@ -15,7 +15,6 @@ class RuleRun < ApplicationRecord
   validates :transactions_awaiting_ai, numericality: { greater_than_or_equal_to: 0 }
 
   scope :recent, -> { order(executed_at: :desc) }
-  scope :for_rule, ->(rule) { where(rule: rule) }
   scope :for_family, ->(family) { joins(:rule).where(rules: { family_id: family.id }) }
   scope :successful, -> { where(status: "success") }
   scope :failed, -> { where(status: "failed") }

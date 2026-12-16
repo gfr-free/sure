@@ -1,6 +1,4 @@
 class Account::CurrentBalanceManager
-  InvalidOperation = Class.new(StandardError)
-
   # `historical?` marks the statement as older than the anchor: it was recorded
   # behind the current balance, which nothing about the account as it stands now
   # should follow.

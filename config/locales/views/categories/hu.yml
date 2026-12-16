@@ -38,7 +38,6 @@ hu:
     virtual:
       transfer: Átutalás
       payment: Fizetés
-      trade: Ügylet
   category:
     dropdowns:
       show:

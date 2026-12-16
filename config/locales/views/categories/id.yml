@@ -63,7 +63,6 @@ id:
     virtual:
       transfer: Transfer
       payment: Pembayaran
-      trade: Transaksi efek
   category:
     dropdowns:
       show:

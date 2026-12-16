@@ -9,11 +9,6 @@ class Account::ProviderImportAdapter
     @skipped_entries = []
   end
 
-  # Resets skipped entries tracking (call at start of new sync batch)
-  def reset_skipped_entries!
-    @skipped_entries = []
-  end
-
   # Imports a transaction from a provider
   #
   # @param external_id [String] Unique identifier from the provider (e.g., "plaid_12345", "simplefin_abc")

@@ -63,7 +63,6 @@ nl:
     virtual:
       transfer: "Overboeking"
       payment: "Betaling"
-      trade: "Handelstransactie"
   category:
     dropdowns:
       show:

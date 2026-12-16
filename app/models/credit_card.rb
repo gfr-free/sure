@@ -111,10 +111,6 @@ class CreditCard < ApplicationRecord
     end
   end
 
-  def available_credit_money
-    available_credit ? Money.new(available_credit, account.currency) : nil
-  end
-
   def credit_limit_money
     credit_limit ? Money.new(credit_limit, account.currency) : nil
   end
@@ -191,10 +187,6 @@ class CreditCard < ApplicationRecord
   def reload(*)
     @provider_reported_minimum = nil
     super
-  end
-
-  def annual_fee_money
-    annual_fee ? Money.new(annual_fee, account.currency) : nil
   end
 
   def statement_cycle_configured?

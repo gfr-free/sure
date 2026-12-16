@@ -54,7 +54,6 @@ module QifParser
 
   # Investment action types that create Transaction records.
   INFLOW_TRANSACTION_ACTIONS  = %w[Div IntInc XIn CGLong CGShort MiscInc].freeze
-  OUTFLOW_TRANSACTION_ACTIONS = %w[XOut MiscExp].freeze
 
   # Sections that hold lists rather than an account's transactions.
   NON_ACCOUNT_TYPES = %w[Tag Cat Class Security Prices Memorized].freeze

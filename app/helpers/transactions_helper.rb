@@ -52,11 +52,6 @@ module TransactionsHelper
     "transactions/searches/filters/#{filter[:key]}"
   end
 
-  # @return [Hash] the filter shown when the user has not picked one
-  def get_default_transaction_search_filter
-    transaction_search_filters[0]
-  end
-
   # Shared between the transactions page and the account activity feed's
   # amount filter badge, so the label doesn't drift out of sync with the
   # options offered in filters/_amount_filter.html.erb.

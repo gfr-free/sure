@@ -308,13 +308,6 @@ class Trade < ApplicationRecord
     @realized_gain_unconvertible
   end
 
-  # Trades are always excluded from expense budgets
-  # They represent portfolio management, not living expenses
-  def excluded_from_budget?
-    true
-  end
-
-
   # The label for this trade once it is on the given side: Buy and Sell
   # follow the side, any other activity (Sweep In, Reinvestment...) is kept.
   def label_for_side(sell:)

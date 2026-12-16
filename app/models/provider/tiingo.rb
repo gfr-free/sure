@@ -31,13 +31,6 @@ class Provider::Tiingo < Provider
     "PINK" => "XOTC"
   }.freeze
 
-  # Tiingo asset types to normalized kinds
-  TIINGO_ASSET_TYPE_MAP = {
-    "Stock" => "common stock",
-    "ETF" => "etf",
-    "Mutual Fund" => "mutual fund"
-  }.freeze
-
   def initialize(api_key)
     @api_key = api_key # pipelock:ignore
   end

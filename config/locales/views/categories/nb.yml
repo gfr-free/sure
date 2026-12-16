@@ -59,7 +59,6 @@ nb:
     virtual:
       transfer: Overføring
       payment: Innbetaling
-      trade: Handel
     locked: "Kategoriene er låst. Lås dem opp for å legge til en ny kategori."
     toggle_lock:
       locked: "Kategoriene er låst"

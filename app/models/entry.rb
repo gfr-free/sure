@@ -530,10 +530,6 @@ class Entry < ApplicationRecord
     (entryable.saved_changes.keys - descriptive).any?
   end
 
-  def entryable_name_short
-    entryable_type.demodulize.underscore
-  end
-
   # True when this entry's name isn't distinguishing on its own -- either it's
   # the auto-generated fallback label, or it just repeats the entryable's own
   # category name. Used to keep name-based grouping/matching (Quick Categorize,

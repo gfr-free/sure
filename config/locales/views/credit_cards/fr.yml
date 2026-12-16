@@ -1,14 +1,6 @@
 ---
 fr:
   credit_cards:
-    due:
-      in_days:
-        one: À payer demain
-        other: À payer dans %{count} jours
-        zero: À payer aujourd'hui
-      overdue:
-        one: Était à payer hier
-        other: "%{count} jours de retard"
     edit:
       edit: Éditer %{account}
     form:

@@ -1,5 +1,4 @@
 class FinancekitAccountLineage < ApplicationRecord
-  ACCOUNT_ORIGINS = %w[created linked].freeze
   DISCARDED = "discarded".freeze
 
   belongs_to :family

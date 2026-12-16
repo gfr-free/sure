@@ -6,7 +6,6 @@
 class Insight::Generators::SubscriptionAuditGenerator < Insight::Generator
   produces "subscription_audit"
 
-  OVERDUE_DAYS = 45
   MAX_INSIGHTS = 3
 
   def generate

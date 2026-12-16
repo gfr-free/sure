@@ -17,8 +17,6 @@ class AccountShare < ApplicationRecord
   validate :cannot_share_with_owner
   validate :user_in_same_family
 
-  scope :with_permission, ->(permission) { where(permission: permission) }
-
   def full_control?
     permission == "full_control"
   end

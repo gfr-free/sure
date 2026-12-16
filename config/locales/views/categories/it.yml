@@ -56,7 +56,6 @@ it:
     virtual:
       transfer: Bonifico
       payment: Pagamento
-      trade: Operazione
   category:
     dropdowns:
       show:

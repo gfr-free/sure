@@ -63,7 +63,6 @@ en:
     virtual:
       transfer: Transfer
       payment: Payment
-      trade: Trade
   category:
     dropdowns:
       show:

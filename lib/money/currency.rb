@@ -40,10 +40,6 @@ class Money::Currency
         [ currency.priority, currency.name ]
       end
     end
-
-    def popular
-      all.values.sort_by { |currency| currency["priority"] }.first(12).map { |currency_data| new(currency_data["iso_code"]) }
-    end
   end
 
   attr_reader :name, :priority, :iso_code, :iso_numeric, :html_code,

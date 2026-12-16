@@ -56,7 +56,6 @@ zh-TW:
     virtual:
       transfer: 轉帳
       payment: 付款
-      trade: 證券交易
   category:
     dropdowns:
       show:

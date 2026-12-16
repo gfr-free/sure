@@ -49,10 +49,6 @@ class BudgetsController < ApplicationController
 
   private
 
-    def budget_create_params
-      params.require(:budget).permit(:start_date)
-    end
-
     def budget_params
       params.require(:budget).permit(:budgeted_spending, :expected_income)
     end

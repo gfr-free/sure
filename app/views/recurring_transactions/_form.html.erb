@@ -69,7 +69,7 @@
     <div class="space-y-4" data-controller="recurring-auto-post"
          data-recurring-auto-post-manual-ids-value="<%= recurring_manual_account_ids(accounts, current: recurring_transaction.account).to_json %>">
       <%= f.collection_select :account_id,
-            accounts,
+            accounts.with_logo_data,
             :id, :name,
             { label: income ? t(".income_account_label") : t(".account_label"), include_blank: t(".account_blank"),
             variant: :logo, searchable: true },

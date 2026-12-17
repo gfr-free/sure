@@ -1,10 +1,12 @@
 <%# locals: (key:, label:, hint:, settings:, attrs: {}) %>
 <%# One number row of Settings → Classifier. A blank number goes back to its
     default; the input is settings/classifiers/_number_input. %>
-<div class="flex items-center justify-between gap-x-4">
+<%# On a phone the number goes under its text, which otherwise wraps to a
+    word per line. %>
+<%= render DS::SettingRow.new do %>
   <div class="flex-1 min-w-0">
     <p class="text-sm text-primary"><%= label %></p>
     <p class="text-xs text-secondary"><%= hint %></p>
   </div>
   <%= render "settings/classifiers/number_input", key: key, label: label, settings: settings, attrs: attrs %>
-</div>
+<% end %>

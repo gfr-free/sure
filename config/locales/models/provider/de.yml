@@ -27,6 +27,9 @@ de:
         unsupported_property: "Chimnie bewertet nur Wohnimmobilien; diese UPRN gehört zu einer Gewerbe- oder Mischimmobilie."
         unauthorized: "Chimnie hat den API-Schlüssel abgelehnt. Prüfe den Schlüssel unter Einstellungen → Self-Hosting."
         insufficient_balance: "Das Guthaben deines Chimnie-Kontos reicht für diese Anfrage nicht aus."
+    enable_banking:
+      errors:
+        undecryptable_private_key: "Enable Banking: Der gespeicherte private Schlüssel konnte nicht entschlüsselt werden. Meist nutzen Webserver und Hintergrund-Worker nicht dieselben Active-Record-Verschlüsselungsschlüssel. Prüfe, ob alle Sure-Prozesse dieselben Schlüssel haben (oder denselben SECRET_KEY_BASE, wenn die Schlüssel daraus abgeleitet werden)."
     terrascoutx:
       errors:
         no_property: "TerraScoutX hat keine Immobilie zu dieser Adresse gefunden."

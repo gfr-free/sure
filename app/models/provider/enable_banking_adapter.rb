@@ -47,12 +47,7 @@ class Provider::EnableBankingAdapter < Provider::Base
 
     # Get family-specific credentials
     enable_banking_item = family.enable_banking_items.where.not(client_certificate: nil).first
-    return nil unless enable_banking_item&.credentials_configured?
-
-    Provider::EnableBanking.new(
-      application_id: enable_banking_item.application_id,
-      client_certificate: enable_banking_item.client_certificate
-    )
+    enable_banking_item&.enable_banking_provider
   end
 
   def sync_path

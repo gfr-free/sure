@@ -627,6 +627,20 @@ class RecurringTransaction < ApplicationRecord
           end
   end
 
+  # What the Bills nav item counts for this user: overnight posts waiting for
+  # confirm or discard, plus dates waiting for the post-or-skip decision, the
+  # same rows the review queue lists. Dates need an auto-posting bill; posts
+  # still wait after the switch went off.
+  def self.auto_post_review_count(family, user, today: family.today_in_timezone)
+    pending = RecurringAllocation.pending_auto_post_review(
+      series: family.recurring_transactions.accessible_by(user),
+      entries: family.entries.joins(:account).merge(Account.accessible_by(user))
+    ).count
+    return pending unless family.recurring_transactions.auto_posting.exists?
+
+    pending + late_auto_post_occurrences(family, user, today).size
+  end
+
   # The account an auto-posting transfer writes into besides its own. Edits
   # that change what or when it posts need write access there too.
   def auto_post_destination_account_id

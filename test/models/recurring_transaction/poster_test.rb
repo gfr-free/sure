@@ -386,6 +386,43 @@ class RecurringTransaction::PosterTest < ActiveSupport::TestCase
     assert_not_includes RecurringTransaction.late_auto_post_occurrences(@family, users(:family_member), @today + 3), late
   end
 
+  test "the review count adds provisional posts and dates waiting for a decision" do
+    admin = users(:family_admin)
+    assert_equal 0, RecurringTransaction.auto_post_review_count(@family, admin, today: @today)
+
+    post!
+    late = occurrence_on(@rent, @today + 1, created_at: @today + 3)
+    assert_includes RecurringTransaction.late_auto_post_occurrences(@family, admin, @today + 3), late
+
+    assert_equal 2, RecurringTransaction.auto_post_review_count(@family, admin, today: @today + 3)
+  end
+
+  test "the review count drops a post once it is confirmed and leaves out post now" do
+    admin = users(:family_admin)
+    post!
+    assert_equal 1, RecurringTransaction.auto_post_review_count(@family, admin, today: @today)
+
+    RecurringTransaction::Allocator.new(@occurrence).confirm_posted!(@occurrence.allocations.sole)
+    post_now!(occurrence_on(@rent, @today + 31))
+
+    assert_equal 0, RecurringTransaction.auto_post_review_count(@family, admin, today: @today)
+  end
+
+  test "the review count keeps provisional posts after auto-posting is switched off" do
+    post!
+    @rent.update_columns(auto_post: false)
+
+    assert_equal 1, RecurringTransaction.auto_post_review_count(@family, users(:family_admin), today: @today)
+  end
+
+  test "the review count leaves out posts on accounts the user cannot see" do
+    post!
+    account_shares(:depository_shared_with_member).destroy!
+
+    assert_equal 0, RecurringTransaction.auto_post_review_count(@family, users(:family_member), today: @today)
+    assert_equal 1, RecurringTransaction.auto_post_review_count(@family, users(:family_admin), today: @today)
+  end
+
   test "skips the matching pass when nothing is due" do
     @occurrence.update!(due_on: @today + 5, original_due_on: @today + 5)
     RecurringTransaction::Matcher.any_instance.expects(:run!).never

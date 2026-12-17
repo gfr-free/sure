@@ -37,6 +37,18 @@ class RecurringAllocation < ApplicationRecord
     from_auto_posted.where(entry_id: entry_ids).includes(:entry, recurring_occurrence: :recurring_transaction).index_by(&:entry_id)
   end
 
+  # Entries Sure posted overnight that still wait for the user's confirm or
+  # discard, among the given series and readable entries. The entry is checked
+  # on its own because a bill moved to a shared account keeps the allocations
+  # it posted on the old, private one.
+  scope :pending_auto_post_review, ->(series:, entries:) {
+    from_auto_posted
+      .where(pending_review: true)
+      .where(entry_id: entries.select(:id))
+      .joins(:recurring_occurrence)
+      .where(recurring_occurrences: { recurring_transaction_id: series.select(:id) })
+  }
+
   # Confirmed payments of the family's bills. Transfers to liabilities are
   # not spending and stay out, as do tombstones of ended series (a deleted or
   # dismissed bill), which the Allocator also ignores so the entry can be

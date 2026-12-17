@@ -252,9 +252,9 @@ class Transaction::Search
   # (Budget#reportable_transactions): the caller has checked it is viewable and
   # set its current_user.
   # `include_split_parents` lists split parents next to their children; the
-  # web list never does. `search_merchant_names` makes `search` match the
-  # merchant name too. `user` is only needed for the per-user "unread" status
-  # filter.
+  # web list never does. The search text always matches merchant names too;
+  # `search_merchant_names` is still accepted from API callers. `user` is only
+  # needed for the per-user "unread" status filter.
   def initialize(family, filters: {}, accessible_account_ids: nil, budget: nil, include_split_parents: false, search_merchant_names: false, user: nil)
     @family = family
     @accessible_account_ids = accessible_account_ids
@@ -319,7 +319,9 @@ class Transaction::Search
       # old logic (or by the merged-in branch) must not be loaded into the
       # new Totals: the field sets differ, and a size mismatch makes
       # Marshal.load raise a TypeError that the cache store does not rescue.
-      totals_cache_key = "transaction_search_totals/v5/#{ExchangeRate::CONVERSION_CACHE_VERSION}/#{cache_key_base}"
+      # v6: The search text matches merchant names, word by word; a v5
+      # entry may hold another search's result or the shorter Totals.
+      totals_cache_key = "transaction_search_totals/v6/#{ExchangeRate::CONVERSION_CACHE_VERSION}/#{cache_key_base}"
       totals_cache_key += "/unread/#{user.id}" if unread_filter?
       Rails.cache.fetch(totals_cache_key, force: unread_filter?) do
         # The list still shows scheduled entries, so count how many the totals
@@ -405,12 +407,13 @@ class Transaction::Search
       family.currency,
       Digest::SHA256.hexdigest(attributes.sort.to_h.to_json), # cached by filters
       family.entries_cache_version,
+      (family.transaction_merchants_version if search.present? || merchants.present?),
+      (family.tags_version if tags.present?),
       ExchangeRate.updated_at_version, # a rate stored later can complete the totals
       Digest::SHA256.hexdigest(family.tax_advantaged_account_ids.sort.to_json), # stable across processes
       accessible_account_ids ? Digest::SHA256.hexdigest(accessible_account_ids.sort.to_json) : "all",
       budget_cache_key,
       include_split_parents,
-      search_merchant_names,
       Date.current # totals exclude scheduled entries as of "today" -- must roll over daily
     ].join("/")
   end
@@ -466,10 +469,7 @@ class Transaction::Search
     end
 
     def apply_search_filter(query)
-      return EntrySearch.apply_search_filter(query, search) unless search_merchant_names && search.present?
-
-      EntrySearch.apply_search_filter(query.joins(MERCHANTS_JOIN), search,
-        columns: [ *EntrySearch::SEARCH_COLUMNS, "merchants.name" ])
+      EntrySearch.apply_search_filter(query, search)
     end
 
     def apply_id_filters(query)

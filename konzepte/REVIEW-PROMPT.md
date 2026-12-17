@@ -1,6 +1,6 @@
 # Einheitlicher Review-Prompt für Sure
 
-Stand: 08.12.2026, vom Owner freigegebene Fassung (Entscheidungen 15./16.10., Ergänzungen 06.11., 17.11., 24.11., 01.12. und 08.12.). Gilt für alle Jobs und Threads, die PRs prüfen:
+Stand: 17.12.2026, vom Owner freigegebene Fassung (Entscheidungen 15./16.10., Ergänzungen 06.11., 17.11., 24.11., 01.12., 08.12. und 17.12.). Gilt für alle Jobs und Threads, die PRs prüfen:
 PR-Check vor jedem PR (Fork und Upstream), Fork-PR-Job (04:20), 05:27-Upstream-Review-Job,
 Review-Lern-Job (Di 07:10, nur Teil D) und einzelne PR-Threads.
 Aufbau: Teil A ist der eigentliche Prompt (Platzhalter in `{{…}}`), Teil B bis D sind Bausteine,
@@ -219,6 +219,10 @@ Für jede Dimension: zutreffend ja/nein; wenn ja, gezielt prüfen. Lektionsnumme
 - Kein HTTP-Call und kein enqueue innerhalb einer Transaktion bzw. with_lock
   (after_commit nutzen); bare `return` im transaction-Block committet.
 - Sperr-Reihenfolge mehrerer Tabellen wie bei normalen Saves; jede Sperre hat Timeout/Freigabe.
+  Sperr-Reihenfolge je Speicherweg (Owner-Ok 17.12., upstream PR 3340, 4209, 4468, 5219, 5850, 6349):
+  Für jeden Weg (Formular, API, Sync, Merge, Bereinigung, Job) aufschreiben, welche Zeilen in welcher
+  Reihenfolge gesperrt werden; alle Wege gleich, auch nach dem Merge von Nachbar-PRs. Unter dem Lock
+  den geprüften Zustand (Feldsperre, Status, Restbetrag) neu lesen, nicht den Wert von vor dem Lock.
 - Dedup/Anhängen an wartende Jobs: gehen Laufzeit-Flags verloren?
 - Jobs sind idempotent und retry-sicher; Eindeutigkeit über DB-Constraint, nicht nur Validierung.
 - Job-Sperren und Einreihungs-Guards (Owner 06.11., Anlass upstream 4760: vier Runden):

@@ -122,7 +122,42 @@ class EnableBankingEntry::Processor
       owner = nil if !kept && owner && legacy && free.size < indexes.size && score[owner].zero? && !legacy.protected_from_sync? && !legacy.locked?(:amount) && !legacy.locked?(:currency)
       indexes.each { |i| ids[i] = suffixed[i] unless owner && ref[i] == ref[owner] }
     end
+    split_opposite_directions!(rows, ids, account)
+  end
+
+  # Some ASPSPs give a charge and its reversal the same entry_reference, although
+  # it should be unique per account (the Enable Banking FAQ notes that some repeat
+  # references). Booked rows still sharing an id with opposite directions are
+  # therefore separate movements: the direction of the entry already stored under
+  # the id keeps it (debit when there is none), the other direction gets
+  # enable_banking_<id>_<crdt|dbit>. Rows of one direction stay on one id, so a
+  # corrected redelivery still replaces its row. Both rows stay in the stored
+  # payload, so the split is the same on every sync.
+  #
+  # @return [Array<String, nil>] ids, changed in place
+  def self.split_opposite_directions!(rows, ids, account)
+    groups = rows.each_index.select { |i| ids[i] && !pending_payload?(rows[i]) }
+                 .group_by { |i| ids[i] }
+                 .select { |_id, indexes| indexes.map { |i| direction(rows[i]) }.uniq.size > 1 }
+    return ids if groups.empty?
+
+    stored_amounts = account ? account.entries.where(source: "enable_banking", external_id: groups.keys).pluck(:external_id, :amount).to_h : {}
+    groups.each do |id, indexes|
+      kept = stored_amounts[id]&.negative? ? "CRDT" : "DBIT"
+      indexes.each { |i| ids[i] = direction_external_id(id, direction(rows[i])) unless direction(rows[i]) == kept }
+    end
     ids
+  end
+
+  # The row's flow as the amount reads it: anything but "CRDT" is a debit.
+  #
+  # @return ["CRDT", "DBIT"]
+  def self.direction(data)
+    data[:credit_debit_indicator] == "CRDT" ? "CRDT" : "DBIT"
+  end
+
+  def self.direction_external_id(id, direction)
+    "#{id}_#{direction.downcase}"
   end
 
   # 2: same signed amount, currency and date as the entry; 1: same signed amount and currency; 0: neither.
@@ -364,6 +399,7 @@ class EnableBankingEntry::Processor
       !account.entries.exists?(source: "enable_banking", external_id: safe_id)
 
     settled_pending_id = self.class.settled_pending_external_id(data, pending_external_ids, external_id: @external_id)
+    settled_pending_id = nil if settled_pending_id && settled_pending_id != external_id && opposite_pending?(settled_pending_id)
 
     entry = begin
       import_adapter.import_transaction(
@@ -421,6 +457,13 @@ class EnableBankingEntry::Processor
       id = @external_id || self.class.compute_external_id(data)
       raise ArgumentError, "Enable Banking transaction missing required identifier (transaction_id, entry_reference, or identifiable content)" unless id
       id
+    end
+
+    # A reversal can share its entry_reference with the charge it reverses. The pending
+    # entry found under that reference then belongs to the charge, not to this row.
+    def opposite_pending?(pending_external_id)
+      pending_amount = account.entries.where(source: "enable_banking", external_id: pending_external_id).pick(:amount)
+      pending_amount.present? && pending_amount.nonzero? && amount.nonzero? && pending_amount.negative? != amount.negative?
     end
 
     # A suffixed row must not claim, through the adapter's exact-amount pending match, the

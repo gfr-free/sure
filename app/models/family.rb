@@ -40,6 +40,10 @@ class Family < ApplicationRecord
 
   has_many :users, dependent: :destroy
   has_many :accounts, dependent: :destroy
+  # The security the portfolio's return is compared against. A family picks
+  # one or none; there is no default, because no single index suits every
+  # country and currency.
+  belongs_to :benchmark_security, class_name: "Security", optional: true
   has_many :invitations, dependent: :destroy
 
   has_many :imports, dependent: :destroy

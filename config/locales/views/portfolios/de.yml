@@ -1,6 +1,22 @@
 ---
 de:
   portfolios:
+    benchmark_form:
+      change: Verglichen mit %{name}. Ändern
+      choose: Mit einem Marktindex vergleichen
+      examples: "Gib einen beliebigen Index oder Fonds per Name, Ticker oder ISIN ein, zum Beispiel MSCI World, MSCI ACWI, FTSE All-World, MSCI Emerging Markets, S&P 500, STOXX Europe 600, FTSE 100, DAX, TOPIX, Nikkei 225, S&P/ASX 200, S&P/TSX oder Nifty 50. Ein thesaurierender ETF enthält Dividenden, wie deine Rendite."
+      label: Marktindex oder Fonds
+      no_provider: Für den Vergleich mit einem Index braucht es einen Kursanbieter für Wertpapiere. Richte ihn in den Einstellungen ein.
+      placeholder: Nach Name, Ticker oder ISIN suchen
+      remove: Nicht mehr vergleichen
+      submit: Vergleichen
+    benchmarks:
+      destroy:
+        success: Das Depot wird nicht mehr mit einem Index verglichen.
+      unauthorized: Nur ein Admin der Familie kann den Vergleichsindex ändern.
+      update:
+        invalid: Dieses Wertpapier wurde nicht gefunden. Wähle eines aus den Suchergebnissen.
+        success: Das Depot wird jetzt mit %{name} verglichen.
     empty_state:
       add_account: Anlagekonto hinzufügen
       description: Depot-, Vorsorge- und Krypto-Konten, die du in deine Finanzen und Berichte einbeziehst, erscheinen hier mit ihrem Saldo.
@@ -27,6 +43,18 @@ de:
       positions_caption: Positionen in %{ticker} nach Konto
       toggle_positions: Positionen in %{ticker} anzeigen
     index_chart:
+      benchmark:
+        admin_only: Ein Admin der Familie kann einen Marktindex zum Vergleich auswählen.
+        difference: Unterschied (Prozentpunkte)
+        legend: Linien im Diagramm
+        points: "%{points} Prozentpunkte"
+        portfolio: Dein Depot
+        price_index_hint: Das ist ein Kursindex ohne Dividenden. Er wirkt daher meist schwächer als deine Rendite, die Dividenden enthält. Ein thesaurierender ETF auf denselben Index ist besser vergleichbar.
+        status:
+          no_prices: Für %{name} gibt es noch keine Kurse. Sie werden im Hintergrund geladen. Erscheinen sie nicht, führt dein Kursanbieter das Wertpapier wohl nicht.
+          rate_missing: Es gibt noch keinen Wechselkurs, um die Kurse von %{name} in deine Währung umzurechnen.
+          start_missing: Für %{name} gibt es zu Beginn dieses Zeitraums keine Kurse. Wähle einen kürzeren Zeitraum oder einen anderen Index.
+        summary: "Depot %{portfolio}, Index %{benchmark}:"
       explainer: Zu Beginn des Zeitraums auf 100 normiert, ohne den Effekt von Ein- und Auszahlungen. Ein Stand von 121 bedeutet 21% Rendite.
       explainer_value_return: Zu Beginn des Zeitraums auf 100 normiert. Für einige Konten sind Ein- und Auszahlungen nicht erfasst, daher sind sie nicht herausgerechnet und bewegen diese Linie. Ein Stand von 121 bedeutet, dass der Wert um 21% gestiegen ist.
     kpi_row:

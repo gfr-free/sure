@@ -33,7 +33,8 @@ class MarketDataImporter
       window = windows.fetch(security.id)
       next if snapshot? && window.end_date < default_start_date
 
-      current_ids << security.id
+      # A benchmark nobody holds needs its prices, not a classification.
+      current_ids << security.id unless benchmark_only_ids.include?(security.id)
 
       security.import_provider_prices(
         start_date: snapshot? ? [ window.start_date, default_start_date ].max : window.start_date,
@@ -93,7 +94,24 @@ class MarketDataImporter
         end
       end
 
+      @benchmark_only_ids = Set.new
+      benchmark_families.each do |family|
+        security_id = family.benchmark_security_id
+        @benchmark_only_ids << security_id unless windows.key?(security_id)
+        windows[security_id] = Portfolio::Benchmark.price_window(family, today: end_date).merge(windows[security_id])
+      end
+
       windows
+    end
+
+    def benchmark_only_ids
+      @benchmark_only_ids || Set.new
+    end
+
+    # Families comparing their portfolio against a security, which is fetched
+    # whether or not anyone holds it.
+    def benchmark_families
+      Family.where.not(benchmark_security_id: nil).select(:id, :currency, :benchmark_security_id)
     end
 
     def snapshot?
@@ -146,6 +164,19 @@ class MarketDataImporter
 
         key = [ account.source, target ]
         pair_dates[key] = [ pair_dates[key], chosen_date ].compact.min
+      end
+
+      # 3. BENCHMARK PAIRS – a family's benchmark is drawn in the family's
+      # currency, from its price window's start. The price currency is the
+      # one the latest stored price is in, as Portfolio::Benchmark reads it.
+      benchmark_families.each do |family|
+        source = Security::Price.where(security_id: family.benchmark_security_id).order(date: :desc).pick(:currency)
+        target = Family.normalize_currency_code(family.currency) || "USD"
+        next if source.blank? || source == target
+
+        key = [ source, target ]
+        start = Portfolio::Benchmark.price_window(family, today: end_date).start_date
+        pair_dates[key] = [ pair_dates[key], start ].compact.min
       end
 
       # Convert to array of hashes for ease of use

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_09_100000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_17_230000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -875,6 +875,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_100000) do
     t.boolean "auto_match_transfers_disabled", default: false, null: false
     t.boolean "auto_sync_on_login", default: true, null: false
     t.jsonb "bayes_settings", default: {}, null: false
+    t.uuid "benchmark_security_id"
     t.string "bills_feed_token"
     t.boolean "categories_locked", default: false, null: false
     t.decimal "categorization_confidence_threshold", precision: 3, scale: 2, default: "0.7", null: false
@@ -904,6 +905,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_100000) do
     t.datetime "updated_at", null: false
     t.string "vector_store_endpoint"
     t.string "vector_store_id"
+    t.index ["benchmark_security_id"], name: "index_families_on_benchmark_security_id"
     t.index ["bills_feed_token"], name: "index_families_on_bills_feed_token", unique: true
     t.check_constraint "categorization_confidence_threshold >= 0::numeric AND categorization_confidence_threshold <= 1::numeric", name: "chk_families_categorization_confidence_threshold"
     t.check_constraint "categorization_shadow_rate >= 0::numeric AND categorization_shadow_rate <= 1::numeric", name: "chk_families_categorization_shadow_rate"
@@ -3403,6 +3405,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_100000) do
   add_foreign_key "eval_results", "eval_samples"
   add_foreign_key "eval_runs", "eval_datasets"
   add_foreign_key "eval_samples", "eval_datasets"
+  add_foreign_key "families", "securities", column: "benchmark_security_id", on_delete: :nullify
   add_foreign_key "family_documents", "accounts", on_delete: :nullify
   add_foreign_key "family_documents", "families"
   add_foreign_key "family_documents", "users", column: "uploader_id", on_delete: :nullify

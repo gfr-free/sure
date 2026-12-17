@@ -87,6 +87,7 @@ class Security::Merger
         Security::Split.move!(from: from, to: into)
         move_classification_proposals!
         move_taggings!
+        @counts[:references] += Family.where(benchmark_security_id: from.id).update_all(benchmark_security_id: into.id, updated_at: now)
         kept = classification_from(source, target).merge(move_constituents!(source, target, now))
         source.reload.destroy!
         # After the source is gone, and without validating: another row of

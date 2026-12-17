@@ -88,6 +88,15 @@ class Security::MergerTest < ActiveSupport::TestCase
     assert Security.exists?(@placeholder.id)
   end
 
+  test "moves a family's benchmark onto the target" do
+    family = families(:dylan_family)
+    family.update!(benchmark_security: @placeholder)
+
+    Security::Merger.new(from: @placeholder, into: @listed).merge!
+
+    assert_equal @listed, family.reload.benchmark_security
+  end
+
   test "is a no-op when the source is the target" do
     Account.any_instance.expects(:sync_later).never
 

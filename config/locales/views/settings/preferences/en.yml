@@ -10,6 +10,8 @@ en:
         date_format: Date format
         general_subtitle: Configure your preferences
         general_title: General
+        portfolio_title: Portfolio
+        portfolio_subtitle: Choose a market index to compare your portfolio's return against
         transactions_title: Transactions
         transactions_subtitle: Configure how transactions behave
         manual_reconciliation: Manual reconciliation

@@ -696,6 +696,56 @@ class PortfoliosControllerTest < ActionDispatch::IntegrationTest
     assert_equal [ "100.0", "100.0", "104.5", "102.25" ], values.map { |v| v["value"].to_s }, "the base of 100, then the levels"
   end
 
+  test "the index chart draws the family's benchmark beside the portfolio" do
+    benchmark = Security.create!(ticker: "WRLD", name: "World Index ETF", exchange_operating_mic: "XAMS")
+    @family.update!(benchmark_security: benchmark, currency: "USD")
+    dates = [ 2.days.ago.to_date, 1.day.ago.to_date, Date.current ]
+    Portfolio::Performance.any_instance.stubs(:index_series).returns(dates.zip([ BigDecimal("100"), BigDecimal("104.5"), BigDecimal("102.25") ]))
+    { 3 => 50, 2 => 50, 1 => 51, 0 => 52 }.each do |days_ago, value|
+      Security::Price.create!(security: benchmark, date: days_ago.days.ago.to_date, price: value, currency: "USD")
+    end
+
+    get portfolio_path
+
+    assert_response :success
+    chart = css_select("#portfolioIndexChart").first
+    comparison = JSON.parse(chart["data-time-series-chart-comparison-value"])
+    assert_equal "World Index ETF", comparison["label"]
+    assert_equal [ "100.0", "100.0", "102.0", "104.0" ], comparison["values"].map { |v| v["value"].to_s }
+    # 102.25 against 104: the portfolio trails by 1.75 points.
+    assert_equal "-1.75", comparison["values"].last["difference"]["value"].to_s
+    assert_select "[data-benchmark-summary]", text: /-1[.,]75/
+  end
+
+  test "the index chart says why a benchmark has no line yet" do
+    @family.update!(benchmark_security: Security.create!(ticker: "NOPX", name: "No Prices"))
+    Portfolio::Performance.any_instance.stubs(:index_series).returns([
+      [ 1.day.ago.to_date, BigDecimal("100") ], [ Date.current, BigDecimal("101") ]
+    ])
+
+    get portfolio_path
+
+    assert_response :success
+    assert_nil css_select("#portfolioIndexChart").first["data-time-series-chart-comparison-value"]
+    assert_select "[data-benchmark-status=?]", "no_prices"
+  end
+
+  test "only an admin is offered the benchmark picker" do
+    Portfolio::Performance.any_instance.stubs(:index_series).returns([
+      [ 1.day.ago.to_date, BigDecimal("100") ], [ Date.current, BigDecimal("101") ]
+    ])
+    Security.stubs(:providers).returns([ mock("provider") ])
+
+    get portfolio_path
+    assert_select "#portfolio-benchmark [data-benchmark-form]"
+
+    member = users(:family_member)
+    enable_preview(member)
+    sign_in member
+    get portfolio_path
+    assert_select "#portfolio-benchmark [data-benchmark-form]", count: 0
+  end
+
   test "the index chart section is absent when there is no line to draw" do
     Portfolio::Performance.any_instance.stubs(:index_series).returns([ [ Date.current, BigDecimal("100") ] ])
 

@@ -76,4 +76,24 @@ class Settings::SessionsControllerTest < ActionDispatch::IntegrationTest
     assert Session.exists?(@other_session.id)
     assert Session.exists?(@current_session.id)
   end
+
+  test "refuses sign-outs on the shared demo family" do
+    Settings::SessionsController.any_instance.stubs(:demo_family_mfa_restricted?).returns(true)
+
+    delete settings_session_path(@other_session)
+    assert_redirected_to settings_security_path
+    assert_equal I18n.t("settings.sign_ins.demo_restricted"), flash[:alert]
+
+    delete destroy_others_settings_sessions_path
+    assert Session.exists?(@other_session.id)
+  end
+
+  test "a failing audit write does not undo the sign-out" do
+    SecurityAuditLog.stubs(:log_sign_out!).raises(ActiveRecord::ActiveRecordError, "audit down")
+
+    delete settings_session_path(@other_session)
+
+    assert_redirected_to settings_security_path
+    assert_not Session.exists?(@other_session.id)
+  end
 end

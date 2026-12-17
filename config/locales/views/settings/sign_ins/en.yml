@@ -25,6 +25,7 @@ en:
       sign_out_others: Sign out all other devices
       sign_out_others_confirm_title: Sign out all other devices?
       sign_out_others_confirm_body: Every other browser and every device with the Sure app will need to sign in again. This device stays signed in. MCP connections and API keys are not affected.
+      demo_restricted: Signed-in devices are not shown on the shared demo account.
       impersonating: Only the account owner can sign out devices.
     sessions:
       destroy:

@@ -9,31 +9,15 @@ class Settings::SessionsController < ApplicationController
       return
     end
 
-    ActiveRecord::Base.transaction do
-      session_record.destroy!
-      SecurityAuditLog.log_sign_out!(
-        user: Current.user,
-        event_type: "session_signed_out",
-        request: request,
-        actor: Current.true_user,
-        session_id: session_record.id
-      )
-    end
+    session_record.destroy!
+    log_sign_out("session_signed_out", session_id: session_record.id)
 
     redirect_to settings_security_path, notice: t(".success")
   end
 
   def destroy_others
-    ActiveRecord::Base.transaction do
-      counts = Current.user.sign_out_other_sessions!(current_session: Current.session)
-      SecurityAuditLog.log_sign_out!(
-        user: Current.user,
-        event_type: "other_sessions_signed_out",
-        request: request,
-        actor: Current.true_user,
-        **counts
-      )
-    end
+    counts = Current.user.sign_out_other_sessions!(current_session: Current.session)
+    log_sign_out("other_sessions_signed_out", **counts)
 
     redirect_to settings_security_path, notice: t(".success")
   end

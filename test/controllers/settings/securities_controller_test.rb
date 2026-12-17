@@ -176,4 +176,13 @@ class Settings::SecuritiesControllerTest < ActionDispatch::IntegrationTest
     assert_not_includes response.body, "203.0.113.42"
     assert_select "form[action=?]", destroy_others_settings_sessions_path
   end
+
+  test "hides the sign-in list on the shared demo family" do
+    Settings::SecuritiesController.any_instance.stubs(:demo_family_mfa_restricted?).returns(true)
+
+    get settings_security_url
+
+    assert_response :success
+    assert_select "#sign-ins", count: 0
+  end
 end

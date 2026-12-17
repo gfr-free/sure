@@ -563,16 +563,27 @@ class User < ApplicationRecord
   end
 
   # Ends every web session except `current_session` and signs the mobile app
-  # out everywhere. Holds the user row lock that session and token issuing
-  # take (with_active_lock!), so nothing issued at the same moment survives.
-  # Returns the number of web sessions ended and app tokens revoked.
+  # out everywhere, including authorization codes it has not exchanged yet.
+  # Locks the session rows before the user row, the order session cleanup
+  # and the counter cache use, and holds the user row lock that session and
+  # token issuing take (with_active_lock!), so nothing issued at the same
+  # moment survives. Returns the number of web sessions ended and app tokens
+  # revoked.
   def sign_out_other_sessions!(current_session:)
     raise ArgumentError, "current_session must belong to this user" unless current_session&.user_id == id
 
-    with_lock do
-      ended_sessions = sessions.where.not(id: current_session.id).destroy_all.size
-      revoked_tokens = open_mobile_app_tokens.update_all(revoked_at: Time.current)
-      { sessions: ended_sessions, app_tokens: revoked_tokens }
+    transaction do
+      others = sessions.where.not(id: current_session.id).order(:id).lock.to_a
+      lock!
+
+      others.each(&:destroy!)
+      now = Time.current
+      revoked_tokens = open_mobile_app_tokens.update_all(revoked_at: now)
+      Doorkeeper::AccessGrant
+        .where(resource_owner_id: id, revoked_at: nil, application_id: MobileDevice.oauth_application_ids)
+        .update_all(revoked_at: now)
+
+      { sessions: others.size, app_tokens: revoked_tokens }
     end
   end
 

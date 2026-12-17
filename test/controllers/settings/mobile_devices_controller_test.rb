@@ -43,4 +43,29 @@ class Settings::MobileDevicesControllerTest < ActionDispatch::IntegrationTest
     assert_redirected_to settings_security_path
     assert_not_empty @device.active_tokens
   end
+
+  test "also signs out tokens the app refreshed through /oauth/token" do
+    tokens = @device.issue_token!
+    post "/oauth/token", params: {
+      grant_type: "refresh_token",
+      refresh_token: tokens[:refresh_token],
+      client_id: MobileDevice.shared_oauth_application.uid
+    }
+    assert_response :success
+    refreshed = Doorkeeper::AccessToken.by_token(JSON.parse(response.body).fetch("access_token"))
+    assert_nil refreshed.mobile_device_id
+
+    delete settings_mobile_device_path(@device)
+
+    assert refreshed.reload.revoked?
+  end
+
+  test "a failing audit write does not undo the sign-out" do
+    SecurityAuditLog.stubs(:log_sign_out!).raises(ActiveRecord::ActiveRecordError, "audit down")
+
+    delete settings_mobile_device_path(@device)
+
+    assert_redirected_to settings_security_path
+    assert_empty @device.active_tokens
+  end
 end

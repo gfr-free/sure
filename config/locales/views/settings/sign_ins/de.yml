@@ -25,6 +25,7 @@ de:
       sign_out_others: Alle anderen Geräte abmelden
       sign_out_others_confirm_title: Alle anderen Geräte abmelden?
       sign_out_others_confirm_body: Alle anderen Browser und alle Geräte mit der Sure-App müssen sich neu anmelden. Dieses Gerät bleibt angemeldet. MCP-Verbindungen und API-Schlüssel bleiben bestehen.
+      demo_restricted: Angemeldete Geräte werden im gemeinsamen Demokonto nicht angezeigt.
       impersonating: Nur der Kontoinhaber kann Geräte abmelden.
     sessions:
       destroy:

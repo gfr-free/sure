@@ -58,4 +58,27 @@ class UserSignOutTest < ActiveSupport::TestCase
     end
     assert Session.exists?(@other.id)
   end
+
+  test "sign_out_other_sessions! revokes the mobile app's unexchanged authorization codes only" do
+    mobile_grant = create_grant(MobileDevice.shared_oauth_application)
+    other_app = Doorkeeper::Application.create!(name: "MCP client", redirect_uri: "https://client.example.com/callback", scopes: "read")
+    other_grant = create_grant(other_app)
+
+    @user.sign_out_other_sessions!(current_session: @current)
+
+    assert mobile_grant.reload.revoked?
+    assert_not other_grant.reload.revoked?
+  end
+
+  private
+
+    def create_grant(application)
+      Doorkeeper::AccessGrant.create!(
+        application: application,
+        resource_owner_id: @user.id,
+        redirect_uri: application.redirect_uri,
+        expires_in: 600,
+        scopes: application.scopes.to_s
+      )
+    end
 end

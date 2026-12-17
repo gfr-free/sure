@@ -1,0 +1,6 @@
+<%= render DS::Dialog.new do |dialog| %>
+  <% dialog.with_header(title: t(".title")) %>
+  <% dialog.with_body do %>
+    <%= render "form", saved_filter: @saved_filter, return_to: @return_to, current_filters: @current_filters %>
+  <% end %>
+<% end %>

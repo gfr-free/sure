@@ -1,0 +1,41 @@
+---
+en:
+  saved_filters:
+    menu:
+      button: Saved
+      save_current: Save current filter
+      manage: Manage saved filters
+    date_ranges:
+      none: No date range
+      fixed: Fixed dates
+      current_month: This month
+      last_month: Last month
+      last_30_days: Last 30 days
+      last_90_days: Last 90 days
+      current_year: This year
+    form:
+      name: Name
+      name_placeholder: e.g. Groceries
+      date_range: Date range
+      filters: Filters
+      no_filters: No filters selected.
+      replace_filters: Replace with the filters now on the page
+      save: Save filter
+      update: Save changes
+    new:
+      title: Save filter
+    edit:
+      title: Edit saved filter
+    index:
+      title: Saved filters
+      edit: Edit
+      delete: Delete
+      empty: You have no saved filters yet.
+    create:
+      created: Saved filter "%{name}" created.
+    update:
+      updated: Saved filter "%{name}" updated.
+    destroy:
+      deleted: Saved filter "%{name}" deleted.
+    apply:
+      ignored: "\"%{name}\" applied. This page has no %{filters} filter, so that part was left out."

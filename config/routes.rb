@@ -624,6 +624,10 @@ Rails.application.routes.draw do
     end
   end
 
+  resources :saved_filters, only: %i[index new create edit update destroy] do
+    get :apply, on: :member
+  end
+
   resources :transactions, only: %i[index new create show update destroy] do
     resource :split, only: %i[new create edit update destroy]
     resource :transfer_match, only: %i[new create destroy]

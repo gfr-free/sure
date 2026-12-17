@@ -1,0 +1,28 @@
+<%= render DS::Dialog.new do |dialog| %>
+  <% dialog.with_header(title: t(".title")) %>
+  <% dialog.with_body do %>
+    <% if @saved_filters.any? %>
+      <ul class="rounded-xl bg-container-inset p-1 space-y-1">
+        <% @saved_filters.each do |saved_filter| %>
+          <li id="<%= dom_id(saved_filter) %>" class="flex items-center justify-between gap-2 bg-container rounded-lg px-4 py-3">
+            <div class="min-w-0 space-y-1">
+              <p class="text-sm text-primary font-medium truncate"><%= saved_filter.name %></p>
+              <p class="text-xs text-secondary"><%= t("saved_filters.date_ranges.#{saved_filter.date_range}") %></p>
+            </div>
+            <%= render DS::Menu.new do |menu| %>
+              <% menu.with_item(variant: "link", text: t(".edit"), icon: "pencil",
+                    href: edit_saved_filter_path(saved_filter, q: @current_filters, return_to: @return_to),
+                    data: { turbo_frame: :modal }) %>
+              <% menu.with_item(variant: "button", text: t(".delete"), icon: "trash-2",
+                    href: saved_filter_path(saved_filter, return_to: @return_to),
+                    method: :delete,
+                    confirm: CustomConfirm.for_resource_deletion(saved_filter.name)) %>
+            <% end %>
+          </li>
+        <% end %>
+      </ul>
+    <% else %>
+      <p class="text-sm text-secondary"><%= t(".empty") %></p>
+    <% end %>
+  <% end %>
+<% end %>

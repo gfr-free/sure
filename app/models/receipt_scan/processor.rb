@@ -171,6 +171,7 @@ class ReceiptScan::Processor
       rescue ReceiptScan::LocalReading::Error, DocumentFile::Error
         nil
       end
+      scan.update!(local.attributes) if local&.attributes.present?
 
       if local&.sure? && acceptable?(local.value)
         apply_local(local.value, read_with: local.read_with, incomplete: false)

@@ -7,8 +7,9 @@
 # for a file it can't read.
 class ReceiptScan::LocalReading::Stage
   # fields maps a field of ReceiptScan::LocalReading::FIELDS to { value:, confidence: } (0 to 1).
-  Reading = Data.define(:fields, :document_kind, :due_date) do
-    def initialize(fields: {}, document_kind: nil, due_date: nil)
+  # attributes sets further receipt_scans columns the stage owns (see default_attributes).
+  Reading = Data.define(:fields, :document_kind, :due_date, :attributes) do
+    def initialize(fields: {}, document_kind: nil, due_date: nil, attributes: {})
       super
     end
   end
@@ -17,6 +18,10 @@ class ReceiptScan::LocalReading::Stage
     def position = raise(NotImplementedError, "#{name} must define .position")
 
     def source = raise(NotImplementedError, "#{name} must define .source")
+
+    # The receipt_scans columns this stage writes, with the value they get when it reads
+    # nothing, so reading a receipt again never keeps a stale value.
+    def default_attributes = {}
 
     # Whether this server has what the stage needs (a program, a language pack).
     def available? = true

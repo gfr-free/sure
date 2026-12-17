@@ -60,11 +60,11 @@ class ImportEncryptionTest < ActiveSupport::TestCase
     assert_not import.reload.uploaded?
   end
 
-  test "a file with a NUL byte is still refused at upload, not when its rows are written" do
-    error = assert_raises(ArgumentError) do
-      @family.imports.create!(type: "TransactionImport", raw_file_str: "date,amount,name\n2024-01-15,-1.00,A\u0000B\n")
-    end
-    assert_equal "string contains null byte", error.message
+  test "a file with a NUL byte is imported without it and stays encrypted" do
+    import = @family.imports.create!(type: "TransactionImport", raw_file_str: "date,amount,name\n2024-01-15,-1.00,A\u0000B\n")
+
+    assert_equal "date,amount,name\n2024-01-15,-1.00,AB\n", import.reload.raw_file_str
+    refute_includes stored_value(import), "2024-01-15"
   end
 
   test "an old SECRET_KEY_BASE given as previous key decrypts files encrypted with it" do

@@ -1,6 +1,7 @@
 require "test_helper"
 
 class Family::DataExporterTest < ActiveSupport::TestCase
+  include ReceiptTestHelper
   setup do
     @family = families(:dylan_family)
     @other_family = families(:empty)
@@ -134,6 +135,103 @@ class Family::DataExporterTest < ActiveSupport::TestCase
       assert_equal "file", document_item["name"]
       assert_equal false, document_item["binary_included"]
     end
+  end
+
+  test "exports receipt scans and their purchases" do
+    entry = create_transaction_entry(@account, amount: 12.40, date: Date.parse("2026-11-20"), name: "Coffee House")
+    scan = attach_receipt(entry, review_reasons: [ "incomplete_reading" ], merchant: "Coffee House",
+                          ordered_on: Date.parse("2026-11-20"), total: 12.40, currency: "USD", document_kind: "receipt",
+                          ai_metadata: { "read_with" => "local:pdf_text" })
+    scan.update!(read_with: "local:pdf_text")
+    attach_scan_file(scan, entry, "coffee bytes", "coffee.pdf")
+    scan.purchase.items.create!(name: "Flat white", quantity: 2, amount: 12.40, position: 0)
+    other_entry = create_transaction_entry(other_family_account, amount: 3, date: Date.current, name: "Elsewhere")
+    other_scan = attach_receipt(other_entry, merchant: "Elsewhere")
+
+    Zip::File.open_buffer(@exporter.generate_export) do |zip|
+      scans = parse_ndjson(zip, "ReceiptScan").to_h { |record| [ record["data"]["id"], record["data"] ] }
+      purchases = parse_ndjson(zip, "Purchase").to_h { |record| [ record["data"]["receipt_scan_id"], record["data"] ] }
+
+      assert_equal @family.receipt_scans.ids.sort, scans.keys.sort
+      assert_includes scans.keys, scan.id
+      refute_includes scans.keys, other_scan.id
+      refute_includes purchases.keys, other_scan.id
+      data = scans.fetch(scan.id)
+      assert_equal @account.id, data["account_id"]
+      assert_equal "completed", data["status"]
+      assert_equal [ "incomplete_reading" ], data["review_reasons"]
+      assert_equal "local:pdf_text", data["read_with"]
+      assert_equal scan.file.attachment.id, data["file_attachment_id"]
+      assert_equal scan.file.blob.checksum, data["file_checksum"]
+
+      purchase = purchases.fetch(scan.id)
+      assert_equal entry.transaction.id, purchase["transaction_id"]
+      assert_equal "Coffee House", purchase["merchant"]
+      assert_equal "2026-11-20", purchase["ordered_on"]
+      assert_equal "12.4", purchase["total"]
+      assert_equal "local:pdf_text", purchase.dig("ai_metadata", "read_with")
+      assert_equal [ "Flat white" ], purchase["items"].map { |item| item["name"] }
+
+      # The scan's file is listed once, as an attachment of its transaction.
+      items = JSON.parse(zip.read("attachments.json"))["attachments"]
+      assert_equal [ "coffee.pdf" ], items.select { |item| item["record_id"] == entry.transaction.id }.map { |item| item["filename"] }
+      assert items.none? { |item| item["record_type"] == "ReceiptScan" }
+      assert_empty zip.entries.map(&:name).grep(%r{\Afiles/})
+    end
+  end
+
+  test "puts the attachment files in the zip when asked" do
+    entry = create_transaction_entry(@account, amount: 5, date: Date.current, name: "Attached")
+    entry.transaction.attachments.attach(io: StringIO.new("transaction bytes"), filename: "../same.pdf", content_type: "application/pdf")
+    document = @family.family_documents.create!(filename: "same.pdf", status: "ready")
+    document.file.attach(io: StringIO.new("document bytes"), filename: "same.pdf", content_type: "application/pdf")
+    scanned_entry = create_transaction_entry(@account, amount: 7, date: Date.current, name: "Scanned")
+    scan = attach_receipt(scanned_entry, merchant: "Scanned")
+    attach_scan_file(scan, scanned_entry, "receipt bytes", "same.pdf")
+    other_entry = create_transaction_entry(other_family_account, amount: 3, date: Date.current, name: "Elsewhere")
+    other_entry.transaction.attachments.attach(io: StringIO.new("other bytes"), filename: "other.pdf", content_type: "application/pdf")
+
+    zip_data = Family::DataExporter.new(@family, include_files: true).generate_export
+
+    Zip::File.open_buffer(zip_data) do |zip|
+      manifest = JSON.parse(zip.read("attachments.json"))
+      items = manifest["attachments"]
+      receipt_item = items.find { |item| item["record_id"] == scanned_entry.transaction.id }
+
+      assert manifest["binary_included"]
+      assert items.all? { |item| item["binary_included"] }
+      assert_equal "transaction bytes", zip.read(items.find { |item| item["record_id"] == entry.transaction.id }["path"])
+      assert_equal "document bytes", zip.read(items.find { |item| item["record_type"] == "FamilyDocument" }["path"])
+      assert_equal "receipt bytes", zip.read(receipt_item["path"])
+      assert_equal "files/Transaction/#{scanned_entry.transaction.id}/#{scan.file.attachment.blob.attachments.find_by(record_type: "Transaction").id}-same.pdf", receipt_item["path"]
+      assert_equal 3, zip.entries.map(&:name).grep(%r{\Afiles/}).size
+      assert zip.entries.map(&:name).grep(%r{\Afiles/}).none? { |name| name.include?("../") || name.count("/") != 3 }
+    end
+  end
+
+  test "marks a file missing from storage as not included" do
+    entry = create_transaction_entry(@account, amount: 5, date: Date.current, name: "Attached")
+    entry.transaction.attachments.attach(io: StringIO.new("bytes"), filename: "gone.pdf", content_type: "application/pdf")
+    ActiveStorage::Blob.any_instance.stubs(:download).raises(ActiveStorage::FileNotFoundError)
+    progress_calls = 0
+
+    zip_data = assert_difference -> { DebugLogEntry.where(category: "family_export").count }, 1 do
+      Family::DataExporter.new(@family, include_files: true, on_progress: -> { progress_calls += 1 }).generate_export
+    end
+
+    Zip::File.open_buffer(zip_data) do |zip|
+      manifest = JSON.parse(zip.read("attachments.json"))
+      item = manifest["attachments"].find { |attachment| attachment["filename"] == "gone.pdf" }
+
+      assert_equal false, manifest["binary_included"]
+      assert_equal false, item["binary_included"]
+      assert_nil item["path"]
+      assert_empty zip.entries.map(&:name).grep(%r{\Afiles/})
+    end
+    assert_equal manifest_size(zip_data), progress_calls
+    log = DebugLogEntry.where(category: "family_export").last
+    assert_equal({ "ActiveStorage::FileNotFoundError" => manifest_size(zip_data) }, log.metadata["skipped_by_error"])
+    refute_includes log.message, "gone.pdf"
   end
 
   test "exports split parent receipts in attachment manifest" do
@@ -1793,6 +1891,28 @@ class Family::DataExporterTest < ActiveSupport::TestCase
   end
 
   private
+    def other_family_account
+      @other_family.accounts.create!(name: "Elsewhere", accountable: Depository.new, balance: 0, currency: "USD")
+    end
+
+    # As an upload stores it: the same blob is the scan's file and an attachment of its transaction.
+    def attach_scan_file(scan, entry, content, filename)
+      blob = ActiveStorage::Blob.create_and_upload!(io: StringIO.new(content), filename: filename, content_type: "application/pdf")
+      scan.file.attach(blob)
+      entry.transaction.attachments.attach(blob)
+    end
+
+    def manifest_size(zip_data)
+      zip_data.rewind
+      size = nil
+      Zip::File.open_buffer(zip_data) { |zip| size = JSON.parse(zip.read("attachments.json"))["attachments"].size }
+      size
+    end
+
+    def parse_ndjson(zip, type)
+      zip.read("all.ndjson").split("\n").map { |line| JSON.parse(line) }.select { |record| record["type"] == type }
+    end
+
 
     def create_transaction_entry(account, amount:, date:, name:)
       account.entries.create!(

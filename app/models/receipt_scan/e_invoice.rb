@@ -61,12 +61,17 @@ class ReceiptScan::EInvoice
       xml_files = DocumentFile::EmbeddedFiles.list(content).select { |file| file.name.downcase.end_with?(".xml") }
       known, others = xml_files.partition { |file| PDF_ATTACHMENT_NAMES.include?(file.name.downcase) }
 
-      (known + others).first(MAX_PDF_FILES_TRIED).each do |file|
+      tried = 0
+      (known + others).each do |file|
         xml = file.read(max_size: MAX_SIZE)
+        # A file that can't be inflated doesn't use up a try.
         next if xml.nil?
 
         fields = parse(xml)
         return fields if fields.any?
+
+        tried += 1
+        break if tried >= MAX_PDF_FILES_TRIED
       end
       {}
     end
@@ -167,7 +172,10 @@ class ReceiptScan::EInvoice
     # An amount element may repeat in another currency (CII states the tax in
     # both the invoice and the tax currency); the one in the invoice currency,
     # or one without a currency, counts.
+    # Without a currency the amount isn't read either: a later stage would pair it with a guessed one.
     def amount(parent, name, currency)
+      return if currency.nil?
+
       elements = children(parent, name)
       element = elements.find { |candidate| candidate["currencyID"].present? && candidate["currencyID"].strip.upcase == currency } ||
         elements.find { |candidate| candidate["currencyID"].blank? }

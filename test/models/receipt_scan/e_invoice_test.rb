@@ -51,6 +51,12 @@ class ReceiptScan::EInvoiceTest < ActiveSupport::TestCase
     assert_equal BigDecimal("-119.00"), values(ReceiptScan::EInvoice.parse(cii_credit_note))["amount"]
   end
 
+  test "reads no amount when the invoice's currency is unknown" do
+    xml = e_invoice_xml("cii_invoice").gsub(/ currencyID="EUR"/, "").sub("<ram:InvoiceCurrencyCode>EUR", "<ram:InvoiceCurrencyCode>XYZ")
+
+    assert_nil values(ReceiptScan::EInvoice.parse(xml))["amount"]
+  end
+
   test "skips values it cannot trust" do
     xml = e_invoice_xml("cii_invoice")
       .sub("<ram:GrandTotalAmount>119.00", "<ram:GrandTotalAmount>1,19E2")

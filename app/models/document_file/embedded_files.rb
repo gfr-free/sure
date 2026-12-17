@@ -6,13 +6,17 @@
 # Only uncompressed and Flate-compressed streams are read, and inflating stops
 # at max_size bytes, so a small PDF cannot expand into gigabytes. The name tree
 # walk is bounded too, so a tree that repeats or refers back to its own nodes
-# ends quickly. A PDF the reader cannot open yields what was found up to then.
+# ends quickly. A PDF the reader cannot open yields what was found up to then,
+# and a broken file entry is skipped.
 module DocumentFile::EmbeddedFiles
   MAX_FILES = 20
   MAX_TREE_NODES = 100
+  # Entries looked at to find the XML files among, before MAX_FILES are kept.
+  MAX_CANDIDATES = 500
   UTF16_BOM = "\xFE\xFF".b.freeze
 
   TooLarge = Class.new(StandardError)
+  READER_ERRORS = [ PDF::Reader::MalformedPDFError, PDF::Reader::UnsupportedFeatureError, PDF::Reader::EncryptedPDFError ].freeze
 
   EmbeddedFile = Data.define(:name, :stream) do
     def read(max_size:)
@@ -35,15 +39,17 @@ module DocumentFile::EmbeddedFiles
 
         stream = objects.deref_stream(stream_ref)
         files << EmbeddedFile.new(name: decode_name(objects.deref(spec[:UF] || spec[:F])), stream: stream) if stream
+      rescue *READER_ERRORS
+        next
       end
       files
-    rescue PDF::Reader::MalformedPDFError, PDF::Reader::UnsupportedFeatureError, PDF::Reader::EncryptedPDFError
+    rescue *READER_ERRORS
       files || []
     end
 
     def stream_content(stream, max_size)
       filters = Array(stream.hash[:Filter])
-      return if filters.size > 1 || stream.hash[:DecodeParms].present?
+      return if filters.size > 1 || predictor?(stream.hash[:DecodeParms])
 
       data = stream.data.to_s
       case filters.first
@@ -55,21 +61,39 @@ module DocumentFile::EmbeddedFiles
     end
 
     private
+      # The associated files (/AF), where Factur-X requires the invoice, and the
+      # name tree's, XML names first, so other attachments can't push the invoice
+      # past MAX_FILES. A broken list or entry leaves the others.
       def file_specs(objects, catalog)
-        specs = []
-        names = objects.deref_hash(catalog[:Names])
-        collect_name_tree(objects, names[:EmbeddedFiles], specs) if names
-        specs.concat(Array(objects.deref_array(catalog[:AF])))
-        specs.uniq.first(MAX_FILES)
+        associated = begin
+          Array(objects.deref_array(catalog[:AF])).first(MAX_CANDIDATES)
+        rescue *READER_ERRORS
+          []
+        end
+        named = begin
+          names = objects.deref_hash(catalog[:Names])
+          names ? name_tree_specs(objects, names[:EmbeddedFiles]) : []
+        rescue *READER_ERRORS
+          []
+        end
+        (associated + named).uniq.sort_by.with_index { |spec, index| [ xml_spec?(objects, spec) ? 0 : 1, index ] }.first(MAX_FILES)
+      end
+
+      def xml_spec?(objects, spec_ref)
+        spec = objects.deref_hash(spec_ref)
+        spec.is_a?(Hash) && decode_name(objects.deref(spec[:UF] || spec[:F])).downcase.end_with?(".xml")
+      rescue *READER_ERRORS
+        false
       end
 
       # Name tree nodes hold [name, value, ...] pairs in /Names and child nodes
       # in /Kids. Each node is visited once, and at most MAX_TREE_NODES of them.
-      def collect_name_tree(objects, root_ref, specs)
+      def name_tree_specs(objects, root_ref)
+        specs = []
         queue = [ root_ref ]
         visited = Set.new
 
-        while (node_ref = queue.shift) && visited.size < MAX_TREE_NODES && specs.size < MAX_FILES
+        while (node_ref = queue.shift) && visited.size < MAX_TREE_NODES && specs.size < MAX_CANDIDATES
           next unless visited.add?(node_ref)
 
           node = objects.deref_hash(node_ref)
@@ -78,6 +102,13 @@ module DocumentFile::EmbeddedFiles
           Array(objects.deref_array(node[:Names])).each_slice(2) { |_name, spec| specs << spec }
           queue.concat(Array(objects.deref_array(node[:Kids])))
         end
+        specs
+      end
+
+      # Empty parameters ([null], << /Predictor 1 >>) change nothing; a real
+      # predictor is not supported.
+      def predictor?(parms)
+        Array(parms).compact.any? { |parm| parm.is_a?(Hash) ? parm[:Predictor].to_i > 1 : true }
       end
 
       def inflate(data, max_size)

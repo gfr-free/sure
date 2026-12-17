@@ -29,6 +29,32 @@ class DocumentFile::EmbeddedFilesTest < ActiveSupport::TestCase
     assert_equal [], DocumentFile::EmbeddedFiles.list("%PDF-1.4 broken")
   end
 
+  test "finds the invoice among many other attachments" do
+    others = (1..25).to_h { |n| [ format("Anlage_%02d.pdf", n), "%PDF other" ] }
+    pdf = receipt_pdf([ "Invoice" ], attachments: others.merge("factur-x.xml" => "<a>invoice</a>"))
+
+    assert_equal "<a>invoice</a>", read_all(pdf)["factur-x.xml"]
+  end
+
+  test "skips a broken file entry and keeps the others" do
+    pdf = receipt_pdf([ "Invoice" ], extra_objects: [
+      "<< /Type /EmbeddedFile /Length 14 >>\nstream\n<a>invoice</a>\nendstream",
+      "<< /Type /Filespec /F (factur-x.xml) /EF << /F 6 0 R >> >>",
+      "<< /Type /Filespec /F (broken.xml) /EF 4 0 R >>"   # a stream where a dictionary belongs
+    ], catalog_extra: " /AF [8 0 R 7 0 R]")
+
+    assert_equal "<a>invoice</a>", read_all(pdf)["factur-x.xml"]
+  end
+
+  test "reads a stream whose decode parameters change nothing" do
+    data = Zlib::Deflate.deflate("<a>invoice</a>")
+    stream_object = DocumentFile::EmbeddedFiles::EmbeddedFile.new(name: "factur-x.xml", stream: PDF::Reader::Stream.new({ Filter: [ :FlateDecode ], DecodeParms: [ nil ] }, data))
+
+    assert_equal "<a>invoice</a>", stream_object.read(max_size: 1.kilobyte)
+    predicted = PDF::Reader::Stream.new({ Filter: :FlateDecode, DecodeParms: { Predictor: 12 } }, data)
+    assert_nil DocumentFile::EmbeddedFiles.stream_content(predicted, 1.kilobyte)
+  end
+
   private
     def read_all(pdf, max_size: 1.kilobyte)
       DocumentFile::EmbeddedFiles.list(pdf).to_h { |file| [ file.name, file.read(max_size: max_size) ] }

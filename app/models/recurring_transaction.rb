@@ -597,9 +597,9 @@ class RecurringTransaction < ApplicationRecord
     end
   end
 
-  # Due dates of the given user's writable auto-posting bills that wait for
-  # that decision. The Bills review queue asks whether to post or skip each.
-  def self.late_auto_post_occurrences(family, user, today)
+  # The SQL half of late_auto_post_occurrences: open, unposted, due dates of
+  # the user's writable auto-posting bills, in the bill's currency.
+  def self.late_auto_post_candidates(family, user, today)
     writable_ids = Account.writable_by(user).select(:id)
     series = family.recurring_transactions.auto_posting
                    .where(account_id: writable_ids)
@@ -613,30 +613,40 @@ class RecurringTransaction < ApplicationRecord
           .where(auto_posted_at: nil)
           .where("#{RecurringOccurrence::EFFECTIVE_DUE_ON_SQL} <= ?", today)
           .where("recurring_occurrences.due_on >= recurring_transactions.auto_post_from")
+          .where("recurring_occurrences.currency = recurring_transactions.currency")
           .where.missing(:allocations)
           .joins(:recurring_transaction)
           .merge(series)
+  end
+
+  # Due dates of the given user's writable auto-posting bills that wait for
+  # that decision. The Bills review queue asks whether to post or skip each.
+  def self.late_auto_post_occurrences(family, user, today)
+    late_auto_post_candidates(family, user, today)
           .includes(recurring_transaction: %i[merchant account destination_account])
           .order(:due_on)
           .select do |occurrence|
             # Only what "Post on due date" can actually post, as in the drawer.
             occurrence.recurring_transaction.postable_now? &&
-              occurrence.currency == occurrence.recurring_transaction.currency &&
               occurrence.resolved_expected_amount.positive? &&
               occurrence.recurring_transaction.auto_post_needs_decision?(occurrence)
           end
   end
 
   # What the Bills nav item counts for this user: overnight posts waiting for
-  # confirm or discard, plus dates waiting for the post-or-skip decision, the
-  # same rows the review queue lists. Dates need an auto-posting bill; posts
-  # still wait after the switch went off.
+  # confirm or discard, and dates waiting for the post-or-skip decision.
+  # Matcher suggestions are not counted. Only bills whose account the user can
+  # write count, since confirming needs that; posts still wait after the
+  # switch went off, dates need an auto-posting bill. Runs on every page for
+  # preview users, so the Ruby filter of the dates runs only when SQL finds a
+  # candidate.
   def self.auto_post_review_count(family, user, today: family.today_in_timezone)
+    writable_series = family.recurring_transactions.where(account_id: Account.writable_by(user).select(:id))
     pending = RecurringAllocation.pending_auto_post_review(
-      series: family.recurring_transactions.accessible_by(user),
-      entries: family.entries.joins(:account).merge(Account.accessible_by(user))
+      series: writable_series,
+      readable_accounts: Account.accessible_by(user)
     ).count
-    return pending unless family.recurring_transactions.auto_posting.exists?
+    return pending unless late_auto_post_candidates(family, user, today).exists?
 
     pending + late_auto_post_occurrences(family, user, today).size
   end

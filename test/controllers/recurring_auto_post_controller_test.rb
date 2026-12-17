@@ -199,6 +199,7 @@ class RecurringAutoPostControllerTest < ActionDispatch::IntegrationTest
   test "the bills nav item shows no count without preview features" do
     post_provisionally!
     @user.update!(preferences: @user.preferences.merge("preview_features_enabled" => false))
+    RecurringTransaction.expects(:auto_post_review_count).never
 
     get transactions_url
 
@@ -389,12 +390,16 @@ class RecurringAutoPostControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "the bills review queue leaves out a provisional post on an entry the user cannot read" do
-    post_provisionally!
-    Current.stubs(:accessible_entries).returns(Entry.none)
+    occurrence = post_provisionally!
+    # The bill stays on the shared account, the posted entry moves to one the member cannot read.
+    occurrence.allocations.sole.entry.update_columns(account_id: accounts(:investment).id)
+    sign_in member = users(:family_member)
+    member.update!(preferences: (member.preferences || {}).merge("preview_features_enabled" => true))
 
     get bills_url
 
     assert_response :success
+    assert_select "[action='#{confirm_recurring_allocation_path(occurrence.allocations.sole)}'], a[href='#{confirm_recurring_allocation_path(occurrence.allocations.sole)}']", count: 0
     assert_no_match I18n.t("bills.index.auto_posted_discard"), response.body
   end
 

@@ -11,7 +11,7 @@
       <%= icon(icon, color: active ? "current" : "default", custom: icon_custom) %>
       <%# The count takes the preview dot's corner, as on the insights button. %>
       <% if badge_count.to_i.positive? %>
-        <%= render "layouts/shared/count_chip", count: badge_count, position_class: "absolute -top-1 -right-1" %>
+        <%= render DS::CountBadge.new(count: badge_count, class: "absolute -top-1 -right-1") %>
       <% elsif preview %>
         <span class="absolute -top-0.5 -right-0.5">
           <%= render DS::Pill.new(tone: :violet, dot_only: true, title: t("shared.preview")) %>

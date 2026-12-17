@@ -38,13 +38,15 @@ class RecurringAllocation < ApplicationRecord
   end
 
   # Entries Sure posted overnight that still wait for the user's confirm or
-  # discard, among the given series and readable entries. The entry is checked
-  # on its own because a bill moved to a shared account keeps the allocations
-  # it posted on the old, private one.
-  scope :pending_auto_post_review, ->(series:, entries:) {
+  # discard, among the given series and on accounts the user can read. The
+  # entry's account is checked on its own because a bill moved to a shared
+  # account keeps the allocations it posted on the old, private one. Starts
+  # from the few flagged rows (partial index), not from the family's entries.
+  scope :pending_auto_post_review, ->(series:, readable_accounts:) {
     from_auto_posted
       .where(pending_review: true)
-      .where(entry_id: entries.select(:id))
+      .joins(:entry)
+      .where(entries: { account_id: readable_accounts.select(:id) })
       .joins(:recurring_occurrence)
       .where(recurring_occurrences: { recurring_transaction_id: series.select(:id) })
   }

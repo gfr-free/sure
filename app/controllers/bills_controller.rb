@@ -670,7 +670,7 @@ class BillsController < ApplicationController
                                    .merge(RecurringTransaction.not_typed_income)
       posted = RecurringAllocation.pending_auto_post_review(
         series: Current.family.recurring_transactions.accessible_by(Current.user),
-        entries: Current.accessible_entries
+        readable_accounts: Account.accessible_by(Current.user)
       )
 
       RecurringAllocation

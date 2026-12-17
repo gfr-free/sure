@@ -3,4 +3,4 @@
     streams always have a target; `contents` keeps it out of layout so the chip
     still positions against the lightbulb link. Targeted by attribute because
     the layout renders the lightbulb twice (desktop header, mobile top nav). %>
-<span data-insights-badge class="contents"><% if count.positive? %><%= render "layouts/shared/count_chip", count: count, position_class: "absolute top-1 right-1" %><% end %></span>
+<span data-insights-badge class="contents"><%= render DS::CountBadge.new(count: count, class: "absolute top-1 right-1") %></span>

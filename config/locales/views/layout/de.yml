@@ -15,8 +15,8 @@ de:
         goals: Ziele
         bills: "Rechnungen"
         bills_review:
-          one: "%{count} automatische Buchung zu prüfen"
-          other: "%{count} automatische Buchungen zu prüfen"
+          one: "%{count} automatische Buchung wartet auf deine Prüfung"
+          other: "%{count} automatische Buchungen warten auf deine Prüfung"
       insights: Insights
       resize_left_sidebar: Breite der Kontenleiste ändern
       resize_right_sidebar: Breite der Assistenzleiste ändern

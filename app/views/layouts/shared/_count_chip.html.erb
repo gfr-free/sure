@@ -1,5 +1,0 @@
-<%# locals: (count:, position_class:) %>
-<%# Unread/to-review count on a nav icon. A hand-rolled inverse chip because
-    DS::Pill's filled neutral tone is not theme-swapped and disappears on dark
-    nav surfaces. Callers position it against their own relative parent. %>
-<span aria-hidden="true" class="<%= class_names(position_class, "min-w-4 h-4 px-1 rounded-full bg-inverse text-inverse text-[10px] font-medium flex items-center justify-center pointer-events-none") %>"><%= count > 9 ? "9+" : count %></span>

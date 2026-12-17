@@ -417,10 +417,27 @@ class RecurringTransaction::PosterTest < ActiveSupport::TestCase
 
   test "the review count leaves out posts on accounts the user cannot see" do
     post!
+    member = users(:family_member)
+    assert_equal 1, RecurringTransaction.auto_post_review_count(@family, member, today: @today)
+
     account_shares(:depository_shared_with_member).destroy!
 
-    assert_equal 0, RecurringTransaction.auto_post_review_count(@family, users(:family_member), today: @today)
+    assert_equal 0, RecurringTransaction.auto_post_review_count(@family, member, today: @today)
     assert_equal 1, RecurringTransaction.auto_post_review_count(@family, users(:family_admin), today: @today)
+  end
+
+  test "the review count leaves out a post whose entry sits on an account the user cannot see" do
+    post!
+    @occurrence.allocations.sole.entry.update_columns(account_id: accounts(:investment).id)
+
+    assert_equal 0, RecurringTransaction.auto_post_review_count(@family, users(:family_member), today: @today)
+  end
+
+  test "the review count leaves out posts a read-only share cannot confirm" do
+    post!
+    account_shares(:depository_shared_with_member).update!(permission: "read_only")
+
+    assert_equal 0, RecurringTransaction.auto_post_review_count(@family, users(:family_member), today: @today)
   end
 
   test "skips the matching pass when nothing is due" do

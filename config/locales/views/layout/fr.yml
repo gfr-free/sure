@@ -6,6 +6,9 @@ fr:
       nav:
         assistant: Assistant
         bills: Factures
+        bills_review:
+          one: "%{count} écriture automatique à vérifier"
+          other: "%{count} écritures automatiques à vérifier"
         budgets: Budgets
         goals: Objectifs
         home: Accueil

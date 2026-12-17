@@ -4,6 +4,22 @@ en:
     account_filter:
       all: All accounts
       aria_label: "Accounts shown: %{account}"
+    benchmark_form:
+      change: Compared with %{name}. Change
+      choose: Compare with a market index
+      examples: "Type any index or fund by name, ticker or ISIN, for example MSCI World, MSCI ACWI, FTSE All-World, MSCI Emerging Markets, S&P 500, STOXX Europe 600, FTSE 100, DAX, TOPIX, Nikkei 225, S&P/ASX 200, S&P/TSX or Nifty 50. An accumulating ETF includes dividends, like your return."
+      label: Market index or fund
+      no_provider: Comparing with an index needs a securities price provider. Set one up in the settings.
+      placeholder: Search by name, ticker or ISIN
+      remove: Stop comparing
+      submit: Compare
+    benchmarks:
+      destroy:
+        success: The portfolio is no longer compared with an index.
+      unauthorized: Only a family admin can change the comparison index.
+      update:
+        invalid: That security could not be found. Pick one from the search results.
+        success: The portfolio is now compared with %{name}.
     empty_state:
       add_account: Add an investment account
       description: Brokerage, retirement and crypto accounts you include in your finances and reports are listed here with their balance.
@@ -30,6 +46,18 @@ en:
       positions_caption: Positions in %{ticker} by account
       toggle_positions: Show positions in %{ticker}
     index_chart:
+      benchmark:
+        admin_only: A family admin can choose a market index to compare against.
+        difference: Difference (percentage points)
+        legend: Lines in the chart
+        points: "%{points} percentage points"
+        portfolio: Your portfolio
+        price_index_hint: This is a price index without dividends, so it tends to look weaker than your return, which includes them. An accumulating ETF on the same index compares like for like.
+        status:
+          no_prices: No prices for %{name} yet. They are loaded in the background; if they do not appear, your price provider may not list it.
+          rate_missing: There is no exchange rate yet to convert the prices of %{name} into your currency.
+          start_missing: There are no prices for %{name} at the start of this period. Choose a shorter period or another index.
+        summary: "Portfolio %{portfolio}, index %{benchmark}:"
       explainer: Rebased to 100 at the start of the period, with the effect of money you paid in or took out removed. A level of 121 means a 21% return.
       explainer_value_return: Rebased to 100 at the start of the period. Some accounts have no record of the money paid into or taken out of them, so that money is not removed and moves this line. A level of 121 means the value rose 21%.
     kpi_row:

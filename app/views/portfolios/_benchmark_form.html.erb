@@ -1,0 +1,40 @@
+<%# locals: (security:) %>
+
+<%# Picks the family's benchmark with the same securities search the trade
+    form uses, so any index or fund the price provider lists can be chosen.
+    There is no default: the examples only say what tends to work. %>
+<%= render DS::Disclosure.new(variant: :inline, open: security.nil?, body_class: "mt-2") do |disclosure| %>
+  <% disclosure.with_summary_content do %>
+    <span class="flex items-center gap-1 text-xs text-secondary hover:text-primary">
+      <%= security ? t("portfolios.benchmark_form.change", name: security.name.presence || security.ticker) : t("portfolios.benchmark_form.choose") %>
+      <%= icon "chevron-right", size: "sm", class: "group-open:rotate-90 motion-safe:transition-transform motion-safe:duration-150" %>
+    </span>
+  <% end %>
+
+  <div class="space-y-2" data-benchmark-form>
+    <% if Security.providers.any? %>
+      <%= styled_form_with url: portfolio_benchmark_path, method: :patch, scope: :benchmark, class: "space-y-2", data: { turbo_frame: "_top" } do |f| %>
+        <div class="form-field combobox">
+          <%= f.combobox :ticker,
+                         securities_path(country_code: Current.family.country),
+                         label: t("portfolios.benchmark_form.label"),
+                         placeholder: t("portfolios.benchmark_form.placeholder"),
+                         required: true %>
+        </div>
+        <p class="text-xs text-secondary"><%= t("portfolios.benchmark_form.examples") %></p>
+        <div class="flex justify-end">
+          <%= render DS::Button.new(text: t("portfolios.benchmark_form.submit"), size: :sm, type: :submit) %>
+        </div>
+      <% end %>
+      <%# Outside the form above: DS::Button with an href renders a form of
+          its own, and forms cannot nest. %>
+      <% if security %>
+        <div class="flex justify-end">
+          <%= render DS::Button.new(text: t("portfolios.benchmark_form.remove"), variant: :outline, size: :sm, href: portfolio_benchmark_path, method: :delete, data: { turbo_frame: "_top" }) %>
+        </div>
+      <% end %>
+    <% else %>
+      <p class="text-xs text-secondary"><%= t("portfolios.benchmark_form.no_provider") %></p>
+    <% end %>
+  </div>
+<% end %>

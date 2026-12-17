@@ -338,6 +338,35 @@ class MarketDataImporterTest < ActiveSupport::TestCase
     assert_equal 1, Security::Price.where(security: security, date: snapshot_start_date).count
   end
 
+  # A family's benchmark is compared against, not held, so nothing else would
+  # ask for its prices. It gets its family's window, and no classification.
+  test "imports a benchmark's prices although nobody holds it" do
+    benchmark = Security.create!(ticker: "WRLD", exchange_operating_mic: "XAMS", name: "World", logo_url: "logo")
+    family = Family.create!(name: "Benchmarked", currency: "USD", benchmark_security: benchmark)
+    end_date = Date.current.in_time_zone("America/New_York").to_date
+    window = Portfolio::Benchmark.price_window(family, today: end_date)
+
+    Security.any_instance.stubs(:import_provider_prices)
+    Security.any_instance.expects(:import_provider_prices)
+            .with(start_date: window.start_date, end_date: window.end_date, clear_cache: false)
+            .once
+    Security.any_instance.expects(:import_provider_details).with(has_entry(include_classification: false)).at_least_once
+
+    MarketDataImporter.new(mode: :full).import_security_prices
+  end
+
+  test "syncs the rate from a benchmark's price currency into the family's" do
+    benchmark = Security.create!(ticker: "WRLD", exchange_operating_mic: "XAMS")
+    Security::Price.create!(security: benchmark, date: Date.current, price: 100, currency: "EUR")
+    family = Family.create!(name: "Benchmarked", currency: "USD", benchmark_security: benchmark)
+
+    pairs = MarketDataImporter.new(mode: :full).send(:required_exchange_rate_pairs)
+
+    pair = pairs.find { |p| p[:source] == "EUR" && p[:target] == "USD" }
+    assert pair, "the benchmark's rate pair should be required"
+    assert_equal Portfolio::Benchmark.price_window(family, today: Date.current.in_time_zone("America/New_York").to_date).start_date, pair[:start_date]
+  end
+
   private
     def snapshot_start_date
       MarketDataImporter::SNAPSHOT_DAYS.days.ago.to_date

@@ -102,7 +102,14 @@ class Portfolio::SectionRegistry
           key: "index_chart",
           title: "portfolios.sections.index_chart",
           partial: "portfolios/index_chart",
-          locals: shared_locals.merge(series: index_chart_series, flows_known: performance.flows_known?),
+          locals: shared_locals.merge(
+            series: index_chart_series,
+            flows_known: performance.flows_known?,
+            benchmark: benchmark,
+            comparison: benchmark_comparison,
+            benchmark_summary: benchmark_summary,
+            benchmark_editable: user&.admin? == true
+          ),
           visible: index_chart_series.present?,
           collapsible: true
         },
@@ -234,6 +241,61 @@ class Portfolio::SectionRegistry
           first.trend = Trend.new(current: first.value, previous: first.value)
           series
         end
+    end
+
+    # The family's chosen benchmark over the index chart's dates, or nil when
+    # it has none (or the chart has no line to compare with).
+    def benchmark
+      return @benchmark if defined?(@benchmark)
+
+      security = statement.family.benchmark_security
+      levels = performance.index_series
+      @benchmark =
+        if security && levels.size >= 2
+          Portfolio::Benchmark.new(security: security, currency: statement.family.currency, dates: levels.map(&:first))
+        end
+    end
+
+    # The benchmark as the time-series chart's dashed comparison line, on the
+    # index chart's dates. Each point's difference is the portfolio's level
+    # less the benchmark's: both start at 100, so it is the gap between the
+    # two returns in percentage points. No percentage of a percentage: the
+    # tooltip shows the points alone.
+    def benchmark_comparison
+      return @benchmark_comparison if defined?(@benchmark_comparison)
+      return @benchmark_comparison = nil unless benchmark&.ok? && index_chart_series
+
+      portfolio_levels = index_chart_series.values.to_h { |value| [ value.date, value.value ] }
+      points = benchmark.index_series.filter_map do |date, level|
+        portfolio_level = portfolio_levels[date]
+        next if portfolio_level.nil?
+
+        rounded = level.round(2)
+        trend = Trend.new(current: portfolio_level, previous: rounded)
+        { date: date, value: rounded, difference: trend.as_json.merge(percent: nil, percent_formatted: nil) }
+      end
+
+      @benchmark_comparison = {
+        label: benchmark.security.name.presence || benchmark.security.ticker,
+        difference_label: I18n.t("portfolios.index_chart.benchmark.difference"),
+        values: points
+      }
+    end
+
+    # The period's two returns and their gap in percentage points, read off
+    # the last levels of the two lines the chart draws, so the figures and the
+    # chart cannot disagree.
+    def benchmark_summary
+      return nil unless benchmark_comparison && benchmark_comparison[:values].any?
+
+      last = benchmark_comparison[:values].last
+      portfolio_return = last[:difference][:current] / 100 - 1
+      benchmark_return = last[:value] / 100 - 1
+      {
+        portfolio_return: portfolio_return,
+        benchmark_return: benchmark_return,
+        difference_points: (portfolio_return - benchmark_return) * 100
+      }
     end
 
     def holdings_rows

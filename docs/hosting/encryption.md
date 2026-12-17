@@ -190,3 +190,54 @@ before the rotation:
 Do not roll back by only putting the old keys back without the backup: rows
 the write pass already moved are encrypted with the new keys and would no
 longer decrypt.
+
+## The encryption key check
+
+Sure does not notice by itself when it starts with other encryption keys
+than the ones its data was encrypted with: for example when the keys were
+removed from `.env`, Docker Compose was started with a compose file that
+does not pass them to the app, or `SECRET_KEY_BASE` changed while the keys
+are derived from it. It would then
+write new data with the wrong keys, and the older data could no longer be
+read.
+
+The encryption key check prevents that. It stores a known value, encrypted
+with the current keys, in the `settings` table (`var` =
+`encryption_key_check`). Every Sure process decrypts it at start. If that
+fails, the web server, the worker and every `bin/rails` command stop with
+the message `Sure stopped: the Active Record encryption keys do not match`.
+The web server and the worker also stop when the database cannot be
+reached, because they cannot verify the keys then.
+
+**Turning it on.** A new installation turns the check on at its first
+start, before any user exists. An existing installation turns it on with
+either of these:
+
+```sh
+bin/rails security:enable_encryption_check
+```
+
+This reads every encrypted value in the database with the current keys
+only (no previous keys) and turns the check on only if all of them
+decrypt. It refuses while `ACTIVE_RECORD_ENCRYPTION_PREVIOUS_*` is set.
+Values that are still stored without encryption are skipped. A clean,
+non-dry-run `bin/rails "security:backfill_encryption[100,0]"` turns the
+check on as well, for the keys it encrypted with.
+
+**During a key rotation** the check still holds the old keys. With the old
+keys passed as previous keys (step 2 above) commands start, and the
+backfill moves the check to the new keys together with the data. Until
+then, Sure refuses to start with the new keys alone.
+
+**When Sure refuses to start**, put back the keys the data was encrypted
+with (see [Before you start](#before-you-start-find-the-values-in-use) for
+where they are) and start again. Only if you replaced the keys on purpose
+and accept that data encrypted with the old keys can no longer be read,
+accept the current keys with:
+
+```sh
+bin/rails security:reset_encryption_check
+```
+
+Restoring a backup restores the check of that backup, so the keys that
+belong to the backup are needed to start it.

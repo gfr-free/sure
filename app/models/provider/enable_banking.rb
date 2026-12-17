@@ -173,7 +173,8 @@ class Provider::EnableBanking
   # @param psu_headers [Hash] Optional PSU context headers required by some ASPSPs
   # @param strategy [String, nil] "longest" asks Enable Banking for the longest period
   #   the ASPSP allows (date_from is still applied as a lower bound, date_to is ignored)
-  # @return [Hash] Transactions and continuation_key for pagination
+  # @return [Hash] Transactions and continuation_key for pagination, plus
+  #   narrowed_date_from when the ASPSP rejected date_from and a later one was used
   def get_account_transactions(account_id:, date_from: nil, date_to: nil,
                                continuation_key: nil, transaction_status: nil, psu_headers: {}, strategy: nil, retry_attempt: 0)
     encoded_id = CGI.escape(account_id.to_s)
@@ -195,7 +196,7 @@ class Provider::EnableBanking
     next_date_from = next_transactions_date_from(e, date_from, retry_attempt)
 
     if next_date_from
-      get_account_transactions(
+      result = get_account_transactions(
         account_id: account_id,
         date_from: next_date_from,
         date_to: date_to,
@@ -205,6 +206,9 @@ class Provider::EnableBanking
         strategy: strategy,
         retry_attempt: retry_attempt + 1
       )
+      # The window actually served; a nested retry already recorded a later one.
+      result[:narrowed_date_from] ||= next_date_from if result.is_a?(Hash)
+      result
     else
       raise
     end

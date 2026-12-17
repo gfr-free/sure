@@ -1351,6 +1351,21 @@ class EnableBankingEntry::ProcessorTest < ActiveSupport::TestCase
     EnableBankingEntry::Processor.new(data, enable_banking_account: OpenStruct.new(current_account: nil))
   end
 
+  def process_counterparty_transaction(reference, creditor)
+    EnableBankingEntry::Processor.new(
+      {
+        entry_reference: reference,
+        transaction_id: nil,
+        booking_date: Date.current.to_s,
+        transaction_amount: { amount: "24.90", currency: "EUR" },
+        creditor: { name: creditor },
+        credit_debit_indicator: "DBIT",
+        status: "BOOK"
+      },
+      enable_banking_account: @enable_banking_account
+    ).process
+  end
+
   def build_name(data)
     build_processor(data).send(:name)
   end
@@ -1924,6 +1939,77 @@ class EnableBankingEntry::ProcessorTest < ActiveSupport::TestCase
     )
 
     assert_equal "POS          45,13 AT  D6   31.07. 10:27", name
+  end
+
+  # --- payment service provider prefix in the counterparty ---
+
+  test "assigns one Mollie merchant to every order paid through Mollie and keeps the order in the name" do
+    [ [ "ref_mollie_1", "Mol*Order 1234567 8901 DE" ], [ "ref_mollie_2", "Mol*Order 7654321 1098 DE" ] ].each do |reference, creditor|
+      process_counterparty_transaction(reference, creditor)
+    end
+
+    first = @account.entries.find_by!(external_id: "enable_banking_ref_mollie_1")
+    second = @account.entries.find_by!(external_id: "enable_banking_ref_mollie_2")
+
+    assert_equal "Mol*Order 1234567 8901 DE", first.name
+    assert_equal "Mollie", first.transaction.merchant&.name
+    assert_equal first.transaction.merchant, second.transaction.merchant
+  end
+
+  test "names the shop behind a payment service provider prefix as the merchant" do
+    process_counterparty_transaction("ref_paypal_shop", "PAYPAL *Example Shop")
+
+    entry = @account.entries.find_by!(external_id: "enable_banking_ref_paypal_shop")
+    assert_equal "PAYPAL *Example Shop", entry.name
+    assert_equal "Example Shop", entry.transaction.merchant&.name
+  end
+
+  test "names the payment service provider when only a reference follows its prefix" do
+    assert_equal "SumUp", build_processor(credit_debit_indicator: "DBIT", creditor: { name: "SUMUP *48213" }).send(:merchant_name_candidate)
+    assert_equal "Mollie", build_processor(credit_debit_indicator: "DBIT", creditor: { name: "MOLLIE*Bestellung 4711" }).send(:merchant_name_candidate)
+    assert_equal "PayPal", build_processor(credit_debit_indicator: "DBIT", creditor: { name: "PAYPAL *" }).send(:merchant_name_candidate)
+  end
+
+  test "keeps a MOL counterparty that names something other than an order" do
+    [ "MOL*Station 123 HU", "MOL*00123 HU" ].each do |creditor|
+      assert_equal creditor, build_processor(credit_debit_indicator: "DBIT", creditor: { name: creditor }).send(:merchant_name_candidate)
+    end
+  end
+
+  test "keeps the full counterparty when Square writes only a reference, since Square is an everyday word" do
+    assert_equal "SQ *48213", build_processor(credit_debit_indicator: "DBIT", creditor: { name: "SQ *48213" }).send(:merchant_name_candidate)
+  end
+
+  test "keeps shop names that contain digits or are two letters long" do
+    { "SQ *BP 1234" => "BP 1234", "PAYPAL *1AND1" => "1AND1", "SUMUP *7-ELEVEN 12" => "7-ELEVEN 12" }.each do |creditor, merchant|
+      assert_equal merchant, build_processor(credit_debit_indicator: "DBIT", creditor: { name: creditor }).send(:merchant_name_candidate)
+    end
+  end
+
+  test "keeps a remittance line that is only an order reference after the provider prefix" do
+    name = build_name(
+      credit_debit_indicator: "DBIT",
+      creditor: { name: "" },
+      bank_transaction_code: nil,
+      remittance_information: [ "MOLLIE*Order 1234 5678 DE" ]
+    )
+
+    assert_equal "MOLLIE*Order 1234 5678 DE", name
+  end
+
+  test "leaves counterparties without a payment service provider prefix unchanged" do
+    assert_equal "Order Shop", build_processor(credit_debit_indicator: "DBIT", creditor: { name: "Order Shop" }).send(:merchant_name_candidate)
+  end
+
+  test "recognises order references in several languages" do
+    processor = build_processor(credit_debit_indicator: "DBIT")
+
+    [ "Order 1234 5678 DE", "Bestellung 4711", "Commande 12 FR", "Pedido 55", "注文 123", "12345", "Nr. 4711", "SİPARİŞ 12345 TR" ].each do |value|
+      assert processor.send(:order_reference_only?, value), "expected #{value.inspect} to be an order reference"
+    end
+    [ "Example Shop 12", "Station 123 HU", "Order Shop", "BP 1234", "1AND1" ].each do |value|
+      assert_not processor.send(:order_reference_only?, value), "expected #{value.inspect} not to be an order reference"
+    end
   end
 
   test "does not treat a merchant-like line starting with POS/ATM as technical" do

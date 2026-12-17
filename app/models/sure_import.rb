@@ -124,6 +124,12 @@ class SureImport < Import
     nil
   end
 
+  # Account numbers the import left out (invalid, or on an account type
+  # without one), from the stored summary.
+  def discarded_account_identifiers_count
+    summary.to_h.dig(Family::DataImporter::DISCARDED_IDENTIFIERS_KEY, "discarded").to_i
+  end
+
   def dry_run
     return {} unless uploaded?
 

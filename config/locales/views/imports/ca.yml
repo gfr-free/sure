@@ -467,6 +467,9 @@ ca:
       upload: Pujada
       label: Pas %{step}
     success:
+      discarded_identifiers:
+        one: "%{count} número de compte no s'ha importat perquè no era vàlid o el tipus de compte no en té."
+        other: "%{count} números de compte no s'han importat perquè no eren vàlids o el tipus de compte no en té."
       back_to_dashboard: Tornar al tauler
       description: Les teves dades importades s'han afegit correctament a l'aplicació
         i ja es poden utilitzar.

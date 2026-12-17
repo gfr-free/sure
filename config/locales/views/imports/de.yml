@@ -599,6 +599,9 @@ de:
       title: Zurücknehmen fehlgeschlagen
       try_again: Erneut versuchen
     success:
+      discarded_identifiers:
+        one: "%{count} Kontonummer wurde nicht übernommen, weil sie ungültig war oder die Kontoart keine Kontonummer hat."
+        other: "%{count} Kontonummern wurden nicht übernommen, weil sie ungültig waren oder die Kontoart keine Kontonummer hat."
       back_to_dashboard: Zurück zum Dashboard
       description: Deine importierten Daten sind in der App angekommen und einsatzbereit.
       title: Import erfolgreich

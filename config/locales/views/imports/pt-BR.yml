@@ -388,6 +388,9 @@ pt-BR:
       description: Verifique o formato do seu arquivo, se há erros e se todos os campos obrigatórios estão preenchidos. Depois, volte e tente novamente.
       try_again: Tentar novamente
     success:
+      discarded_identifiers:
+        one: "%{count} número de conta não foi importado porque era inválido ou o tipo de conta não tem número de conta."
+        other: "%{count} números de conta não foram importados porque eram inválidos ou o tipo de conta não tem número de conta."
       title: Importação concluída
       description: Seus dados importados foram adicionados ao app e já estão prontos para uso.
       back_to_dashboard: Voltar ao painel

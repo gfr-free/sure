@@ -495,6 +495,9 @@ zh-CN:
       description: 导入过程中出现问题。
       try_again: 重试
     success:
+      discarded_identifiers:
+        one: "%{count} 个账号未导入，因为它无效，或该账户类型没有账号。"
+        other: "%{count} 个账号未导入，因为它们无效，或该账户类型没有账号。"
       title: 导入成功
       description: 导入成功说明
       back_to_dashboard: 返回仪表盘

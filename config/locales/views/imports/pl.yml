@@ -521,6 +521,11 @@ pl:
       select: Wybór
       upload: Przesyłanie
     success:
+      discarded_identifiers:
+        one: "%{count} numer konta nie został zaimportowany, ponieważ był nieprawidłowy lub ten typ konta nie ma numeru konta."
+        few: "%{count} numery kont nie zostały zaimportowane, ponieważ były nieprawidłowe lub ten typ konta nie ma numeru konta."
+        many: "%{count} numerów kont nie zostało zaimportowanych, ponieważ były nieprawidłowe lub ten typ konta nie ma numeru konta."
+        other: "%{count} numeru konta nie zaimportowano, ponieważ był nieprawidłowy lub ten typ konta nie ma numeru konta."
       back_to_dashboard: Wróć do pulpitu
       description: Zaimportowane dane zostały pomyślnie dodane do aplikacji i są gotowe
         do użycia.

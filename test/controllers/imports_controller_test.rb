@@ -360,6 +360,28 @@ class ImportsControllerTest < ActionDispatch::IntegrationTest
     assert_equal I18n.t("imports.pdf_import.reread.enqueue_failed"), flash[:alert]
   end
 
+  test "a completed sure import says how many account numbers it left out" do
+    import = @user.family.imports.create!(type: "SureImport", status: :complete, summary: { "account_identifiers" => { "discarded" => 2 } })
+    SureImport.any_instance.stubs(:uploaded?).returns(true)
+
+    get import_url(import)
+
+    assert_response :success
+    assert_includes response.body, I18n.t("imports.success.discarded_identifiers", count: 2)
+  end
+
+  test "a completed sure import without dropped account numbers shows no such notice" do
+    import = @user.family.imports.create!(type: "SureImport", status: :complete, summary: { "accounts" => { "created" => 1 } })
+    SureImport.any_instance.stubs(:uploaded?).returns(true)
+
+    get import_url(import)
+
+    assert_response :success
+    assert_includes response.body, I18n.t("imports.success.title")
+    assert_not_includes response.body, I18n.t("imports.success.discarded_identifiers", count: 0)
+    assert_not_includes response.body, I18n.t("imports.success.discarded_identifiers", count: 2)
+  end
+
   test "a flagged extraction shows its failed checks and asks before publishing" do
     use_ai_routes
     import = imports(:pdf_with_rows)

@@ -312,6 +312,9 @@ nl:
       description: "Controleer het bestandsformaat op fouten en of alle verplichte velden zijn ingevuld, en probeer het daarna opnieuw."
       try_again: "Opnieuw proberen"
     success:
+      discarded_identifiers:
+        one: "%{count} rekeningnummer is niet geïmporteerd omdat het ongeldig was of het rekeningtype geen rekeningnummer heeft."
+        other: "%{count} rekeningnummers zijn niet geïmporteerd omdat ze ongeldig waren of het rekeningtype geen rekeningnummer heeft."
       title: "Import geslaagd"
       description: "Uw geïmporteerde gegevens zijn toegevoegd aan de app en zijn nu klaar voor gebruik."
       back_to_dashboard: "Terug naar dashboard"

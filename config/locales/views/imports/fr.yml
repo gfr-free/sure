@@ -528,6 +528,9 @@ fr:
       select: Sélectionner
       upload: Téléverser
     success:
+      discarded_identifiers:
+        one: "%{count} numéro de compte n'a pas été importé, car il n'était pas valide ou le type de compte n'en a pas."
+        other: "%{count} numéros de compte n'ont pas été importés, car ils n'étaient pas valides ou le type de compte n'en a pas."
       back_to_dashboard: Retour au tableau de bord
       description: Vos données importées ont été ajoutées avec succès à l'application et sont maintenant prêtes à être utilisées.
       title: Importation réussie

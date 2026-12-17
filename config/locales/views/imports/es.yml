@@ -365,6 +365,9 @@ es:
       description: Comprueba el formato de tu archivo, revisa que no haya errores y que todos los campos obligatorios estén rellenos; después vuelve e inténtalo de nuevo.
       try_again: Inténtalo de nuevo
     success:
+      discarded_identifiers:
+        one: "%{count} número de cuenta no se importó porque no era válido o el tipo de cuenta no tiene número de cuenta."
+        other: "%{count} números de cuenta no se importaron porque no eran válidos o el tipo de cuenta no tiene número de cuenta."
       title: Importación correcta
       description: Tus datos importados se han añadido correctamente a la aplicación y ya están listos para usarse.
       back_to_dashboard: Volver al panel

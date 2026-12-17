@@ -6,6 +6,8 @@ class ReceiptScan::LocalReading::Stages::EInvoice < ReceiptScan::LocalReading::S
 
   def self.source = "einvoice"
 
+  def self.reads?(content_type) = content_type == DocumentFile::PDF
+
   def applicable? = file.pdf?
 
   def read

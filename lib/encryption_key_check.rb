@@ -133,6 +133,12 @@ module EncryptionKeyCheck
     ActiveRecord::Base.connection_pool.schema_cache.clear!
   end
 
+  # Whether a check value is stored, valid or not. Used by the security
+  # settings page to point admins to the enable command.
+  def enabled?(connection = ActiveRecord::Base.connection)
+    !read(connection).equal?(:absent)
+  end
+
   # Stores the check value for the current keys, replacing any existing one.
   def write!(connection = ActiveRecord::Base.connection)
     upsert(connection, encoded_value, replace: true)

@@ -25,6 +25,22 @@
   </div>
 <% end %>
 
+<% if @encryption_key_check_off %>
+  <div class="mb-4">
+    <%= render DS::Alert.new(variant: :info, title: t(".encryption_key_check_off.title")) do %>
+      <p><%= t(".encryption_key_check_off.intro") %></p>
+      <p><%= t(".encryption_key_check_off.command_intro") %></p>
+      <code class="block font-mono text-xs text-primary bg-container px-2 py-1 rounded break-all">bin/rails security:enable_encryption_check</code>
+      <p><%= t(".encryption_key_check_off.duration") %></p>
+      <p>
+        <%= link_to t(".encryption_key_check_off.docs"),
+                    "https://github.com/we-promise/sure/blob/main/docs/hosting/encryption.md#the-encryption-key-check",
+                    target: "_blank", rel: "noopener noreferrer", class: "text-link underline" %>
+      </p>
+    <% end %>
+  </div>
+<% end %>
+
 <%= settings_section title: t(".mfa_title"), subtitle: t(".mfa_description") do %>
   <div class="space-y-4">
     <div class="p-3 shadow-border-xs bg-container rounded-lg md:flex md:justify-between md:items-center">

@@ -54,6 +54,19 @@ class ReceiptScan::ProcessorLocalReadingTest < ActiveSupport::TestCase
     assert_equal @date, entry.date
   end
 
+  test "an AI failure is logged although the reading without AI is applied" do
+    stub_ai(:scan_receipt, raises: Ai::Error::Unavailable.new(:no_route))
+    scan = upload(receipt_pdf([ "Corner Grocer", "Date #{@date.iso8601}", "Cheese 12.30" ]))
+
+    assert_difference -> { DebugLogEntry.where(category: "ai", source: "ReceiptScan::Processor").count }, 1 do
+      process
+    end
+
+    assert scan.reload.needs_review?
+    log = DebugLogEntry.where(source: "ReceiptScan::Processor").order(:created_at).last
+    assert_equal scan.id, log.metadata["receipt_scan_id"]
+  end
+
   test "without any AI, what was read is applied and flagged when it isn't sure" do
     use_no_ai
     scan = upload(receipt_pdf([ "Corner Grocer", "Date #{@date.iso8601}", "Cheese 12.30" ]))

@@ -109,6 +109,15 @@ en:
       ikze:
         short: IKZE
         long: Individual Retirement Security Account (IKZE)
+      ruerup:
+        short: Rürup
+        long: Rürup-Rente (Basisrente)
+      bav:
+        short: bAV
+        long: Company Pension (bAV)
+      vl:
+        short: VL
+        long: Capital-Forming Savings (VL)
       # India
       nps:
         short: NPS

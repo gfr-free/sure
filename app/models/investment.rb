@@ -57,6 +57,9 @@ class Investment < ApplicationRecord
     "riester" => { short: "Riester", long: "Riester-Rente", region: "eu", tax_treatment: :tax_deferred },
     "ike" => { short: "IKE", long: "Individual Retirement Account (IKE)", region: "eu", tax_treatment: :tax_exempt },
     "ikze" => { short: "IKZE", long: "Individual Retirement Security Account (IKZE)", region: "eu", tax_treatment: :tax_deferred },
+    "ruerup" => { short: "Rürup", long: "Rürup-Rente (Basisrente)", region: "eu", tax_treatment: :tax_deferred },
+    "bav" => { short: "bAV", long: "Company Pension (bAV)", region: "eu", tax_treatment: :tax_deferred },
+    "vl" => { short: "VL", long: "Capital-Forming Savings (VL)", region: "eu", tax_treatment: :taxable },
 
     # === India ===
     # Pensions & insurance
@@ -98,6 +101,10 @@ class Investment < ApplicationRecord
     "other" => { short: "Other", long: "Other Investment", region: nil, tax_treatment: :taxable }
   }.freeze
 
+  # Subtypes with a fixed term: their money is locked until a date even though
+  # they are taxable (Account::Liquidity).
+  LOCKED_SUBTYPES = %w[fd rd nsc kvp vl].freeze
+
   def tax_treatment
     SUBTYPES.dig(subtype, :tax_treatment) || :taxable
   end
@@ -105,6 +112,18 @@ class Investment < ApplicationRecord
   class << self
     def supports_account_identifier?
       true
+    end
+
+    # A taxable account can be sold within days; tax-deferred, tax-exempt and
+    # tax-advantaged wrappers are retirement or education money.
+    def default_liquidity_for(subtype)
+      return "locked" if LOCKED_SUBTYPES.include?(subtype)
+
+      default_tax_treatment_for(subtype) == :taxable ? "short_term" : "long_term"
+    end
+
+    def default_tax_treatment_for(subtype)
+      SUBTYPES.dig(subtype, :tax_treatment) || :taxable
     end
 
     def color

@@ -4,6 +4,8 @@ class ReceiptScan::LocalReading::Stages::PdfText < ReceiptScan::LocalReading::St
 
   def self.source = "pdf_text"
 
+  def self.reads?(content_type) = content_type == DocumentFile::PDF
+
   def applicable? = file.pdf?
 
   def read = text_reading(reading.pdf_text)

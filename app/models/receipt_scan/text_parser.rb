@@ -9,6 +9,7 @@
 #   are skipped. A second line with the same amount (the payment line) raises
 #   the confidence.
 # - Date: the first plausible date, preferring one on a line with a date label
+#   (due, delivery and expiry dates are skipped)
 #   or a time of day. Slash dates are month first for USD, taken from the
 #   currency printed on the receipt, else from the hint. Dates in the future
 #   or more than two years back are ignored.
@@ -53,13 +54,15 @@ class ReceiptScan::TextParser
   AFTER_DISCOUNT = /(?:nach|after|abzgl|abzüglich|less|minus|inkl|incl)\.?\s*\z/i
 
   # "inkl. MwSt" or "incl. VAT" on a total line names the total, not the tax.
-  INCLUDING = /(?:inkl|incl|including|inclus|compris|ttc|iva incluida)\.?\s*\z/i
+  INCLUDING = /(?:inkl|incl|including|inclus|compris|ttc|iva incluida)\.?\s*(?:\d+(?:[.,]\d+)?\s*%\s*)?\z/i
   # "(incl. VAT 2.00 EUR)": the tax inside is never the total.
   INCLUSION_CLAUSE = /\([^()]*(?<![[:alpha:]])(?:inkl|incl|including|inclus|compris|iva incluida)(?![[:alpha:]])[^()]*\)/i
   # Slash dates read month first for these currencies' receipts.
   MONTH_FIRST_CURRENCIES = %w[USD].freeze
 
   DATE_LABELS = /\b(?:datum|date|rechnungsdatum|belegdatum|invoice date|data|fecha|datum)\b/i
+  # Dates that are not the purchase's: due, delivery, order, service and expiry dates.
+  OTHER_DATE_LABELS = /(?<![[:alpha:]])(?:due|delivery|deliver(?:ed)?|ship(?:ping|ped)?|service|expiry|expiration|expires|valid|f[äa]llig\w*|liefer\w*|leistungs\w*|zahlbar|g[üu]ltig\w*|[ée]ch[ée]ance|livraison|scadenza|consegna|vencimiento|entrega|vervaldatum|levering\w*)(?![[:alpha:]])/i
   TIME_OF_DAY = /\b(?:[01]?\d|2[0-3]):[0-5]\d\b/
   DATE_FORMATS = [
     /(?<!\d)(?<year>\d{4})-(?<month>\d{1,2})-(?<day>\d{1,2})(?!\d)/,
@@ -110,7 +113,9 @@ class ReceiptScan::TextParser
     if currency
       fields["currency"] = { value: currency, confidence: 0.9 }
     elsif @currency_hint && fields["amount"]
-      fields["currency"] = { value: @currency_hint, confidence: 0.5 }
+      # A "$" that names no currency of the account's ("$" on a euro account) makes the account's
+      # currency a weak guess.
+      fields["currency"] = { value: @currency_hint, confidence: total[:foreign_mark] ? 0.3 : 0.5 }
     end
 
     date = parse_date
@@ -129,15 +134,16 @@ class ReceiptScan::TextParser
         normalized = line.downcase
         weight, label_start, label_end = total_label(normalized)
         next unless weight
-        next if weight < 3 && excluded_line?(normalized)
-        next if discount_line?(normalized)
+        # The label itself may hold an excluded word ("Net à payer").
+        next if excluded_line?(normalized[0...label_start] + " " + normalized[label_end..])
 
         # The first amount after the label ("Total 119.00 EUR (incl. VAT 19.00 EUR)"),
         # skipping an inclusion clause, else one printed before it, else the next line's.
         after_label = line[label_end..].gsub(INCLUSION_CLAUSE, " ")
         before_label = line[0...label_end].gsub(INCLUSION_CLAUSE, " ")
         amount = amounts_in(after_label, keep_zero: true).first || amounts_in(before_label, keep_zero: true).last ||
-                 bare_zero(after_label) || whole_amount(after_label, line[0...label_start]) || continuation_amount(index)
+                 bare_zero(after_label) || whole_amount(after_label, line[0...label_start]) ||
+                 (continuation_amount(index) if label_alone?(line, label_start, label_end))
         next unless amount
 
         # "USD TOTAL 12.34": a currency printed just before the label.
@@ -150,7 +156,11 @@ class ReceiptScan::TextParser
       best_weight = candidates.map { _1[:weight] }.max
       best = candidates.select { _1[:weight] == best_weight }.max_by { _1[:index] }
       confirmed = candidates.count { _1[:value] == best[:value] } > 1
-      best.merge(confidence: confirmed ? 0.9 : 0.7)
+      # A payment line alone ("Karte 12,40") may be an item's price: only a guess.
+      confidence = if best_weight == 1 then confirmed ? 0.6 : 0.5
+      else confirmed ? 0.9 : 0.7
+      end
+      best.merge(confidence:)
     end
 
     # The strongest label on the line and where it starts and ends.
@@ -220,6 +230,11 @@ class ReceiptScan::TextParser
       amounts_in(line, keep_zero: true).first
     end
 
+    # "Total:" or "EUR Summe" with nothing else on the line.
+    def label_alone?(line, label_start, label_end)
+      [ line[0...label_start], line[label_end..] ].all? { _1.gsub(CURRENCY_MARK, "").match?(/\A[\s:=()]*\z/) }
+    end
+
     def currency_before(text)
       token = text.to_s[/(?:(?<![[:alpha:]])[A-Z]{3}|[€$£¥])\s*\z/]
       resolve_currency(token.to_s.strip)
@@ -240,7 +255,9 @@ class ReceiptScan::TextParser
         value = parse_amount(match[:prefix_number] || match[:suffix_number])
         next if value.nil? || (value.zero? && !keep_zero)
 
-        { value: value.abs, currency: resolve_currency(match[:prefix_currency] || match[:suffix_currency]) }
+        mark = match[:prefix_currency] || match[:suffix_currency]
+        currency = resolve_currency(mark)
+        { value: value.abs, currency: currency, foreign_mark: mark == "$" && currency.nil? }
       end
     end
 
@@ -286,17 +303,24 @@ class ReceiptScan::TextParser
           line.to_enum(:scan, format).filter_map do
             match = Regexp.last_match
             date = build_date(match)
-            { date: date, labelled: labelled, position: match.begin(0) } if date
+            { date: date, position: match.begin(0), end: match.end(0) } if date
           end
         end
-        # Formats are scanned one after another; keep the order they are printed in.
-        found.concat(in_line.sort_by { _1[:position] })
+        # Formats are scanned one after another; keep the order they are printed in. A due or
+        # delivery label before a date, after the previous one, rules that date out.
+        previous_end = 0
+        in_line.sort_by { _1[:position] }.each do |found_date|
+          other = line[previous_end...found_date[:position]].match?(OTHER_DATE_LABELS)
+          previous_end = found_date[:end]
+          found << found_date.merge(labelled: labelled && !other) unless other
+        end
       end
       return nil if found.empty?
 
       labelled = found.find { _1[:labelled] }
       pick = labelled || found.first
-      { value: pick[:date], confidence: labelled ? 0.9 : 0.6 }
+      # An unlabelled date (the first one printed) is only a guess.
+      { value: pick[:date], confidence: labelled ? 0.9 : 0.5 }
     end
 
     def build_date(match)

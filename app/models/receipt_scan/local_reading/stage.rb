@@ -25,6 +25,9 @@ class ReceiptScan::LocalReading::Stage
 
     # Whether this server has what the stage needs (a program, a language pack).
     def available? = true
+
+    # Whether the stage can read files of this type.
+    def reads?(_content_type) = true
   end
 
   attr_reader :reading

@@ -112,6 +112,7 @@ class ReceiptScan::Processor
     @placeholder = scan.linked_transaction
     # What was read without AI is better than nothing: the user checks it.
     if scan.processing? && (stored = scan.local_reading).present?
+      log_ai_failure(error, fallback: true)
       return apply_local(stored["value"], read_with: stored["read_with"], incomplete: true)
     end
 
@@ -263,15 +264,21 @@ class ReceiptScan::Processor
       end
       return unless failed
 
+      log_ai_failure(error)
+    end
+
+    # fallback: the reading without AI was applied in its place.
+    def log_ai_failure(error, fallback: false)
+      message = failure_message(error)
       DebugLogEntry.capture(
         category: "ai",
-        level: "error",
-        message: "Receipt extraction failed: #{message}",
+        level: fallback ? "warn" : "error",
+        message: fallback ? "Receipt extraction failed, kept the reading without AI: #{message}" : "Receipt extraction failed: #{message}",
         source: self.class.name,
         family:,
         account: scan.account,
         user: scan.user,
-        metadata: { receipt_scan_id: scan.id, error_class: error&.class&.name }
+        metadata: { receipt_scan_id: scan.id, error_class: error&.class&.name, reason: (error.reason.to_s if error.respond_to?(:reason)) }.compact
       )
     end
 

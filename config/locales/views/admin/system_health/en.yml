@@ -118,6 +118,8 @@ en:
         notes:
           environment_disabled: "The loaded integration is disabled for this Rails environment."
           explicitly_disabled: "SKYLIGHT_ENABLED explicitly disables instrumentation."
+          receipt_ocr_languages_missing: "Tesseract is installed, but the English or German language pack is missing. Receipts are read with the packs that are installed."
+          receipt_ocr_no_default_languages: "Tesseract is installed without the English and German language packs. Only members whose own language pack is installed get text recognition."
           self_hosted_checkout_disabled: "Subscription checkout and the billing portal are disabled in self-hosted mode. Stripe webhooks can still be configured; checkout price IDs are not required here."
           browser_analytics_disabled: "Browser analytics are disabled for this environment. This does not disable the separately configured server client."
           shared_feedback_configured: "Self-hosted feedback has a separate bundled project and is enabled by its configuration. It does not require an operator POSTHOG_KEY. Browser opt-out and SDK availability are not checked."
@@ -148,6 +150,10 @@ en:
             title: Logtail
             description: "Optional production log forwarding. When it is unconfigured, the application continues logging to standard output."
             guidance: "Set LOGTAIL_API_KEY and LOGTAIL_INGESTING_HOST together and restart the affected services. No test log is emitted by this check."
+          receipt_ocr:
+            title: Receipt text recognition
+            description: "Optional text recognition (Tesseract) for receipt photos and scanned PDFs, without AI. This check asks the tesseract program in this web process which language packs it has; background workers that read receipts need the same packages."
+            guidance: "The official Docker image includes tesseract-ocr with the English and German packs. For other installs, add tesseract-ocr, tesseract-ocr-eng and tesseract-ocr-deu (and the pack of your language) to the web and worker containers. Without them, photos are read by AI only, if it is set up."
       configuration:
         description: "Configuration visible to this web process. These checks do not send emails, contact providers, or upload or download files. Configured means settings are present, not that delivery, provider access, or storage access has been verified."
         statuses:

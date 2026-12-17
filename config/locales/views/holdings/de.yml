@@ -109,7 +109,7 @@ de:
       save: Speichern
       delete: Split löschen
       delete_confirm_title: Diesen Split löschen?
-      delete_confirm_body: Die Positionen dieses Wertpapiers werden in allen Konten, die es halten, ohne ihn neu berechnet.
+      delete_confirm_body: Die Positionen dieses Wertpapiers werden in allen Konten, die es halten, ohne ihn neu berechnet. Hat er einen Split eines Datenanbieters ersetzt, fehlt auch dieser, bis der Anbieter ihn wieder meldet.
       ex_date_label: Ex-Tag
       numerator_label: Neue Aktien
       denominator_label: Alte Aktien

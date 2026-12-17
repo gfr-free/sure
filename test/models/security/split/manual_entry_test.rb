@@ -44,11 +44,15 @@ class Security::Split::ManualEntryTest < ActiveSupport::TestCase
 
   test "refuses terms that are not positive whole numbers" do
     [
-      [ "2.5", "1" ], [ "abc", "1" ], [ "0", "1" ], [ "-2", "1" ], [ "", "1" ], [ "2", "1,5" ], [ "3000000000", "1" ]
+      [ "2.5", "1" ], [ "abc", "1" ], [ "0", "1" ], [ "-2", "1" ], [ "", "1" ], [ "2", "1,5" ], [ "10001", "1" ], [ "1", "10001" ]
     ].each do |numerator, denominator|
       entry = Security::Split::ManualEntry.new(ex_date: Date.current, numerator: numerator, denominator: denominator)
       assert_not entry.valid?, "#{numerator}:#{denominator} should be refused"
     end
+  end
+
+  test "accepts terms up to the cap" do
+    assert Security::Split::ManualEntry.new(ex_date: Date.current, numerator: 1, denominator: Security::Split::ManualEntry::MAX_TERM).valid?
   end
 
   test "refuses a one-to-one ratio" do

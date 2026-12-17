@@ -61,7 +61,7 @@ en:
       save: Save
       delete: Delete split
       delete_confirm_title: Delete this split?
-      delete_confirm_body: Holdings of this security are recalculated without it in every account that holds it.
+      delete_confirm_body: Holdings of this security are recalculated without it in every account that holds it. If it replaced a split from a data provider, that split is gone too until the provider reports it again.
       ex_date_label: Ex-date
       numerator_label: New shares
       denominator_label: Old shares

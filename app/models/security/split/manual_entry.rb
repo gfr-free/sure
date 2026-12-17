@@ -18,8 +18,12 @@ class Security::Split::ManualEntry
   attribute :denominator, :integer
 
   validates :ex_date, presence: true
-  # Up to what the integer columns hold.
-  validates :numerator, :denominator, numericality: { only_integer: true, greater_than: 0, less_than_or_equal_to: 2_147_483_647 }
+  # Real splits stay far below this either way (a 1-for-1,000 reverse split
+  # is already rare). The cap keeps a typo from scaling a large position past
+  # what the qty columns hold, which would fail the rebuild of every holder.
+  MAX_TERM = 10_000
+
+  validates :numerator, :denominator, numericality: { only_integer: true, greater_than: 0, less_than_or_equal_to: MAX_TERM }
   validate :ex_date_not_in_future
   validate :terms_are_whole_numbers
   validate :changes_the_share_count

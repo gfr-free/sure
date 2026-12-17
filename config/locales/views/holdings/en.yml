@@ -54,6 +54,24 @@ en:
         other: "%{count} positions"
       return: Total return
       weight: Weight
+    splits:
+      description: A split changes the number of shares without a trade, for example 2 new shares for every old one. Holdings, average cost and returns are calculated from the ex-date onward.
+      empty: No splits recorded for this security.
+      add: Add split
+      save: Save
+      delete: Delete split
+      delete_confirm_title: Delete this split?
+      delete_confirm_body: Holdings of this security are recalculated without it in every account that holds it. If it replaced a split from a data provider, that split is gone too until the provider reports it again.
+      ex_date_label: Ex-date
+      numerator_label: New shares
+      denominator_label: Old shares
+      ratio_hint: For example 2 and 1 for a 2-for-1 split, or 1 and 10 for a 1-for-10 reverse split. Use whole numbers, so 1.5 for 1 is 3 and 2.
+      applies_everywhere: This security is shared by everyone on this server. A split you save here changes the holdings of every account that holds it.
+      forward: "%{new} for %{old}"
+      reverse: "%{new} for %{old} (reverse split)"
+      sources:
+        manual: Entered manually
+        provider: "From %{provider}"
     lots:
       title: Lots
       opening: Held before the first trade
@@ -72,6 +90,7 @@ en:
         its returns or value.
       missing_data: Missing data
     show:
+      splits: Stock splits
       avg_cost_label: Average Cost
       current_market_price_label: Current Market Price
       delete: Delete

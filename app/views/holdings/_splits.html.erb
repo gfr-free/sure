@@ -1,0 +1,63 @@
+<%# locals: (holding:, splits:, can_manage:) %>
+
+<div id="<%= dom_id(holding, :splits) %>" class="px-3 py-2 space-y-3">
+  <p class="text-xs text-secondary"><%= t("holdings.splits.description") %></p>
+
+  <% if splits.any? %>
+    <ul class="space-y-2">
+      <% splits.each do |split| %>
+        <li id="<%= dom_id(split) %>" class="rounded-lg border border-secondary px-3 py-2 text-sm">
+          <% if can_manage && split.manual? %>
+            <%= render DS::Disclosure.new(variant: :bare, summary_class: "list-none flex items-center justify-between gap-2 focus-ring cursor-pointer") do |disclosure| %>
+              <% disclosure.with_summary_content do %>
+                <%= render "holdings/split_summary", split: split, editable: true %>
+              <% end %>
+
+              <div class="mt-3 space-y-3">
+                <%= render "holdings/split_form",
+                      holding: holding,
+                      entry: Security::Split::ManualEntry.from_split(split),
+                      url: holding_split_path(holding, split),
+                      method: :patch,
+                      namespace: dom_id(split),
+                      submit_text: t("holdings.splits.save") %>
+                <%= render DS::Button.new(
+                      text: t("holdings.splits.delete"),
+                      variant: :ghost,
+                      icon: "trash-2",
+                      href: holding_split_path(holding, split),
+                      method: :delete,
+                      form: { data: { turbo_frame: "_top" } },
+                      confirm: CustomConfirm.new(
+                        title: t("holdings.splits.delete_confirm_title"),
+                        body: t("holdings.splits.delete_confirm_body"),
+                        btn_text: t("holdings.splits.delete"),
+                        destructive: true
+                      )
+                    ) %>
+              </div>
+            <% end %>
+          <% else %>
+            <div class="flex items-center justify-between gap-2">
+              <%= render "holdings/split_summary", split: split, editable: false %>
+            </div>
+          <% end %>
+        </li>
+      <% end %>
+    </ul>
+  <% else %>
+    <p class="text-sm text-secondary"><%= t("holdings.splits.empty") %></p>
+  <% end %>
+
+  <% if can_manage %>
+    <%= render DS::Disclosure.new(title: t("holdings.splits.add"), align: "left", body_class: "mt-3") do %>
+      <%= render "holdings/split_form",
+            holding: holding,
+            entry: Security::Split::ManualEntry.new,
+            url: holding_splits_path(holding),
+            method: :post,
+            namespace: dom_id(holding, :new_split),
+            submit_text: t("holdings.splits.add") %>
+    <% end %>
+  <% end %>
+</div>

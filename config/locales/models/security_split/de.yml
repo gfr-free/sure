@@ -1,0 +1,20 @@
+---
+de:
+  activemodel:
+    attributes:
+      security/split/manual_entry:
+        denominator: Alte Aktien
+        ex_date: Ex-Tag
+        numerator: Neue Aktien
+    errors:
+      models:
+        security/split/manual_entry:
+          attributes:
+            ex_date:
+              in_future: darf nicht in der Zukunft liegen
+  activerecord:
+    attributes:
+      security/split:
+        denominator: Alte Aktien
+        ex_date: Ex-Tag
+        numerator: Neue Aktien

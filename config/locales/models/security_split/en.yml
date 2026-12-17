@@ -1,0 +1,20 @@
+---
+en:
+  activemodel:
+    attributes:
+      security/split/manual_entry:
+        denominator: Old shares
+        ex_date: Ex-date
+        numerator: New shares
+    errors:
+      models:
+        security/split/manual_entry:
+          attributes:
+            ex_date:
+              in_future: can't be in the future
+  activerecord:
+    attributes:
+      security/split:
+        denominator: Old shares
+        ex_date: Ex-date
+        numerator: New shares

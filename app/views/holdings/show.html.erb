@@ -154,6 +154,11 @@
         </dl>
       </div>
     <% end %>
+    <% if @splits.any? || @can_manage_splits %>
+      <% dialog.with_section(title: t(".splits"), open: @splits.any?) do %>
+        <%= render "holdings/splits", holding: @holding, splits: @splits, can_manage: @can_manage_splits %>
+      <% end %>
+    <% end %>
     <% dialog.with_section(title: t(".history"), open: true) do %>
       <div class="space-y-2">
         <div class="px-3 py-4">

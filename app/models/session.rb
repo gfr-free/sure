@@ -31,6 +31,8 @@ class Session < ApplicationRecord
 
   before_create :capture_session_info
 
+  scope :signed_in, -> { where(updated_at: INACTIVITY_TIMEOUT.ago..) }
+
   after_create :update_user_last_login
 
   class << self
@@ -96,6 +98,14 @@ class Session < ApplicationRecord
 
   def expired?
     updated_at < INACTIVITY_TIMEOUT.ago
+  end
+
+  def user_agent_summary
+    @user_agent_summary ||= UserAgentSummary.new(user_agent)
+  end
+
+  def masked_ip_address
+    IpAddressMask.call(ip_address)
   end
 
   private

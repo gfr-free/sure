@@ -76,6 +76,19 @@ class MobileDevice < ApplicationRecord
     active_tokens.update_all(revoked_at: Time.current)
   end
 
+  # Signs the app on this device out. Unlike revoke_all_tokens!, this also
+  # revokes expired access tokens, because their refresh token can still be
+  # exchanged for a new one. Locks the user row like token issuing does
+  # (issue_token!, the API refresh), so a refresh running at the same time
+  # cannot hand out a token that survives the sign-out.
+  def sign_out!
+    user.with_lock do
+      Doorkeeper::AccessToken
+        .where(mobile_device_id: id, resource_owner_id: user_id, revoked_at: nil)
+        .update_all(revoked_at: Time.current)
+    end
+  end
+
   # Issues a fresh Doorkeeper access token for this device, revoking any
   # previous tokens. Returns a hash with token details ready for an API
   # response or deep-link callback.

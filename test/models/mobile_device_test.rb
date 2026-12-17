@@ -86,4 +86,18 @@ class MobileDeviceTest < ActiveSupport::TestCase
 
     assert_raises(ActiveRecord::RecordInvalid) { device.issue_token! }
   end
+
+  test "sign_out! revokes the device's tokens, also expired ones whose refresh token still works" do
+    user = users(:family_member)
+    device = user.mobile_devices.create!(device_id: "sign-out-test", device_name: "Phone", device_type: "android")
+    device.issue_token!
+    Doorkeeper::AccessToken.where(mobile_device_id: device.id).update_all(created_at: 31.days.ago)
+    other_device = user.mobile_devices.create!(device_id: "other", device_name: "Tablet", device_type: "ios")
+    other_device.issue_token!
+
+    device.sign_out!
+
+    assert Doorkeeper::AccessToken.where(mobile_device_id: device.id).all?(&:revoked?)
+    assert_not_empty other_device.active_tokens
+  end
 end

@@ -532,6 +532,50 @@ class User < ApplicationRecord
     Array(provider.public_send(item_association.name)) if item_association
   end
 
+  # Web sessions that still let someone in, most recently used first.
+  def signed_in_sessions
+    sessions.signed_in.order(updated_at: :desc)
+  end
+
+  # Devices whose mobile app still holds a token that is not revoked. An
+  # expired access token counts, because its refresh token still works.
+  def signed_in_mobile_devices
+    mobile_devices
+      .where(id: open_mobile_app_tokens.select(:mobile_device_id))
+      .order(last_seen_at: :desc)
+  end
+
+  # Mobile app tokens that are tied to no device, so no row of
+  # signed_in_mobile_devices covers them (Doorkeeper's own refresh grant at
+  # /oauth/token does not copy mobile_device_id).
+  def mobile_app_signed_in_without_device?
+    open_mobile_app_tokens.where(mobile_device_id: nil).exists?
+  end
+
+  # Sessions of administrators who are currently signed in as this user
+  # through an approved support (impersonation) session.
+  def support_sessions_signed_in_as_self
+    Session.signed_in
+      .joins(:active_impersonator_session)
+      .where(impersonation_sessions: { impersonated_id: id })
+      .includes(:active_impersonator_session)
+      .order(updated_at: :desc)
+  end
+
+  # Ends every web session except `current_session` and signs the mobile app
+  # out everywhere. Holds the user row lock that session and token issuing
+  # take (with_active_lock!), so nothing issued at the same moment survives.
+  # Returns the number of web sessions ended and app tokens revoked.
+  def sign_out_other_sessions!(current_session:)
+    raise ArgumentError, "current_session must belong to this user" unless current_session&.user_id == id
+
+    with_lock do
+      ended_sessions = sessions.where.not(id: current_session.id).destroy_all.size
+      revoked_tokens = open_mobile_app_tokens.update_all(revoked_at: Time.current)
+      { sessions: ended_sessions, app_tokens: revoked_tokens }
+    end
+  end
+
   # Revokes every Doorkeeper access token issued to this user (mobile app and
   # third-party OAuth clients; a revoked token's refresh token is refused too)
   # and every authorization grant not yet exchanged for one. Returns the
@@ -1058,6 +1102,10 @@ class User < ApplicationRecord
   end
 
   private
+    def open_mobile_app_tokens
+      MobileDevice.oauth_access_tokens.where(resource_owner_id: id, revoked_at: nil)
+    end
+
     def apply_ui_layout_defaults
       self.ui_layout = (ui_layout.presence || self.class.default_ui_layout)
     end

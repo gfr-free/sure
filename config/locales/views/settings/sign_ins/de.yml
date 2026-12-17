@@ -1,0 +1,37 @@
+---
+de:
+  settings:
+    sign_ins:
+      title: Angemeldete Geräte
+      subtitle: Browser und Apps, die bei deinem Konto angemeldet sind. Melde alles ab, was du nicht kennst.
+      this_device: Dieses Gerät
+      session_title: "%{browser} unter %{os}"
+      unknown_browser: Unbekannter Browser
+      unknown_os: unbekanntem System
+      active_now: Gerade aktiv
+      last_active: Zuletzt aktiv vor %{time_ago}
+      signed_in_on: Angemeldet am %{date}
+      ip_network: Netz %{network}
+      mobile_app: Sure-App unter %{platform}
+      app_version: App-Version %{version}
+      unknown_device_title: Sure-App auf einem anderen Gerät
+      unknown_device_description: Zu dieser Anmeldung gibt es keine Gerätedaten. Beende sie mit „Alle anderen Geräte abmelden“.
+      support_title: Support-Zugriff
+      support_description: Ein Sure-Administrator ist mit deiner Zustimmung in deinem Konto angemeldet. Beende das mit „End Session“ in der Leiste oben auf der Seite.
+      sign_out: Abmelden
+      sign_out_confirm_title: Dieses Gerät abmelden?
+      sign_out_confirm_body: Der Browser auf diesem Gerät muss sich danach neu anmelden.
+      sign_out_app_confirm_body: Die Sure-App auf diesem Gerät muss sich danach neu anmelden.
+      sign_out_others: Alle anderen Geräte abmelden
+      sign_out_others_confirm_title: Alle anderen Geräte abmelden?
+      sign_out_others_confirm_body: Alle anderen Browser und alle Geräte mit der Sure-App müssen sich neu anmelden. Dieses Gerät bleibt angemeldet. MCP-Verbindungen und API-Schlüssel bleiben bestehen.
+      impersonating: Nur der Kontoinhaber kann Geräte abmelden.
+    sessions:
+      destroy:
+        success: Das Gerät wurde abgemeldet.
+        current_session: Um dieses Gerät abzumelden, nutze „Abmelden“ im Menü.
+      destroy_others:
+        success: Alle anderen Geräte wurden abgemeldet.
+    mobile_devices:
+      destroy:
+        success: Die Sure-App auf diesem Gerät wurde abgemeldet.

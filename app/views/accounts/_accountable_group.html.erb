@@ -45,11 +45,13 @@
                                     src: accountable_sparkline_path(account_group.key, v: group_version),
                                     loading: "lazy",
                                     data: sparkline_frame_data do %>
-                  <div class="flex items-center w-8 h-4 ml-auto">
-                    <div class="w-6 h-px bg-loader"></div>
-                  </div>
+                  <%= render "accounts/sparkline_loader" %>
                 <% end %>
               <% end %>
+            <% else %>
+              <%= render "accounts/group_sparkline_frame",
+                    frame_id: "#{copy}_sparkline",
+                    account_group: account_group %>
             <% end %>
           </div>
         </div>
@@ -68,13 +70,20 @@
                   class: "space-y-1 rounded-lg",
                   data: { subgroup_key: subgroup.key.to_s, **(sortable ? sidebar_sortable_item_data("sortable-subgroup-list", subgroup.token) : {}) } do %>
               <%# A divider and primary text set each subgroup apart from the
-                  account rows, so even a group's only subgroup is noticed. %>
-              <div class="flex items-center justify-between gap-2 mx-3 pt-2 border-t border-divider">
+                  account rows, so even a group's only subgroup is noticed. The
+                  total sits above its sparkline, right-aligned like the account rows. %>
+              <div class="flex items-start justify-between gap-2 mx-3 pt-2 border-t border-divider">
                 <% if sortable %>
                   <%= render "accounts/sort_handle", list: "sortable-subgroup-list", label: t("accounts.sidebar.reorder_group", group: subgroup.name) %>
                 <% end %>
                 <%= tag.p subgroup.name, class: class_names("text-xs font-medium text-primary truncate grow", "animate-pulse" => subgroup.syncing?) %>
-                <%= tag.p format_money(subgroup.total_money), class: "text-xs font-medium text-primary whitespace-nowrap privacy-sensitive" %>
+                <div class="text-right shrink-0">
+                  <%= tag.p format_money(subgroup.total_money), class: "text-xs font-medium text-primary whitespace-nowrap privacy-sensitive" %>
+                  <%= render "accounts/group_sparkline_frame",
+                        frame_id: "#{subgroup.dom_id(tab: all_tab ? :all : nil, mobile: mobile)}_sparkline",
+                        account_group: account_group,
+                        subgroup: subgroup %>
+                </div>
               </div>
               <%= render "accounts/sidebar_account_list", accounts: subgroup.accounts, account_group: account_group, copy: copy, sortable: sortable, subgroup: subgroup %>
             <% end %>

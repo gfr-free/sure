@@ -1,5 +1,5 @@
 class Account < ApplicationRecord
-  include AASM, Syncable, Monetizable, Chartable, Linkable, Enrichable, Anchorable, Reconcileable, TaxTreatable, BankAccountIdentifiable, Liquidity, Logoable
+  include AASM, Syncable, Monetizable, Chartable, Linkable, Enrichable, Anchorable, BalanceFromTransactions, Reconcileable, TaxTreatable, BankAccountIdentifiable, Liquidity, Logoable
 
   before_validation :assign_default_owner, if: -> { owner_id.blank? }
   # Covers every writer (form, Enable Banking, data import), so a type

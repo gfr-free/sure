@@ -18,7 +18,7 @@ Writing the field through `PATCH /api/v1/accounts/:id` is left out on purpose; i
 
 ## Stacking
 
-This PR is based on `stack/account-subgroups`, which is the head of #4018, because the field only exists there. Please merge #4018 first; GitHub then retargets this PR to `main`.
+This PR is based on `stack/account-subgroups`, which is the head of #4018, because the field only exists there. Please merge #4018 first; I will then retarget this PR to `main`.
 
 ## Validation
 

@@ -26,7 +26,7 @@ The manual account order (#4341) is stored per account type. When the sidebar's 
 
 ## Stacking
 
-This PR is based on `stack/account-subgroups`, which is the head of #4018. Please merge #4018 first; GitHub then retargets this PR to `main`.
+This PR is based on `stack/account-subgroups`, which is the head of #4018. Please merge #4018 first; I will then retarget this PR to `main`.
 
 ## Screenshots
 

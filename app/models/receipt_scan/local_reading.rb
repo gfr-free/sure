@@ -20,7 +20,8 @@ class ReceiptScan::LocalReading
 
   # fields: { "field" => { value:, confidence:, source: } }. read_with: the stages that read the
   # fields, as "local:<source>,…". document_kind and due_date may come from a stage too.
-  Result = Data.define(:fields, :document_kind, :due_date) do
+  # attributes: receipt_scans columns the stages set, saved whatever happens to the reading.
+  Result = Data.define(:fields, :document_kind, :due_date, :attributes) do
     def sure? = %w[amount date].all? { (fields.dig(_1, :confidence) || 0) >= SURE_CONFIDENCE }
 
     def empty? = fields.empty?
@@ -75,18 +76,21 @@ class ReceiptScan::LocalReading
     @fields = {}
     @document_kind = nil
     @due_date = nil
+    stages = self.class.stages
+    attributes = stages.map(&:default_attributes).reduce({}, :merge)
 
-    self.class.stages.each do |stage_class|
+    stages.each do |stage_class|
       stage = stage_class.new(self)
       reading = read(stage)
       next if reading.nil?
 
       merge(reading.fields, stage)
+      attributes.merge!(reading.attributes)
       @document_kind ||= reading.document_kind
       @due_date ||= reading.due_date
     end
 
-    Result.new(fields:, document_kind: @document_kind || "receipt", due_date: @due_date)
+    Result.new(fields:, document_kind: @document_kind || "receipt", due_date: @due_date, attributes:)
   end
 
   def missing_fields = FIELDS - fields.keys

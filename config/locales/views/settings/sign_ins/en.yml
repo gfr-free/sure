@@ -1,0 +1,38 @@
+---
+en:
+  settings:
+    sign_ins:
+      title: Signed-in devices
+      subtitle: Browsers and apps that are signed in to your account. Sign out anything you don't recognize.
+      this_device: This device
+      session_title: "%{browser} on %{os}"
+      unknown_browser: Unknown browser
+      unknown_os: unknown system
+      active_now: Active now
+      last_active: Last active %{time_ago} ago
+      signed_in_on: Signed in on %{date}
+      ip_network: Network %{network}
+      mobile_app: Sure app on %{platform}
+      app_version: App version %{version}
+      unknown_device_title: Sure app on another device
+      unknown_device_description: This sign-in has no device details. Use "Sign out all other devices" to end it.
+      support_title: Support access
+      support_description: A Sure administrator is signed in to your account with your approval. End it with "End Session" in the bar at the top of the page.
+      sign_out: Sign out
+      sign_out_confirm_title: Sign out this device?
+      sign_out_confirm_body: The browser on this device will need to sign in again.
+      sign_out_app_confirm_body: The Sure app on this device will need to sign in again.
+      sign_out_others: Sign out all other devices
+      sign_out_others_confirm_title: Sign out all other devices?
+      sign_out_others_confirm_body: Every other browser and every device with the Sure app will need to sign in again. This device stays signed in. MCP connections and API keys are not affected.
+      demo_restricted: Signed-in devices are not shown on the shared demo account.
+      impersonating: Only the account owner can sign out devices.
+    sessions:
+      destroy:
+        success: The device was signed out.
+        current_session: To sign out this device, use "Log out" in the menu.
+      destroy_others:
+        success: All other devices were signed out.
+    mobile_devices:
+      destroy:
+        success: The Sure app on this device was signed out.

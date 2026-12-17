@@ -16,6 +16,9 @@ class MobileDevice < ApplicationRecord
 
   CALLBACK_URL = "sureapp://oauth/callback"
   OAUTH_APPLICATION_NAME = "Sure Mobile"
+  # Upper bound when following a device's tokens through refreshes, so a
+  # malformed chain cannot loop forever.
+  MAX_REFRESH_CHAIN = 100
 
   scope :active, -> { where("last_seen_at > ?", 90.days.ago) }
 
@@ -37,10 +40,12 @@ class MobileDevice < ApplicationRecord
   # /oauth/token does not copy mobile_device_id, so tokens refreshed that way
   # are found by their client instead.
   def self.oauth_access_tokens
-    mobile_clients = Doorkeeper::Application.where(name: OAUTH_APPLICATION_NAME, redirect_uri: CALLBACK_URL)
-
     Doorkeeper::AccessToken.where.not(mobile_device_id: nil)
-      .or(Doorkeeper::AccessToken.where(application_id: mobile_clients.select(:id)))
+      .or(Doorkeeper::AccessToken.where(application_id: oauth_application_ids))
+  end
+
+  def self.oauth_application_ids
+    Doorkeeper::Application.where(name: OAUTH_APPLICATION_NAME, redirect_uri: CALLBACK_URL).select(:id)
   end
 
   def self.upsert_device!(user, attrs)
@@ -74,6 +79,21 @@ class MobileDevice < ApplicationRecord
 
   def revoke_all_tokens!
     active_tokens.update_all(revoked_at: Time.current)
+  end
+
+  # Signs the app on this device out. Unlike revoke_all_tokens!, this also
+  # revokes expired access tokens, because their refresh token can still be
+  # exchanged for a new one, and tokens refreshed from them through
+  # Doorkeeper's /oauth/token, which carry no mobile_device_id but point back
+  # through previous_refresh_token. Locks the user row like token issuing
+  # does (issue_token!, the API refresh), so a refresh running at the same
+  # time cannot hand out a token that survives the sign-out.
+  def sign_out!
+    user.with_lock do
+      Doorkeeper::AccessToken
+        .where(id: token_chain_ids, revoked_at: nil)
+        .update_all(revoked_at: Time.current)
+    end
   end
 
   # Issues a fresh Doorkeeper access token for this device, revoking any
@@ -114,6 +134,26 @@ class MobileDevice < ApplicationRecord
   end
 
   private
+
+    # Ids of every token issued to this device, followed through the refresh
+    # chain to tokens that only know the refresh token they replaced.
+    def token_chain_ids
+      owned = Doorkeeper::AccessToken.where(resource_owner_id: user_id)
+      ids = owned.where(mobile_device_id: id).pluck(:id)
+      frontier = ids
+
+      MAX_REFRESH_CHAIN.times do
+        refresh_tokens = owned.where(id: frontier).where.not(refresh_token: nil).pluck(:refresh_token)
+        break if refresh_tokens.empty?
+
+        frontier = owned.where(previous_refresh_token: refresh_tokens).where.not(id: ids).pluck(:id)
+        break if frontier.empty?
+
+        ids += frontier
+      end
+
+      ids
+    end
 
     def set_last_seen_at
       self.last_seen_at ||= Time.current

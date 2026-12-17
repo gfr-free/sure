@@ -430,6 +430,10 @@ Rails.application.routes.draw do
     end
     resource :payment, only: :show
     resource :security, only: :show
+    resources :sessions, only: :destroy do
+      delete :destroy_others, on: :collection
+    end
+    resources :mobile_devices, only: :destroy
     resources :webauthn_credentials, only: %i[create destroy] do
       post :options, on: :collection
     end

@@ -147,4 +147,42 @@ class Settings::SecuritiesControllerTest < ActionDispatch::IntegrationTest
   ensure
     OmniAuth.config.mock_auth[:openid_connect] = nil
   end
+
+  test "lists signed-in browsers and devices with a shortened IP address" do
+    user = users(:family_admin)
+    current_session = user.sessions.order(created_at: :desc).first
+    # The browser details are captured from the request on create, so they
+    # are set afterwards here.
+    other = user.sessions.create!
+    other.update!(
+      user_agent: "Mozilla/5.0 (X11; Linux x86_64; rv:133.0) Gecko/20100101 Firefox/133.0",
+      ip_address: "203.0.113.42"
+    )
+    MobileDevice.instance_variable_set(:@shared_oauth_application, nil)
+    device = user.mobile_devices.create!(device_id: "phone-1", device_name: "Work phone", device_type: "android", os_version: "15")
+    device.issue_token!
+
+    get settings_security_url
+
+    assert_response :success
+    assert_select "#sign-ins" do
+      assert_select "p", text: I18n.t("settings.sign_ins.session_title", browser: "Firefox", os: "Linux")
+      assert_select "p", text: I18n.t("settings.sign_ins.ip_network", network: "203.0.113.0/24")
+      assert_select "p", text: "Work phone"
+      assert_select "form[action=?]", settings_session_path(other)
+      assert_select "form[action=?]", settings_mobile_device_path(device)
+      assert_select "form[action=?]", settings_session_path(current_session), count: 0
+    end
+    assert_not_includes response.body, "203.0.113.42"
+    assert_select "form[action=?]", destroy_others_settings_sessions_path
+  end
+
+  test "hides the sign-in list on the shared demo family" do
+    Settings::SecuritiesController.any_instance.stubs(:demo_family_mfa_restricted?).returns(true)
+
+    get settings_security_url
+
+    assert_response :success
+    assert_select "#sign-ins", count: 0
+  end
 end

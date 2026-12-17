@@ -165,6 +165,8 @@
   <% end %>
 <% end %>
 
+<%= render "settings/securities/sign_ins", sign_ins: @sign_ins unless demo_family_mfa_restricted? %>
+
 <% if @oidc_identities.any? || AuthConfig.sso_providers.any? %>
   <%= settings_section title: t(".sso_title"), subtitle: t(".sso_subtitle") do %>
     <% if @oidc_identities.any? %>

@@ -1,0 +1,6 @@
+---
+en:
+  account_custom_group:
+    errors:
+      blank: Enter a name for the group.
+      too_long: The name can be at most %{count} characters long.

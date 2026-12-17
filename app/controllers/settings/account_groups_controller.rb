@@ -1,0 +1,36 @@
+# Renames or dissolves one of the user's custom account groups (the free-text
+# custom group field), see AccountCustomGroup.
+class Settings::AccountGroupsController < ApplicationController
+  before_action :require_preview_features!
+  before_action :set_group
+  before_action :require_editable_group
+
+  def edit
+  end
+
+  def update
+    if @group.rename(params.dig(:account_group, :name))
+      redirect_to settings_appearance_path, notice: t(".success", name: @group.name)
+    else
+      render :edit, status: :unprocessable_entity
+    end
+  end
+
+  def destroy
+    @group.dissolve
+    redirect_to settings_appearance_path, notice: t(".success", name: @group.name)
+  end
+
+  private
+    def set_group
+      @group = AccountCustomGroup.find_for(Current.user, params[:id])
+    end
+
+    # A group whose accounts are all shared without full access is listed,
+    # but can't be changed.
+    def require_editable_group
+      return if @group.editable?
+
+      redirect_to settings_appearance_path, alert: t("accounts.not_authorized")
+    end
+end

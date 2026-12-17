@@ -108,6 +108,7 @@
               data: { auto_submit_form_target: "auto" } %>
         <p class="text-xs text-secondary"><%= t(".account_lists_hint") %></p>
       <% end %>
+      <%= render "settings/account_groups/list", groups: @custom_account_groups %>
     </div>
   <% end %>
 <% end %>

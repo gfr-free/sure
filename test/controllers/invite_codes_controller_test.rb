@@ -21,4 +21,17 @@ class InviteCodesControllerTest < ActionDispatch::IntegrationTest
 
     assert_redirected_to root_path
   end
+
+  test "index lists active codes with their expiry and hides expired ones" do
+    sign_in users(:sure_support_staff)
+    active = InviteCode.create!
+    expired = InviteCode.create!(expires_at: 1.day.ago)
+
+    get invite_codes_url
+
+    assert_response :success
+    assert_includes response.body, active.display_token
+    assert_not_includes response.body, expired.display_token
+    assert_select ".invite_code", count: 1
+  end
 end

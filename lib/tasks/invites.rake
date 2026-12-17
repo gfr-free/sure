@@ -3,7 +3,7 @@ namespace :invites do
   task :create, [ :count ] => :environment do |_, args|
     count = (args[:count] || 1).to_i
     count.times do
-      puts InviteCode.generate!
+      puts InviteCode.display_format(InviteCode.generate!)
     end
   end
 end

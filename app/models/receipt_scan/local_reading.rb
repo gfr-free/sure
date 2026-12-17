@@ -14,6 +14,7 @@ class ReceiptScan::LocalReading
   # value from a signed or machine-readable source. A guess (the largest amount, the first
   # date) stays below it.
   SURE_CONFIDENCE = 0.6
+  CURRENCY_CONFIDENCE = 0.5
   MAX_PAGES = Ai::Generations::ScanReceipt::MAX_PAGES
   # Parsing runs on at most this much text per page, so a page full of text can't make it slow.
   MAX_PAGE_TEXT_LENGTH = 20_000
@@ -22,7 +23,12 @@ class ReceiptScan::LocalReading
   # fields, as "local:<source>,…". document_kind and due_date may come from a stage too.
   # attributes: receipt_scans columns the stages set, saved whatever happens to the reading.
   Result = Data.define(:fields, :document_kind, :due_date, :attributes) do
-    def sure? = %w[amount date].all? { (fields.dig(_1, :confidence) || 0) >= SURE_CONFIDENCE }
+    # The currency only needs to be printed or the account's: a currency mark that names none for
+    # sure ("$" on a euro account) leaves it below CURRENCY_CONFIDENCE.
+    def sure?
+      %w[amount date].all? { (fields.dig(_1, :confidence) || 0) >= SURE_CONFIDENCE } &&
+        (fields.dig("currency", :confidence) || 0) >= CURRENCY_CONFIDENCE
+    end
 
     def empty? = fields.empty?
 
@@ -58,8 +64,10 @@ class ReceiptScan::LocalReading
       Stages.constants.map { Stages.const_get(_1) }.select { _1.is_a?(Class) && _1 < Stage }.sort_by(&:position)
     end
 
-    # Whether any stage can read receipts on this server.
-    def available? = stages.any?(&:available?)
+    # Whether any stage can read receipts on this server, or files of this type.
+    def available?(content_type: nil)
+      stages.any? { _1.available? && (content_type.nil? || _1.reads?(content_type)) }
+    end
   end
 
   attr_reader :scan, :today, :fields
@@ -103,7 +111,7 @@ class ReceiptScan::LocalReading
 
   # The PDF's text layer, its first pages only; "" for a photo.
   def pdf_text
-    @pdf_text ||= file.text_pages.first(MAX_PAGES).map { _1.first(MAX_PAGE_TEXT_LENGTH) }.join("\n")
+    @pdf_text ||= pdf_pages.map { _1.first(MAX_PAGE_TEXT_LENGTH) }.join("\n")
   end
 
   # The family's own merchants and the provider merchants on its transactions, longest first,
@@ -123,6 +131,16 @@ class ReceiptScan::LocalReading
   end
 
   private
+    # Only the first pages are parsed, so a long PDF isn't read whole.
+    def pdf_pages
+      return [] unless file.pdf?
+
+      DocumentFile::TextLayer.pages(file.data, max_pages: MAX_PAGES)
+    rescue StandardError => error
+      Rails.logger.warn("[ReceiptScan::LocalReading] no text layer: #{error.class}")
+      []
+    end
+
     def read(stage)
       return nil unless stage.wanted?
 

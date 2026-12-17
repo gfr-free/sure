@@ -23,7 +23,7 @@ class ReceiptScanEvaluation
   REPORT = "report".freeze
 
   def run
-    raise ArgumentError, "No AI model that can read a receipt photo is routed for receipts" unless ReceiptScan.extraction_available?(family:, user:)
+    raise ArgumentError, "No AI model that can read a receipt photo is routed for receipts" unless ReceiptScan.ai_reading_available?(family:, user:)
     # The report is written to report.json, which would overwrite that receipt's expected values.
     raise ArgumentError, "Rename the receipt called #{REPORT}: the report is written to #{REPORT}.json" if receipts.any? { _1.first.casecmp?(REPORT) }
 

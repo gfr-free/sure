@@ -127,7 +127,7 @@ class ReceiptScan::TextParserTest < ActiveSupport::TestCase
     fields = parse("Gueltig bis 31.12.2027\nAlt 01.01.2020\nKauf 05.11.2026\n")
 
     assert_equal Date.new(2026, 11, 5), fields["date"][:value]
-    assert_equal 0.6, fields["date"][:confidence]
+    assert_equal 0.5, fields["date"][:confidence]
   end
 
   test "reads two-digit years" do
@@ -235,6 +235,42 @@ class ReceiptScan::TextParserTest < ActiveSupport::TestCase
   test "a plain total after a discount is still the total" do
     assert_equal BigDecimal("90.00"), parse("Discount 10.00\nTotal after discount 90.00\n")["amount"][:value]
     assert_equal BigDecimal("90.00"), parse("Rabatt 10,00\nSumme nach Rabatt\n90,00\n")["amount"][:value]
+  end
+
+  test "a tax or net line is never the total, whatever its label" do
+    fields = parse("Rechnungsbetrag 119,00\nGesamtbetrag MwSt 19,00\nGesamtbetrag netto 100,00\n")
+
+    assert_equal BigDecimal("119.00"), fields["amount"][:value]
+    assert_equal BigDecimal("23.80"), parse("Gesamtbetrag inkl. 19% MwSt 23,80\n")["amount"][:value]
+  end
+
+  test "a label takes the next line's amount only when it stands alone" do
+    fields = parse("TOTAL 23.45\nTOTAL ITEMS SOLD 3\nSAVE 5.00 ON NEXT VISIT\n")
+
+    assert_equal BigDecimal("23.45"), fields["amount"][:value]
+    assert_equal BigDecimal("23.45"), parse("Total:\n23.45\n")["amount"][:value]
+  end
+
+  test "a payment line alone is only a guess" do
+    fields = parse("SALDO 18,90\nMuesli Bar 1,99\n")
+
+    assert_operator fields["amount"][:confidence], :<, ReceiptScan::LocalReading::SURE_CONFIDENCE
+  end
+
+  test "due, delivery and expiry dates are not the purchase date" do
+    fields = parse("Delivery date 01.11.2026\nInvoice date 15.11.2026\nDue date 30.11.2026\n")
+
+    assert_equal Date.new(2026, 11, 15), fields["date"][:value]
+    assert_equal 0.9, fields["date"][:confidence]
+    assert_nil parse("Faellig am 01.12.2026\nLieferdatum 10.11.2026\n")["date"]
+  end
+
+  test "a dollar sign that names no currency of the account's leaves the currency unsure" do
+    fields = parse("TOTAL $42.10\nDate: 11/01/2026\n", currency_hint: "EUR")
+
+    assert_equal "EUR", fields["currency"][:value]
+    assert_operator fields["currency"][:confidence], :<, ReceiptScan::LocalReading::CURRENCY_CONFIDENCE
+    assert_equal "USD", parse("TOTAL $42.10\n", currency_hint: "USD")["currency"][:value]
   end
 
   private

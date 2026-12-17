@@ -18,7 +18,8 @@ module RecurringTransactionsHelper
   # counts even when the picker hides it (a disabled account), so saving the
   # form does not switch auto-posting off behind the user's back.
   def recurring_manual_account_ids(accounts, current: nil)
-    ids = accounts.reorder(nil).manual.pluck(:id)
+    # The form passes its logo-preloading relation; the ids need none of it.
+    ids = accounts.except(:includes, :preload, :eager_load).reorder(nil).manual.pluck(:id)
     ids << current.id if current&.manual?
     ids.uniq
   end

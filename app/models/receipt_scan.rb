@@ -34,9 +34,15 @@ class ReceiptScan < ApplicationRecord
   InvalidUpload = Class.new(StandardError)
 
   class << self
-    # Whether receipts can be read for this family and user: the uploader allows AI, and a photo
-    # can be read on the routes, by a model that reads images or as an OCR route's transcription.
+    # Whether receipts can be read for this family and user: without AI (ReceiptScan::LocalReading)
+    # or with it. What the reading without AI can't read is left for the user to fill in.
     def extraction_available?(family:, user:)
+      ReceiptScan::LocalReading.available? || ai_reading_available?(family:, user:)
+    end
+
+    # Whether an AI model can read this user's receipts: the uploader allows AI, and a photo can be
+    # read on the routes, by a model that reads images or as an OCR route's transcription.
+    def ai_reading_available?(family:, user:)
       plan = Ai.plan(:scan_receipt, family:, user:)
       return false unless plan
 

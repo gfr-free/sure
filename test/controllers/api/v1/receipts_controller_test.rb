@@ -17,6 +17,7 @@ class Api::V1::ReceiptsControllerTest < ActionDispatch::IntegrationTest
 
   test "403 when receipt scanning is unavailable" do
     use_ai_routes(extract_pdf: %w[gpu/qwen3-8b])   # can't read a photo
+    ReceiptScan::LocalReading.stubs(:available?).returns(false)
 
     assert_no_difference "ReceiptScan.count" do
       post api_v1_receipts_url,

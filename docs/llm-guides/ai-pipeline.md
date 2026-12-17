@@ -471,6 +471,12 @@ flowchart LR
   part-way raises `Ai::Error::Upstream`, so the job reads the file again. A route entry's `prompt` applies to every generation on those
   routes, so `extract_pdf`'s entries name none. The plan is
   `docs/proposals/v0.8/shared-document-reading.md` on #4440's branch.
+- **Receipts are read without AI first.** `ReceiptScan::Processor#ai_generation` runs
+  `ReceiptScan::LocalReading` (stages in `app/models/receipt_scan/local_reading/stages/`, each a
+  class with a `position`) before building the generation. A sure total and date with no blocking
+  problem is applied and the generation is nil; a member without any AI route gets whatever was
+  read. Otherwise the reading is kept in `receipt_scans.local_reading`, and `ai_failed` applies it,
+  flagged `incomplete_reading`, when the AI can't read the receipt. A new stage is one new file.
 - **Read a file only through `DocumentFile`**: its PDF pages render in `pdftoppm`, hardened in a
   child process, and a photo is cleaned (upright, resized, metadata and location stripped) by
   libvips behind a loader allowlist and a pixel cap. Don't call `pdftoppm` or libvips yourself,

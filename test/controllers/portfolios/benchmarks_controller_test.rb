@@ -41,6 +41,19 @@ class Portfolios::BenchmarksControllerTest < ActionDispatch::IntegrationTest
     assert_equal I18n.t("portfolios.benchmarks.update.invalid"), flash[:alert]
   end
 
+  # The resolver falls back to an offline row for a ticker no provider knows,
+  # which would never get prices.
+  test "a ticker no provider finds is refused" do
+    Security::Resolver.any_instance.stubs(:resolve).returns(Security.new(ticker: "NOSUCH", offline: true))
+
+    assert_no_enqueued_jobs do
+      patch portfolio_benchmark_path, params: { benchmark: { ticker: "NOSUCH" } }
+    end
+
+    assert_nil @family.reload.benchmark_security
+    assert_equal I18n.t("portfolios.benchmarks.update.invalid"), flash[:alert]
+  end
+
   test "an admin stops comparing" do
     @family.update!(benchmark_security: @security)
 

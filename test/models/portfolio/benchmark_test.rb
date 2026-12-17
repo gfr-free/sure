@@ -103,7 +103,7 @@ class Portfolio::BenchmarkTest < ActiveSupport::TestCase
     @security.expects(:import_provider_prices).with(start_date: window.start_date, end_date: today).returns([ 1, nil ])
     family.stubs(:benchmark_security).returns(@security)
     price "2026-12-16", 80, currency: "EUR"
-    ExchangeRate.stubs(:provider).returns(mock("provider"))
+    ExchangeRate.stubs(:configured_provider).returns(mock("provider"))
     ExchangeRate.expects(:import_provider_rates).with(from: "EUR", to: "USD", start_date: window.start_date, end_date: today)
 
     Portfolio::Benchmark.import_prices!(family, today: today)

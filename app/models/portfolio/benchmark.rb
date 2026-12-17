@@ -84,7 +84,9 @@ class Portfolio::Benchmark
     price_currency = security.prices.order(date: :desc).pick(:currency)
     target = family.currency
     return if price_currency.blank? || target.blank? || price_currency == target
-    return unless ExchangeRate.provider
+    # configured_provider, not provider: a misnamed provider in the settings
+    # raises there, and the job would fail after fetching the prices.
+    return unless ExchangeRate.configured_provider
 
     ExchangeRate.import_provider_rates(from: price_currency, to: target, start_date: window.start_date, end_date: window.end_date)
   end

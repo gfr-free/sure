@@ -31,7 +31,9 @@ class Portfolios::BenchmarksController < ApplicationController
     end
 
     # The value the securities combobox submits ("TICKER|MIC|provider"),
-    # resolved as the trade form resolves it. A cash position is not an index.
+    # resolved as the trade form resolves it. A cash position is not an index,
+    # and an offline security has no prices to draw: the resolver falls back
+    # to one for a ticker no provider found, so that counts as not found.
     def resolve_security
       parsed = Security.parse_combobox_id(params.dig(:benchmark, :ticker))
       return nil if parsed[:ticker].blank?
@@ -43,6 +45,6 @@ class Portfolios::BenchmarksController < ApplicationController
         price_provider: parsed[:price_provider]
       ).resolve
 
-      security unless security.nil? || security.cash?
+      security unless security.nil? || security.cash? || security.offline?
     end
 end

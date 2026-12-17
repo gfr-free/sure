@@ -155,8 +155,7 @@ class EncryptionVerificationTest < ActiveSupport::TestCase
     assert result
 
     # Should not be able to claim again (destroyed)
-    result2 = InviteCode.claim!(token)
-    assert_nil result2
+    assert_not InviteCode.claim!(token)
   end
 
   test "invite code case-insensitive lookup works" do

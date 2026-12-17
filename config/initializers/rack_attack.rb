@@ -119,6 +119,15 @@ class Rack::Attack
     credential_guess_email.call(request) if request.post? && credential_guess_path.call(request, "/password_reset")
   end
 
+  # Signup checks an invite code against stored codes, so it is a guessing
+  # surface too. No email discriminator: every guess may use a new address.
+  throttle("signups/ip", limit: 10, period: 1.minute) do |request|
+    if request.post? && (credential_guess_path.call(request, "/registration") ||
+                         credential_guess_path.call(request, "/api/v1/auth/signup"))
+      request.ip
+    end
+  end
+
   throttle("oidc_account_link/ip", limit: 10, period: 1.minute) do |request|
     request.ip if request.post? && credential_guess_path.call(request, "/oidc_account/create_link")
   end

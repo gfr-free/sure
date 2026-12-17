@@ -40,6 +40,7 @@ class RackAttackTest < ActionDispatch::IntegrationTest
       api_login/ip api_login/email
       api_sso_link/ip api_sso_link/email
       password_change/ip password_change/user
+      signups/ip
     ].each do |name|
       assert_includes throttles, name, "#{name} should have rate limiting configured"
     end
@@ -80,6 +81,16 @@ class RackAttackTest < ActionDispatch::IntegrationTest
 
     no_session_request = throttle_request("/mfa/verify", method: "POST")
     assert_nil user_block.call(no_session_request)
+  end
+
+  test "signup throttle covers web and mobile signup by ip" do
+    block = Rack::Attack.throttles["signups/ip"].block
+
+    assert_equal "203.0.113.5", block.call(throttle_request("/registration", method: "POST"))
+    assert_equal "203.0.113.5", block.call(throttle_request("/registration.json", method: "POST"))
+    assert_equal "203.0.113.5", block.call(throttle_request("/api/v1/auth/signup", method: "POST"))
+    assert_nil block.call(throttle_request("/registration/new", method: "GET"))
+    assert_nil block.call(throttle_request("/registration", method: "GET"))
   end
 
   test "api login and sso-link throttles match their own paths only" do

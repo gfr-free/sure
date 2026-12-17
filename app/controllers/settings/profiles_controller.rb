@@ -4,7 +4,7 @@ class Settings::ProfilesController < ApplicationController
   def show
     @user = Current.user
     @users = Current.family.users.order(:created_at)
-    @pending_invitations = Current.family.invitations.pending
+    @pending_invitations = Current.family.invitations.acceptable
     @breadcrumbs = [
       [ t("breadcrumbs.home"), root_path ],
       [ t("breadcrumbs.profile"), nil ]

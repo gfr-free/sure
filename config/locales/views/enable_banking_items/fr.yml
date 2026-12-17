@@ -148,9 +148,7 @@ fr:
       subtype_messages:
         credit_card: Les cartes de crédit seront automatiquement configurées comme comptes de carte de crédit.
         other_asset: Les autres actifs seront configurés comme actifs généraux.
-      sync_start_date_help:
-        Sélectionnez jusqu'où vous souhaitez synchroniser l'historique
-        des transactions. Maximum 2 ans d'historique disponible.
+      sync_start_date_help: "Facultatif. Laissez vide pour importer tout l'historique que votre banque fournit ; la profondeur dépend de la banque. Si vous choisissez une date, les transactions antérieures ne sont pas importées."
       sync_start_date_label: "Commencez à synchroniser les transactions à partir de :"
       title: Configurer vos comptes Enable Banking
     update:

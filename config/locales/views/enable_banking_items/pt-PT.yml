@@ -68,7 +68,7 @@ pt-PT:
       choose_account_type: "Escolha o tipo de conta correto para cada conta Enable Banking:"
       historical_data_range: "Intervalo de dados históricos:"
       sync_start_date_label: "Iniciar a sincronização de transações a partir de:"
-      sync_start_date_help: Selecione até onde quer recuar no histórico de transações. Estão disponíveis no máximo 2 anos de histórico.
+      sync_start_date_help: "Opcional. Deixe em branco para importar todo o histórico que o seu banco disponibiliza; até onde recua depende do banco. Se escolher uma data, as transações anteriores a essa data não são importadas."
       account_type_label: "Tipo de conta:"
       balance: Saldo
       create_accounts: Criar contas

@@ -68,7 +68,7 @@ nl:
       choose_account_type: "Kies het juiste accounttype voor elk Enable Banking-account:"
       historical_data_range: "Periode historische gegevens:"
       sync_start_date_label: "Transacties synchroniseren vanaf:"
-      sync_start_date_help: "Selecteer hoe ver terug u de transactiegeschiedenis wilt synchroniseren. Er is maximaal 2 jaar geschiedenis beschikbaar."
+      sync_start_date_help: "Optioneel. Laat leeg om zoveel geschiedenis te importeren als uw bank aanbiedt; hoe ver dat teruggaat, hangt af van de bank. Als u een datum kiest, worden transacties van vóór die datum niet geïmporteerd."
       account_type_label: "Accounttype:"
       balance: "Saldo"
       create_accounts: "Accounts aanmaken"

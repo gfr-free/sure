@@ -18,6 +18,18 @@ class SavedFilterTest < ActiveSupport::TestCase
     assert_equal({ "search" => "coffee", "categories" => [ "Food & Drink" ] }, filters)
   end
 
+  test "keeps the account scope of a drill-down" do
+    filters = SavedFilter.filters_from("account_ids" => [ "a1", "b2" ], "active_accounts_only" => "false", "types" => [ "expense" ])
+
+    assert_equal({ "account_ids" => [ "a1", "b2" ], "active_accounts_only" => "false", "types" => [ "expense" ] }, filters)
+
+    saved = @user.saved_filters.create!(name: "Drill-down", filters: filters)
+    query, ignored = saved.query_for(:account)
+    assert_equal({ "types" => [ "expense" ] }, query)
+    assert_equal %w[account_ids active_accounts_only], ignored.sort
+    assert_empty saved.query_for(:transactions).last
+  end
+
   test "names are unique per user regardless of case" do
     @user.saved_filters.create!(name: "Groceries", filters: { "search" => "market" })
     duplicate = @user.saved_filters.new(name: "groceries", filters: { "search" => "shop" })

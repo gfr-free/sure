@@ -10,16 +10,21 @@ class SavedFilter < ApplicationRecord
   RELATIVE_DATE_RANGES = %w[current_month last_month last_30_days last_90_days current_year].freeze
   DATE_RANGES = (%w[none fixed] + RELATIVE_DATE_RANGES).freeze
 
-  SCALAR_KEYS = %w[search amount amount_operator start_date end_date].freeze
-  ARRAY_KEYS = %w[accounts categories merchants types tags status ai_status attachment_status reconcile_status].freeze
+  SCALAR_KEYS = %w[search amount amount_operator start_date end_date active_accounts_only].freeze
+  ARRAY_KEYS = %w[accounts account_ids categories merchants types tags status ai_status attachment_status reconcile_status].freeze
 
+  # account_ids and active_accounts_only come from drill-down links (dashboard,
+  # insights) and have no control in the filter menu, but they scope the search,
+  # so a saved drill-down keeps them.
+  #
   # The filters each page's search accepts. Others are left out when a saved
   # filter is applied there (the account page is one account; the merchant
   # page is one merchant).
+  PAGE_SCALAR_KEYS = %w[search amount amount_operator start_date end_date].freeze
   PAGE_KEYS = {
     transactions: SCALAR_KEYS + ARRAY_KEYS,
-    account: SCALAR_KEYS + %w[categories merchants types tags status reconcile_status],
-    merchant: SCALAR_KEYS + %w[accounts categories tags types status]
+    account: PAGE_SCALAR_KEYS + %w[categories merchants types tags status reconcile_status],
+    merchant: PAGE_SCALAR_KEYS + %w[accounts categories tags types status]
   }.freeze
 
   belongs_to :user

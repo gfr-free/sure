@@ -87,6 +87,22 @@ class SavedFiltersControllerTest < ActionDispatch::IntegrationTest
     assert_equal "stream", @saved_filter.reload.filters["search"]
   end
 
+  test "a failed edit keeps the replacement ticked and does not show it as stored" do
+    @user.saved_filters.create!(name: "Taken", filters: { "search" => "x" })
+
+    patch saved_filter_url(@saved_filter), params: {
+      saved_filter: { name: "Taken", date_range: "none" },
+      q: { search: "video" },
+      replace_filters: "1"
+    }
+
+    assert_response :unprocessable_entity
+    assert_select "input[type=checkbox][name=replace_filters][checked]"
+    assert_select "input[type=hidden][name=?][value=?]", "q[search]", "video"
+    assert_select "li", text: /stream/
+    assert_equal "stream", @saved_filter.reload.filters["search"]
+  end
+
   test "destroys a saved filter" do
     assert_difference -> { SavedFilter.count }, -1 do
       delete saved_filter_url(@saved_filter)

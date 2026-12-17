@@ -5,6 +5,8 @@ class SavedFiltersController < ApplicationController
 
   FILTER_LABEL_KEYS = {
     "accounts" => "account",
+    "account_ids" => "account",
+    "active_accounts_only" => "account",
     "categories" => "category",
     "merchants" => "merchant",
     "tags" => "tag",

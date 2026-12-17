@@ -252,6 +252,17 @@ module ApplicationHelper
     [ nil, min_precision ]
   end
 
+  # A number as plain decimal text ("0.000063", not Float#to_s's "6.3e-05"),
+  # for a money field that shows a value as given (an exchange rate). Text
+  # that is not a number is returned unchanged, so an invalid entry is shown
+  # as typed.
+  def plain_decimal_text(value)
+    return value.to_s unless value.is_a?(Numeric)
+    return "" unless value.to_f.finite?
+
+    BigDecimal(value.to_s).to_s("F").delete_suffix(".0")
+  end
+
   # The decimals a money field shows: the caller's precision when given, else
   # its currency's, raised to min_precision (a saved amount's decimals, kept
   # whatever currency the field follows). money_field_controller applies the

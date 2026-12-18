@@ -1,0 +1,30 @@
+---
+de:
+  settings:
+    account_groups:
+      edit:
+        title: Gruppe umbenennen
+        submit: Umbenennen
+        hint:
+          one: Der neue Name gilt für 1 Konto. Ein Name, den schon eine andere Gruppe nutzt, führt beide Gruppen zusammen.
+          other: Der neue Name gilt für %{count} Konten. Ein Name, den schon eine andere Gruppe nutzt, führt beide Gruppen zusammen.
+        locked_hint:
+          one: 1 Konto, das ohne Vollzugriff mit dir geteilt ist, behält den bisherigen Namen.
+          other: "%{count} Konten, die ohne Vollzugriff mit dir geteilt sind, behalten den bisherigen Namen."
+      update:
+        success: Gruppe in „%{name}“ umbenannt.
+      destroy:
+        success: Gruppe „%{name}“ aufgelöst.
+      list:
+        title: "Werte für %{label}"
+        description: Benenne eine Gruppe um oder löse sie für alle ihre Konten auf einmal auf.
+        empty: Noch kein Konto hat in diesem Feld einen Wert.
+        accounts:
+          one: 1 Konto
+          other: "%{count} Konten"
+        rename: Umbenennen
+        dissolve: Auflösen
+        dissolve_confirm_title: „%{name}“ auflösen?
+        dissolve_confirm_body:
+          one: Das Feld wird bei 1 Konto geleert, es erscheint dann unter „Ohne Angabe“. Das Konto selbst bleibt unverändert.
+          other: Das Feld wird bei %{count} Konten geleert, sie erscheinen dann unter „Ohne Angabe“. Die Konten selbst bleiben unverändert.

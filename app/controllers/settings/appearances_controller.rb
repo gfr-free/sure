@@ -4,6 +4,7 @@ class Settings::AppearancesController < ApplicationController
   # Renders the user's appearance settings page (the form for #update).
   def show
     @user = Current.user
+    @custom_account_groups = preview_features_enabled? ? AccountCustomGroup.all_for(@user) : []
   end
 
   # Updates the submitted Appearance preferences under a pessimistic

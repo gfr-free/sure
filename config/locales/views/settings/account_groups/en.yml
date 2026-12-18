@@ -1,0 +1,30 @@
+---
+en:
+  settings:
+    account_groups:
+      edit:
+        title: Rename group
+        submit: Rename
+        hint:
+          one: The new name applies to 1 account. A name that another group already uses merges the two groups.
+          other: The new name applies to %{count} accounts. A name that another group already uses merges the two groups.
+        locked_hint:
+          one: 1 account shared with you without full access keeps the current name.
+          other: "%{count} accounts shared with you without full access keep the current name."
+      update:
+        success: Group renamed to "%{name}".
+      destroy:
+        success: Group "%{name}" dissolved.
+      list:
+        title: "%{label} values"
+        description: Rename a group or dissolve it for all of its accounts at once.
+        empty: No account has a value in this field yet.
+        accounts:
+          one: 1 account
+          other: "%{count} accounts"
+        rename: Rename
+        dissolve: Dissolve
+        dissolve_confirm_title: Dissolve "%{name}"?
+        dissolve_confirm_body:
+          one: The field is cleared on 1 account, which then appears under "Not set". The account itself stays unchanged.
+          other: The field is cleared on %{count} accounts, which then appear under "Not set". The accounts themselves stay unchanged.

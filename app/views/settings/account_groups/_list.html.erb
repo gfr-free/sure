@@ -1,0 +1,43 @@
+<%# locals: (groups:) %>
+
+<%# The user's custom groups, each renamed or dissolved for all its accounts
+    at once. %>
+<div class="p-3 space-y-2 border-t border-primary">
+  <div class="text-sm space-y-1">
+    <p class="text-primary font-medium"><%= t(".title", label: Current.user.custom_account_group_label) %></p>
+    <p class="text-secondary"><%= t(".description") %></p>
+  </div>
+  <% if groups.any? %>
+    <div class="bg-container rounded-lg shadow-border-xs overflow-hidden">
+      <% groups.each_with_index do |group, index| %>
+        <%= render "shared/ruler" if index.positive? %>
+        <div id="account_group_<%= group.token %>" class="flex items-center justify-between gap-2 px-4 py-3">
+          <div class="min-w-0">
+            <p class="text-sm text-primary truncate"><%= group.name %></p>
+            <p class="text-xs text-secondary"><%= t(".accounts", count: group.accounts.size) %></p>
+          </div>
+          <% if group.editable? %>
+            <%= render DS::Menu.new do |menu| %>
+              <% menu.with_item(variant: "link", text: t(".rename"), href: edit_settings_account_group_path(group), icon: "pencil", frame: :modal) %>
+              <% menu.with_item(
+                variant: "button",
+                text: t(".dissolve"),
+                href: settings_account_group_path(group),
+                icon: "ungroup",
+                method: :delete,
+                confirm: CustomConfirm.new(
+                  destructive: true,
+                  title: t(".dissolve_confirm_title", name: group.name),
+                  body: t(".dissolve_confirm_body", count: group.editable_accounts.size),
+                  btn_text: t(".dissolve")
+                )
+              ) %>
+            <% end %>
+          <% end %>
+        </div>
+      <% end %>
+    </div>
+  <% else %>
+    <p class="text-xs text-secondary"><%= t(".empty") %></p>
+  <% end %>
+</div>

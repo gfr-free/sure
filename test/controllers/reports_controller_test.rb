@@ -640,7 +640,7 @@ class ReportsControllerTest < ActionDispatch::IntegrationTest
       travel Setting.page_cache_cooldown + 1.minute do
         @family.entries.first.touch
         assert_enqueued_with(job: RebuildReportJob,
-          args: [ @user, { filter_account_id: accounts(:depository).id, period_type: "ytd", sort_by: "count" }, "en" ]) do
+          args: [ @user, { period_type: "ytd", q: { "account_ids" => [ accounts(:depository).id ] }, sort_by: "count" }, "en" ]) do
           get reports_path(period_type: :ytd, sort_by: "count", filter_account_id: accounts(:depository).id)
         end
       end
@@ -1029,7 +1029,7 @@ class ReportsControllerTest < ActionDispatch::IntegrationTest
 
     assert_response :ok
     [ Date.new(2024, 1, 1), Date.new(2024, 2, 1), Date.new(2024, 3, 1) ].each do |month|
-      href = reports_path(period_type: :monthly, start_date: month, end_date: month.end_of_month, filter_tag_ids: [ tag.id ])
+      href = reports_path(period_type: :monthly, start_date: month, end_date: month.end_of_month, q: { tags: [ tag.name ] })
       assert_select "[data-section-key=trends_insights] a[href=?][data-turbo-frame=_top]", href, text: month.strftime("%b %Y")
     end
   end
@@ -2168,16 +2168,16 @@ class ReportsControllerTest < ActionDispatch::IntegrationTest
     assert_equal 40.0, series["values"].sole["value"]
   end
 
-  test "the category trend header shows the active tags" do
+  test "the category trend header says the report filter applies to it" do
     category = @family.categories.create!(name: "Trend header", color: "#141414")
     tag = @family.tags.create!(name: "Trend header tag")
 
     enable_preview!
-    get reports_path(period_type: :monthly, filter_tag_ids: [ tag.id ],
+    get reports_path(period_type: :monthly, q: { tags: [ tag.name ] },
                      trend_category_ids: [ category.id ])
 
     assert_response :ok
-    assert_select "[data-testid='category-trend-tags']", text: /#{Regexp.escape(tag.name)}/
+    assert_select "[data-testid='category-trend-filtered']", text: I18n.t("reports.trends.category_trend.filtered")
   end
 
   test "the category trend Apply keeps the tag filter" do
@@ -2194,28 +2194,28 @@ class ReportsControllerTest < ActionDispatch::IntegrationTest
     end
 
     assert form, "the category filter form must render"
-    assert form.at_css("input[type=hidden][name='filter_tag_ids[]'][value='#{tag.id}']"),
+    assert form.at_css("input[type=hidden][name='q[tags][]'][value='#{tag.name}']"),
            "the category filter Apply drops the tag filter"
   end
 
-  test "the tag filter Apply keeps the trend selection and granularity" do
+  test "the filter menu's Apply keeps the period, trend selection and granularity" do
     category = @family.categories.create!(name: "Trend tag filter", color: "#161616")
     tag = @family.tags.create!(name: "Trend tag filter tag")
 
     enable_preview!
-    get reports_path(period_type: :monthly, filter_tag_ids: [ tag.id ],
+    get reports_path(period_type: :monthly, start_date: "2024-01-01", end_date: "2024-01-31", q: { tags: [ tag.name ] },
                      trend_category_ids: [ category.id ], trend_granularity: "year")
 
     assert_response :ok
-    form = css_select("form[action='#{reports_path}']").find do |node|
-      node.at_css("input[type=checkbox][name='filter_tag_ids[]']")
-    end
+    form = css_select("form#reports-filter-form").first
 
-    assert form, "the tag filter form must render"
+    assert form, "the filter form must render"
+    assert form.at_css("input[type=hidden][name='start_date'][value='2024-01-01']"), "the filter Apply drops the month"
+    assert form.at_css("input[type=hidden][name='q[tags][]'][value='#{tag.name}']"), "the filter keeps the tag before the menu loads"
     assert form.at_css("input[type=hidden][name='trend_category_ids[]'][value='#{category.id}']"),
-           "the tag filter Apply drops the trend selection"
+           "the filter Apply drops the trend selection"
     assert form.at_css("input[type=hidden][name='trend_granularity'][value='year']"),
-           "the tag filter Apply drops the trend granularity"
+           "the filter Apply drops the trend granularity"
   end
 
   test "period links keep the trend selection and granularity" do
@@ -2369,7 +2369,7 @@ class ReportsControllerTest < ActionDispatch::IntegrationTest
     get google_sheets_instructions_reports_url(period_type: :monthly, filter_tag_ids: [ tag.id ])
 
     assert_response :success
-    assert_includes CGI.unescapeHTML(@response.body), export_transactions_reports_url(period_type: :monthly, filter_tag_ids: [ tag.id ], format: :csv)
+    assert_includes CGI.unescapeHTML(@response.body), export_transactions_reports_url(period_type: :monthly, q: { tags: [ tag.name ] }, format: :csv)
   end
 
   test "the tag filter limits the summary, trends and breakdown to transactions with any of the tags" do
@@ -2424,20 +2424,18 @@ class ReportsControllerTest < ActionDispatch::IntegrationTest
 
     assert_response :ok
     assert_equal "$1,100.00", summary_value(I18n.t("reports.summary.total_expenses"))
-    assert_select "button", text: I18n.t("reports.index.tag_filter.all")
-    assert_select "input[name='filter_tag_ids[]'][checked]", count: 0
+    assert_select "#reports-filter-badges", count: 0
   end
 
-  test "the tag filter lists the family's tags and checks the selected ones" do
+  test "the filter menu lists the family's tags and checks the selected ones" do
     travel, work, other = seed_tagged_month
 
-    get reports_path(period_type: :monthly, filter_tag_ids: [ travel.id, work.id ])
+    get filters_reports_path(period_type: :monthly, q: { tags: [ travel.name, work.name ] })
 
     assert_response :ok
-    assert_select "button", text: I18n.t("reports.index.tag_filter.selected", count: 2)
-    assert_select "input[name='filter_tag_ids[]'][value=?][checked]", travel.id
-    assert_select "input[name='filter_tag_ids[]'][value=?][checked]", work.id
-    assert_select "input[name='filter_tag_ids[]'][value=?]:not([checked])", other.id
+    assert_select "input[name='q[tags][]'][value=?][checked]", travel.name
+    assert_select "input[name='q[tags][]'][value=?][checked]", work.name
+    assert_select "input[name='q[tags][]'][value=?]:not([checked])", other.name
   end
 
   test "period controls keep the tag filter" do
@@ -2447,16 +2445,156 @@ class ReportsControllerTest < ActionDispatch::IntegrationTest
                      filter_tag_ids: [ travel.id ])
 
     assert_response :ok
-    report_links = css_select("a[href^='/reports?']").map { |link| link["href"] }
+    # Refresh repeats the URL as it came, old parameter names included.
+    report_links = css_select("a[href^='/reports?']").map { |link| link["href"] }.reject { |href| href.include?("refresh=1") }
     assert_operator report_links.size, :>, 5
-    report_links.each { |href| assert_includes CGI.unescape(href), "filter_tag_ids[]=#{travel.id}", href }
+    report_links.each { |href| assert_includes CGI.unescape(href), "q[tags][]=#{travel.name}", href }
 
     get reports_path(period_type: :custom, filter_tag_ids: [ travel.id ])
 
     assert_select "form[action='#{reports_path}'] input[type=date][name=start_date]" do |inputs|
       form = inputs.first.ancestors("form").first
-      assert form.at_css("input[type=hidden][name='filter_tag_ids[]'][value='#{travel.id}']"), "custom range form drops the tag filter"
+      assert form.at_css("input[type=hidden][name='q[tags][]'][value='#{travel.name}']"), "custom range form drops the tag filter"
     end
+  end
+
+  test "the account filter limits the summary and breakdown to those accounts" do
+    seed_tagged_month
+    create_transaction(account: accounts(:credit_card), date: TAGGED_MONTH + 9.days, name: "Card spend", amount: 70)
+
+    get reports_path(period_type: :monthly, start_date: TAGGED_MONTH, end_date: TAGGED_MONTH.end_of_month,
+                     q: { accounts: [ accounts(:credit_card).name ] })
+
+    assert_response :ok
+    assert_equal "$70.00", summary_value(I18n.t("reports.summary.total_expenses"))
+    assert_equal "$0.00", summary_value(I18n.t("reports.summary.total_income"))
+    breakdown = css_select("[data-section-key=transactions_breakdown]").text.squish
+    assert_includes breakdown, "#{I18n.t("reports.transactions_breakdown.table.expense")}: $70.00"
+  end
+
+  test "the category filter matches a parent category's subcategories by name" do
+    parent = @family.categories.create!(name: "Travel costs", color: "#101010")
+    child = @family.categories.create!(name: "Flights", color: "#111111", parent: parent)
+    date = TAGGED_MONTH + 3.days
+    create_transaction(date: date, name: "Hotel", amount: 30, category: parent)
+    create_transaction(date: date, name: "Flight", amount: 200, category: child)
+    create_transaction(date: date, name: "Groceries", amount: 90)
+
+    get reports_path(period_type: :monthly, start_date: TAGGED_MONTH, end_date: TAGGED_MONTH.end_of_month,
+                     q: { categories: [ parent.name ] })
+
+    assert_response :ok
+    assert_equal "$230.00", summary_value(I18n.t("reports.summary.total_expenses"))
+  end
+
+  test "the merchant filter limits the report to that merchant's transactions" do
+    merchant = @family.merchants.create!(name: "Corner Shop")
+    date = TAGGED_MONTH + 4.days
+    create_transaction(date: date, name: "Milk", amount: 12, merchant: merchant)
+    create_transaction(date: date, name: "Elsewhere", amount: 88)
+
+    get reports_path(period_type: :monthly, start_date: TAGGED_MONTH, end_date: TAGGED_MONTH.end_of_month,
+                     q: { merchants: [ merchant.name ] })
+
+    assert_response :ok
+    assert_equal "$12.00", summary_value(I18n.t("reports.summary.total_expenses"))
+    assert_select "[data-section-key=trends_insights] tbody tr", count: 1 do
+      assert_select "td", text: "$12.00"
+    end
+  end
+
+  test "filters are shown as badges that each remove one value" do
+    travel, work, = seed_tagged_month
+
+    get reports_path(period_type: :monthly, start_date: TAGGED_MONTH, end_date: TAGGED_MONTH.end_of_month,
+                     q: { tags: [ travel.name, work.name ] })
+
+    assert_select "#reports-filter-badges li", count: 2
+
+    delete clear_filter_reports_path(param_key: "tags", param_value: travel.name, period_type: "monthly",
+                                     start_date: TAGGED_MONTH, end_date: TAGGED_MONTH.end_of_month,
+                                     q: { tags: [ travel.name, work.name ] })
+
+    assert_redirected_to reports_path(period_type: "monthly", start_date: TAGGED_MONTH, end_date: TAGGED_MONTH.end_of_month,
+                                      q: { tags: [ work.name ] })
+  end
+
+  test "a badge's remove link carries only the report's own parameters" do
+    travel, = seed_tagged_month
+
+    # A raw query string: a path helper would read script_name as its own option.
+    get "/reports?#{{ period_type: "monthly", q: { tags: [ travel.name ] }, script_name: "https://evil.example" }.to_query}"
+
+    assert_response :ok
+    action = css_select("#reports-filter-badges form").first["action"]
+    assert action.start_with?("/reports/clear_filter?"), action
+    refute_includes action, "evil"
+  end
+
+  test "removing the last filter value leaves no filter, old parameters included" do
+    travel, = seed_tagged_month
+
+    delete clear_filter_reports_path(param_key: "tags", param_value: travel.name, period_type: "monthly",
+                                     filter_tag_ids: [ travel.id ])
+
+    assert_redirected_to reports_path(period_type: "monthly")
+  end
+
+  test "the filter menu offers only the filters a report can apply" do
+    get filters_reports_path(period_type: :monthly)
+
+    assert_response :ok
+    %w[account_filter category_filter merchant_filter tag_filter].each do |key|
+      assert_select "button[data-id=?]", key
+    end
+    %w[date_filter type_filter status_filter amount_filter ai_filter attachment_filter].each do |key|
+      assert_select "button[data-id=?]", key, count: 0
+    end
+  end
+
+  test "balance sections say a category, merchant or tag filter does not apply to them" do
+    seed_tagged_month
+
+    get reports_path(period_type: :monthly, start_date: TAGGED_MONTH, end_date: TAGGED_MONTH.end_of_month,
+                     q: { tags: [ "Travel" ] })
+
+    assert_select "[data-section-key=net_worth] [data-testid=report-filter-scope-note]", count: 1
+
+    get reports_path(period_type: :monthly, start_date: TAGGED_MONTH, end_date: TAGGED_MONTH.end_of_month,
+                     q: { accounts: [ accounts(:depository).name ] })
+
+    assert_select "[data-testid=report-filter-scope-note]", count: 0
+  end
+
+  test "the account filter narrows net worth to those accounts" do
+    get reports_path(period_type: :monthly, q: { accounts: [ accounts(:depository).name ] })
+
+    assert_response :ok
+    net_worth = css_select("[data-section-key=net_worth]").text.squish
+    expected = Money.new(accounts(:depository).balance, @family.currency).format
+    assert_includes net_worth, expected
+  end
+
+  test "a filtered report shows no budget figure" do
+    seed_tagged_month
+
+    get reports_path(period_type: :monthly, q: { tags: [ "Travel" ] })
+
+    assert_response :ok
+    assert_select "[data-testid=budget-filtered]", text: I18n.t("reports.summary.budget_filtered")
+  end
+
+  test "the saved filters menu offers to save the report's filter and period" do
+    travel, = seed_tagged_month
+
+    get reports_path(period_type: :monthly, q: { tags: [ travel.name ] })
+
+    new_link = css_select("[data-testid=saved-filters-menu] a").find { |a| a.text.include?(I18n.t("saved_filters.menu.save_current")) }
+    assert new_link, "the save link must render"
+    query = Rack::Utils.parse_nested_query(URI(new_link["href"]).query)
+    assert_equal [ travel.name ], query.dig("q", "tags")
+    assert_equal "current_month", query["date_range"]
+    assert_equal Date.current.beginning_of_month.iso8601, query.dig("q", "start_date")
   end
 
   test "breakdown rows link to transactions filtered by category and the selected tags" do

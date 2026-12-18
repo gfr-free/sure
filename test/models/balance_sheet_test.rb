@@ -17,6 +17,18 @@ class BalanceSheetTest < ActiveSupport::TestCase
     assert_equal 1000 + 5000, BalanceSheet.new(@family).assets.total
   end
 
+  test "account_ids narrows assets and liabilities to those accounts" do
+    checking = create_account(balance: 1000, accountable: Depository.new)
+    create_account(balance: 5000, accountable: OtherAsset.new)
+    card = create_account(balance: 300, accountable: CreditCard.new)
+
+    sheet = BalanceSheet.new(@family, account_ids: [ checking.id, card.id ])
+
+    assert_equal 1000, sheet.assets.total
+    assert_equal 300, sheet.liabilities.total
+    assert_equal 700, sheet.net_worth
+  end
+
   test "calculates total liabilities" do
     assert_equal 0, BalanceSheet.new(@family).liabilities.total
 

@@ -1,0 +1,10 @@
+<%= turbo_frame_tag "reports-filters" do %>
+  <%# fields (not form_with): this frame lives inside the report's filter
+      form, and its inputs submit with that form. %>
+  <%= fields :q do |form| %>
+    <%= render "transactions/searches/menu",
+          form: form,
+          exclude: reports_excluded_filters,
+          clear_filters_path: report_view_path(q: nil) %>
+  <% end %>
+<% end %>

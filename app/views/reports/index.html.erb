@@ -39,42 +39,66 @@
         <% end %>
       <% end %>
 
-      <% if @tags.any? %>
-        <%= render layout: "pages/dashboard/filter_popover", locals: {
-              button_text: @filter_tags.empty? ? t("reports.index.tag_filter.all") : t("reports.index.tag_filter.selected", count: @filter_tags.size),
-              search_label: t("reports.index.tag_filter.search"),
-              apply_text: t("reports.index.tag_filter.apply"),
-              hidden_fields: {
-                period_type: @period_type,
-                start_date: @start_date,
-                end_date: @end_date,
-                trend_category_ids: @category_selection.selected_values.presence,
-                trend_granularity: trend_granularity_param
-              }.compact,
-              url: reports_path,
-              form_data: { turbo_action: "advance" }
-            } do %>
-          <% @tags.each do |tag| %>
-            <%= render layout: "pages/dashboard/filter_popover_option", locals: {
-                  name: "filter_tag_ids[]",
-                  value: tag.id,
-                  checked: @filter_tags.include?(tag),
-                  filter_name: tag.name
-                } do %>
-              <%= render "tags/badge", tag: tag %>
+      <div class="flex items-center gap-2">
+        <%= form_with url: reports_path, scope: :q, method: :get, id: "reports-filter-form", data: { turbo_action: "advance" } do |form| %>
+          <%# The report's other parameters go along, so applying a filter keeps the period and the trend selection. %>
+          <% report_view_fields.each do |name, value| %>
+            <%= hidden_field_tag name, value, id: nil %>
+          <% end %>
+          <% @category_selection.selected_values.each do |value| %>
+            <%= hidden_field_tag "trend_category_ids[]", value, id: nil %>
+          <% end %>
+
+          <%= render DS::Popover.new(variant: "button", no_padding: true) do |popover| %>
+            <% popover.with_button(
+              id: "reports-filters-button",
+              type: "button",
+              text: t("reports.index.filter"),
+              variant: "outline",
+              icon: "list-filter"
+            ) %>
+
+            <% popover.with_custom_content do %>
+              <%= turbo_frame_tag "reports-filters", src: filters_reports_path(q: @q, **report_view_fields), loading: :lazy,
+                    data: { action: "turbo:frame-load->DS--popover#focusFirstElement" } do %>
+                <%# Keeps the active filters in a submit before the menu loads; the menu's inputs replace these. %>
+                <% reports_filter_fields.each do |name, values| %>
+                  <% values.each do |value| %>
+                    <%= hidden_field_tag "#{name}[]", value, id: nil %>
+                  <% end %>
+                <% end %>
+                <%= render "transactions/searches/menu_loading" %>
+              <% end %>
             <% end %>
           <% end %>
         <% end %>
-      <% end %>
+
+        <%= render "saved_filters/menu",
+              q: @q.merge(@period_type == :all_time ? {} : { "start_date" => @start_date.iso8601, "end_date" => @end_date.iso8601 }),
+              return_to: report_view_path,
+              apply_params: { page: "reports", period_type: @period_type, start_date: @start_date, end_date: @end_date },
+              new_params: { date_range: saved_filter_date_range_for_report(@period_type, @start_date) } %>
+      </div>
     </div>
+
+    <% if (badges = reports_filter_badges).any? %>
+      <ul id="reports-filter-badges" class="flex items-center flex-wrap gap-2">
+        <% badges.each do |param_key, param_value| %>
+          <%= render "transactions/searches/filters/badge",
+                param_key: param_key,
+                param_value: param_value,
+                clear_filter_path: report_clear_filter_path(param_key, param_value) %>
+        <% end %>
+      </ul>
+    <% end %>
 
     <%# Custom Date Range Picker (only shown when custom is selected) %>
     <% if @period_type == :custom %>
       <%= form_with url: reports_path, method: :get, data: { controller: "auto-submit-form" }, class: "flex items-center gap-3 bg-surface-inset p-3 rounded-lg" do |f| %>
         <%= f.hidden_field :period_type, value: :custom %>
-        <% reports_filter_params.each do |key, values| %>
-          <% Array(values).each do |value| %>
-            <%= hidden_field_tag "#{key}[]", value, id: nil %>
+        <% reports_filter_fields.each do |name, values| %>
+          <% values.each do |value| %>
+            <%= hidden_field_tag "#{name}[]", value, id: nil %>
           <% end %>
         <% end %>
         <% @category_selection.selected_values.each do |value| %>

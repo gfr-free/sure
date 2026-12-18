@@ -5,16 +5,19 @@ class BalanceSheet
 
   attr_reader :family, :user
 
-  def initialize(family, user: nil)
+  # `account_ids:` narrows the sheet to those accounts, as the Reports
+  # account filter does; nil keeps every account the member sees.
+  def initialize(family, user: nil, account_ids: nil)
     @family = family
     @user = user || Current.user
+    @account_ids = account_ids&.map(&:to_s)&.to_set
   end
 
   def assets
     @assets ||= ClassificationGroup.new(
       classification: "asset",
       currency: family.currency,
-      accounts: sorted(account_totals.asset_accounts)
+      accounts: sorted(narrowed(account_totals.asset_accounts))
     )
   end
 
@@ -22,7 +25,7 @@ class BalanceSheet
     @liabilities ||= ClassificationGroup.new(
       classification: "liability",
       currency: family.currency,
-      accounts: sorted(account_totals.liability_accounts)
+      accounts: sorted(narrowed(account_totals.liability_accounts))
     )
   end
 
@@ -86,7 +89,15 @@ class BalanceSheet
     end
 
     def net_worth_series_builder
-      @net_worth_series_builder ||= NetWorthSeriesBuilder.new(family, user: user)
+      @net_worth_series_builder ||= NetWorthSeriesBuilder.new(
+        family, user: user, accounts: (family.accounts.where(id: @account_ids.to_a) if @account_ids)
+      )
+    end
+
+    def narrowed(rows)
+      return rows unless @account_ids
+
+      rows.select { |row| @account_ids.include?(row.id.to_s) }
     end
 
     def sorted(accounts)

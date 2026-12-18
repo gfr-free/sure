@@ -4,9 +4,12 @@ class BalanceSheet::NetWorthBreakdownSeriesBuilder
   INTERVAL = "1 month"
   CACHE_VERSION = "v2"
 
-  def initialize(family, user: nil)
+  # `account_ids:` narrows the series to those of the member's accounts, as
+  # the Reports account filter does.
+  def initialize(family, user: nil, account_ids: nil)
     @family = family
     @user = user
+    @account_ids = account_ids
   end
 
   # Returns a chart payload where each monthly point carries the net worth
@@ -30,7 +33,7 @@ class BalanceSheet::NetWorthBreakdownSeriesBuilder
   end
 
   private
-    attr_reader :family, :user
+    attr_reader :family, :user, :account_ids
 
     def breakdown_value(value, previous, groups)
       point_groups = groups.map do |group|
@@ -118,7 +121,11 @@ class BalanceSheet::NetWorthBreakdownSeriesBuilder
     end
 
     def historical_accounts
-      @historical_accounts ||= BalanceSheet::HistoricalAccountScope.new(family, user: user).relation.to_a
+      @historical_accounts ||= begin
+        scope = BalanceSheet::HistoricalAccountScope.new(family, user: user).relation
+        scope = scope.where(id: account_ids) if account_ids
+        scope.to_a
+      end
     end
 
     def cache_key(period)
@@ -131,6 +138,7 @@ class BalanceSheet::NetWorthBreakdownSeriesBuilder
         ExchangeRate.updated_at_version,
         user&.id,
         shares_version,
+        accounts_digest,
         period.start_date,
         period.end_date
       ].compact.join("_")
@@ -139,5 +147,12 @@ class BalanceSheet::NetWorthBreakdownSeriesBuilder
         key,
         invalidate_on_data_updates: true
       )
+    end
+
+    # A narrowed series must not share a cache entry with the full one.
+    def accounts_digest
+      return nil unless account_ids
+
+      Digest::MD5.hexdigest(historical_accounts.map(&:id).sort.join(","))
     end
 end

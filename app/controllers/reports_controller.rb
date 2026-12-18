@@ -4,14 +4,19 @@ class ReportsController < ApplicationController
   SIGN_AGNOSTIC_EXPENSE_KINDS = %w[loan_payment investment_contribution].freeze
 
   # Bump when the body's markup changes, so a deploy never serves the old one.
-  REPORT_BODY_CACHE_VERSION = 7
+  REPORT_BODY_CACHE_VERSION = 8
   # Every parameter the body is built from, as a background rebuild repeats
-  # it and as part of the cache key: the period, the tag and entry filters,
-  # the breakdown's sort and the trend chart's selection.
+  # it and as part of the cache key: the period, the breakdown's entry
+  # filters, its sort and the trend chart's selection. The filter menu's
+  # `q` is added in its normalized form (see #report_filter).
   REPORT_BODY_PARAMS = %i[
-    period_type start_date end_date sort_by sort_direction filter_category_id filter_account_id
+    period_type start_date end_date sort_by sort_direction
     filter_amount_min filter_amount_max filter_date_start filter_date_end trend_granularity
   ].freeze
+  # Sections built from balances: they follow the account filter only.
+  BALANCE_SECTIONS = %w[net_worth investment_performance investment_flows].freeze
+  # The period tabs, as their links name them.
+  PERIOD_TYPES = %w[monthly quarterly ytd last_6_months last_12_months all_time custom].freeze
   # The views warmed after each sync, as their URLs carry them.
   WARMED_PERIOD_TYPES = %i[monthly quarterly ytd last_6_months all_time].freeze
 
@@ -20,7 +25,7 @@ class ReportsController < ApplicationController
   skip_authentication only: :export_transactions
   before_action :authenticate_for_export, only: :export_transactions
 
-  helper_method :filter_tags
+  helper_method :report_filter
 
   # The report body is served from PageCache: at once when a build exists, even
   # one from before the latest data (it is rebuilt in the background then), and
@@ -58,8 +63,7 @@ class ReportsController < ApplicationController
 
   # Builds and caches the report body for `user` outside a request, so a
   # background job can have it ready before anyone opens Reports. `query` is
-  # what the page's URL would carry (period_type, start_date, end_date,
-  # filter_tag_ids). Returns whether it had to build the body: one already
+  # what the page's URL would carry (period_type, start_date, end_date, q). Returns whether it had to build the body: one already
   # built from the current data is left alone.
   # `locale` is the one the cached build was made in, when a request chose it
   # (a ?locale= or the browser's language); without it the member's own applies.
@@ -146,7 +150,7 @@ class ReportsController < ApplicationController
       end_date: params[:end_date],
       sort_by: params[:sort_by],
       sort_direction: params[:sort_direction],
-      filter_tag_ids: filter_tags.map(&:id).presence
+      q: report_filter.to_params.presence
     }.compact
 
     # The CSV URL the instructions tell people to add their API key to
@@ -154,6 +158,22 @@ class ReportsController < ApplicationController
 
     # This action will render `app/views/reports/google_sheets_instructions.html.erb`
     # It will render *inside* the modal frame.
+  end
+
+  # The shared filter menu, loaded when its popover opens.
+  def filters
+    setup_report_period
+    render layout: false if turbo_frame_request?
+  end
+
+  # Removes one value from the filter, as a badge's x asks.
+  def clear_filter
+    q = report_filter.to_params
+    key = params[:param_key].to_s
+    q[key] = Array(q[key]) - [ params[:param_value].to_s ] if q.key?(key)
+
+    kept = params.slice(*REPORT_BODY_PARAMS, :trend_category_ids).permit(*REPORT_BODY_PARAMS, trend_category_ids: []).to_h
+    redirect_to reports_path(kept.merge(q: q.compact_blank.presence).compact)
   end
 
   def picker
@@ -185,8 +205,7 @@ class ReportsController < ApplicationController
       @period = Period.custom(start_date: @start_date, end_date: @end_date)
       @previous_period = build_previous_period
 
-      @tags = Current.family.tags.alphabetically
-      @filter_tags = filter_tags
+      @q = report_filter.to_params.with_indifferent_access
 
       # Trend chart selection. It scopes the chart only, not the report totals.
       # The page header draws it too, so it is read before the body is served.
@@ -201,7 +220,7 @@ class ReportsController < ApplicationController
       setup_report_period(show_flash: show_flash)
 
       # Get aggregated data
-      @income_statement = Current.family.income_statement(user: Current.user)
+      @income_statement = Current.family.income_statement(user: Current.user, filter: report_filter)
       @current_income_totals = @income_statement.income_totals(period: @period)
       @current_expense_totals = @income_statement.expense_totals(period: @period)
 
@@ -231,7 +250,8 @@ class ReportsController < ApplicationController
       @spending_comparison = build_spending_comparison
 
       # Investment flows (contributions/withdrawals)
-      @investment_flows = InvestmentFlowStatement.new(Current.family, user: Current.user).period_totals(period: @period)
+      @investment_flows = InvestmentFlowStatement.new(Current.family, user: Current.user, account_ids: report_filter.account_ids)
+        .period_totals(period: @period)
 
       # Flags for view rendering
       @has_accounts = accessible_accounts.any?
@@ -250,7 +270,11 @@ class ReportsController < ApplicationController
         has_transactions: Current.family.transactions.any?,
         summary: html.call("reports/summary_dashboard", { metrics: @summary_metrics, period_type: @period_type }),
         sections: build_reports_sections.map do |section|
-          section.except(:partial, :locals).merge(html: (html.call(section[:partial], section[:locals]) if section[:visible]))
+          section_html = (html.call(section[:partial], section[:locals]) if section[:visible])
+          if section_html && report_filter.transaction_filters? && BALANCE_SECTIONS.include?(section[:key])
+            section_html = html.call("reports/filter_scope_note", {}) + section_html
+          end
+          section.except(:partial, :locals).merge(html: section_html)
         end
       }
     end
@@ -267,9 +291,8 @@ class ReportsController < ApplicationController
     end
 
     def report_query
-      query = params.permit(*REPORT_BODY_PARAMS, filter_tag_ids: [], trend_category_ids: []).to_h.symbolize_keys
-      query[:filter_tag_ids] = filter_tags.map(&:id).sort if filter_tags.any?
-      query.except!(:filter_tag_ids) if filter_tags.none?
+      query = params.permit(*REPORT_BODY_PARAMS, trend_category_ids: []).to_h.symbolize_keys
+      query[:q] = report_filter.to_params if report_filter.any?
       query[:trend_category_ids] = Array(query[:trend_category_ids]).sort if query[:trend_category_ids].present?
       query.except!(:trend_category_ids) if query[:trend_category_ids].blank?
       # The page opens on this month when no period is given; naming it keeps one
@@ -346,6 +369,7 @@ class ReportsController < ApplicationController
         family.budgets.maximum(:updated_at)&.to_f,
         BudgetCategory.joins(:budget).where(budgets: { family_id: family.id }).maximum(:updated_at)&.to_f,
         accessible_accounts.map(&:updated_at).max&.to_f,
+        *report_filter.freshness_key,
         @start_date, @end_date, Date.current
       ].join("|"))
     end
@@ -414,7 +438,7 @@ class ReportsController < ApplicationController
             period_type: @period_type,
             start_date: @start_date,
             end_date: @end_date,
-            filter_tags: filter_tags
+            filter: report_filter
           },
           visible: @has_accounts,
           collapsible: true
@@ -526,18 +550,12 @@ class ReportsController < ApplicationController
     end
 
     def build_summary_metrics
-      # Ensure we always have Money objects
-      if filter_tags.any?
-        current = @income_statement.totals_for(@period, tag_ids: filter_tags.map(&:id))
-        previous = @income_statement.totals_for(@previous_period, tag_ids: filter_tags.map(&:id))
-        current_income, current_expenses = current.income_money, current.expense_money
-        previous_income, previous_expenses = previous.income_money, previous.expense_money
-      else
-        current_income = ensure_money(@current_income_totals.total)
-        current_expenses = ensure_money(@current_expense_totals.total)
-        previous_income = ensure_money(@previous_income_totals.total)
-        previous_expenses = ensure_money(@previous_expense_totals.total)
-      end
+      # Ensure we always have Money objects. The income statement is already
+      # narrowed to the report filter.
+      current_income = ensure_money(@current_income_totals.total)
+      current_expenses = ensure_money(@current_expense_totals.total)
+      previous_income = ensure_money(@previous_income_totals.total)
+      previous_expenses = ensure_money(@previous_expense_totals.total)
       net_savings = current_income - current_expenses
 
       # Calculate percentage changes. All time has no period before it to compare with.
@@ -555,7 +573,8 @@ class ReportsController < ApplicationController
         current_expenses: current_expenses,
         expense_change: expense_change,
         net_savings: net_savings,
-        budget_percent: budget_percent
+        budget_percent: budget_percent,
+        filtered: report_filter.any?
       }
     end
 
@@ -566,6 +585,10 @@ class ReportsController < ApplicationController
     end
 
     def calculate_budget_performance
+      # A budget covers all of the member's spending, so it can't be compared
+      # with filtered spending.
+      return nil if report_filter.any?
+
       # Only calculate if we're looking at current month
       return nil unless @period_type == :monthly && @start_date.beginning_of_month.to_date == Date.current.beginning_of_month.to_date
 
@@ -597,24 +620,15 @@ class ReportsController < ApplicationController
       current_month = @start_date.beginning_of_month
       end_of_period = @end_date.end_of_month
 
-      monthly_totals = if filter_tags.empty?
-        income_statement.monthly_income_expense_totals(
-          period: Period.custom(start_date: current_month, end_date: @end_date)
-        )
-      end
+      # The income statement is already narrowed to the report filter.
+      monthly_totals = income_statement.monthly_income_expense_totals(
+        period: Period.custom(start_date: current_month, end_date: @end_date)
+      )
 
       while current_month <= end_of_period
-        if filter_tags.any?
-          month_end = [ current_month.end_of_month, @end_date ].min
-          period = Period.custom(start_date: current_month, end_date: month_end)
-          totals = income_statement.totals_for(period, tag_ids: filter_tags.map(&:id))
-          income = totals.income_money.amount
-          expenses = totals.expense_money.amount
-        else
-          totals = monthly_totals[current_month] || { income: 0.to_d, expense: 0.to_d }
-          income = totals[:income]
-          expenses = totals[:expense]
-        end
+        totals = monthly_totals[current_month] || { income: 0.to_d, expense: 0.to_d }
+        income = totals[:income]
+        expenses = totals[:expense]
 
         trends << {
           month: current_month.strftime("%b %Y"),
@@ -720,7 +734,7 @@ class ReportsController < ApplicationController
         .includes(entry: :account, category: :parent)
       trades = exclude_tax_advantaged_accounts(trades)
 
-      trades = apply_entry_filters(trades)
+      trades = report_filter.apply_to_trades(apply_entry_filters(trades))
 
       # Get sort parameters
       sort_by = %w[amount count].include?(params[:sort_by]) ? params[:sort_by] : "amount"
@@ -856,8 +870,7 @@ class ReportsController < ApplicationController
         @income_statement,
         period: @period,
         selection: category_selection,
-        granularity: trend_granularity,
-        tag_ids: filter_tags.map(&:id)
+        granularity: trend_granularity
       )
     end
 
@@ -882,7 +895,7 @@ class ReportsController < ApplicationController
     end
 
     def build_investment_metrics
-      investment_statement = Current.family.investment_statement
+      investment_statement = Current.family.investment_statement(account_ids: report_filter.account_ids)
       investment_accounts = investment_statement.investment_accounts
 
       # Shown when there is something to show: an investment account in scope,
@@ -1051,6 +1064,7 @@ class ReportsController < ApplicationController
         # leaves it out of the same card's contributions and withdrawals.
         .where(entries: { date: @period.date_range, excluded: false })
         .where(entries: { account_id: Current.user.finance_accounts.select(:id) })
+        .then { |trades| report_filter.accounts? ? trades.where(entries: { account_id: report_filter.account_ids }) : trades }
         .merge(Account.included_in_reports)
         .where("trades.qty < 0")
         # A transfer out has the same negative quantity as a sale and would be
@@ -1062,7 +1076,7 @@ class ReportsController < ApplicationController
     end
 
     def build_net_worth_metrics
-      balance_sheet = Current.family.balance_sheet
+      balance_sheet = report_filter.accounts? ? BalanceSheet.new(Current.family, user: Current.user, account_ids: report_filter.account_ids) : Current.family.balance_sheet
       currency = Current.family.currency
 
       # Current net worth
@@ -1086,7 +1100,7 @@ class ReportsController < ApplicationController
 
       # Monthly net worth series with per-account-group breakdown for the chart
       breakdown_series = BalanceSheet::NetWorthBreakdownSeriesBuilder
-        .new(Current.family, user: Current.user)
+        .new(Current.family, user: Current.user, account_ids: report_filter.account_ids)
         .breakdown_series(period: @period)
 
       {
@@ -1101,21 +1115,14 @@ class ReportsController < ApplicationController
     end
 
     def apply_transaction_filters(scope)
-      scope = apply_entry_filters(scope)
-
-      scope = scope.with_any_tag(filter_tags.map(&:id)) if filter_tags.any?
-
-      scope
+      report_filter.apply(apply_entry_filters(scope))
     end
 
-    def filter_tag_ids
-      @filter_tag_ids ||= params[:filter_tag_ids].is_a?(Array) ? params[:filter_tag_ids].grep(String).compact_blank : []
-    end
-
-    # The family's tags among filter_tag_ids. Ids that match none of them
-    # (another family's tag, a deleted one) are ignored.
-    def filter_tags
-      @filter_tags ||= filter_tag_ids.any? ? Current.family.tags.where(id: filter_tag_ids).alphabetically.to_a : []
+    # The filter menu's accounts, categories, merchants and tags. Names that
+    # match nothing the member can see (another family's tag, a deleted one)
+    # match no transactions.
+    def report_filter
+      @report_filter ||= Reports::Filter.from_params(params, family: Current.family, user: Current.user)
     end
 
     def exclude_tax_advantaged_accounts(scope)
@@ -1125,29 +1132,13 @@ class ReportsController < ApplicationController
       scope.where.not(accounts: { id: tax_advantaged_account_ids })
     end
 
-    # Filters applicable to both transactions and trades (entry-level + category)
+    # Filters applicable to both transactions and trades: the member's finance
+    # accounts and the amount and date range a URL can carry. The filter menu's
+    # filters are applied by #report_filter.
     def apply_entry_filters(scope)
       # Scope to user's finance accounts
       finance_account_ids = Current.user&.finance_accounts&.pluck(:id) || []
       scope = scope.where(entries: { account_id: finance_account_ids })
-
-      # Filter by category (including subcategories)
-      if params[:filter_category_id].present?
-        category_id = params[:filter_category_id]
-        # Scope to family's categories to prevent cross-family data access
-        subcategory_ids = Current.family.categories.where(parent_id: category_id).pluck(:id)
-        all_category_ids = [ category_id ] + subcategory_ids
-        # Trades have no category, so a category filter leaves them out.
-        scope = scope.model == Trade ? scope.none : scope.where(category_id: all_category_ids)
-      end
-
-      # Trades carry no tags, so a tag filter leaves them out.
-      scope = scope.none if scope.model == Trade && filter_tags.any?
-
-      # Filter by account
-      if params[:filter_account_id].present?
-        scope = scope.where(entries: { account_id: params[:filter_account_id] })
-      end
 
       # Filter by amount range
       if params[:filter_amount_min].present?

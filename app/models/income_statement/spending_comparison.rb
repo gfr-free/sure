@@ -44,13 +44,17 @@ class IncomeStatement::SpendingComparison
   # payments, and investment contributions when investing isn't counted as
   # spending). Opening-balance valuations, an early transfer or an excluded
   # entry can predate real spending by years, and would dilute "normal" with
-  # empty months.
+  # empty months. A filtered statement starts at the first transaction its
+  # filter matches, for the same reason.
   def self.history_start(income_statement)
-    Entry.joins("JOIN transactions ON transactions.id = entries.entryable_id")
-         .where(account_id: income_statement.eligible_accounts.select(:id), entryable_type: "Transaction", excluded: false)
-         .merge(Transaction.excluding_pending)
-         .where.not(transactions: { kind: income_statement.family.analytics_excluded_kinds })
-         .minimum(:date)
+    scope = Entry.joins("JOIN transactions ON transactions.id = entries.entryable_id")
+                 .where(account_id: income_statement.eligible_accounts.select(:id), entryable_type: "Transaction", excluded: false)
+                 .merge(Transaction.excluding_pending)
+                 .where.not(transactions: { kind: income_statement.family.analytics_excluded_kinds })
+    if (filter = income_statement.filter)
+      scope = scope.where(entryable_id: filter.apply(income_statement.family.transactions).select(:id))
+    end
+    scope.minimum(:date)
   end
 
   def initialize(income_statement, period:, history_start:, as_of: Date.current, tag_ids: nil)

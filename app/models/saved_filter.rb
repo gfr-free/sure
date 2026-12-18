@@ -1,6 +1,6 @@
 # A transaction search a user named and kept, so it can be applied again on
-# the transactions page and on the account and merchant pages that share its
-# filter menu. Saved filters belong to one user, not the family: members can
+# the transactions page and on the account, merchant and Reports pages that
+# share its filter menu. Saved filters belong to one user, not the family: members can
 # see different accounts, so a filter naming an account means something
 # different for each of them.
 class SavedFilter < ApplicationRecord
@@ -24,7 +24,8 @@ class SavedFilter < ApplicationRecord
   PAGE_KEYS = {
     transactions: SCALAR_KEYS + ARRAY_KEYS,
     account: PAGE_SCALAR_KEYS + %w[categories merchants types tags status reconcile_status],
-    merchant: PAGE_SCALAR_KEYS + %w[accounts categories tags types status]
+    merchant: PAGE_SCALAR_KEYS + %w[accounts categories tags types status],
+    reports: Reports::Filter::KEYS + %w[start_date end_date]
   }.freeze
 
   belongs_to :user

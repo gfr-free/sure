@@ -2,18 +2,12 @@
 de:
   reports:
     index:
+      filter: Filter
       period_aria: Berichtszeitraum
       title: Berichte
       subtitle: Umfassende Einblicke in deine finanzielle Situation
       export: CSV exportieren
       print_report: Bericht drucken
-      tag_filter:
-        all: Alle Tags
-        selected:
-          one: "%{count} Tag ausgewählt"
-          other: "%{count} Tags ausgewählt"
-        search: Tags suchen
-        apply: Übernehmen
       section_aria: "Abschnitt %{title}. Drücke Enter oder Leertaste, um ihn zum Umsortieren zu greifen, dann bewege ihn mit den Pfeiltasten."
       sections_aria: Berichtsbereiche
       periods:
@@ -59,6 +53,7 @@ de:
       income_minus_expenses: Einnahmen minus Ausgaben
       of_budget_used: des Budgets genutzt
       no_budget_data: Keine Budgetdaten für diesen Zeitraum
+      budget_filtered: "Ein Budget umfasst alle Ausgaben und wird daher nicht mit einem gefilterten Bericht verglichen."
     comparison:
       title: Zeitraumvergleich
       currency: "Währung: %{symbol}"
@@ -86,6 +81,7 @@ de:
         good: Im Plan
         warning: Nahe am Limit
         over: Budget überschritten
+    filter_scope_note: "Salden lassen sich nicht nach Kategorie, Händler oder Tag eingrenzen. Dieser Abschnitt folgt nur dem Kontofilter."
     trends:
       title: Trends & Einblicke
       monthly_breakdown: Monatliche Aufschlüsselung
@@ -111,9 +107,9 @@ de:
       insight_similar: "Deine Ausgaben pro Transaktion sind an Wochentagen und Wochenenden ähnlich"
       no_spending_data: Keine Ausgabendaten für diesen Zeitraum verfügbar
       category_trend:
+        filtered: Der Berichtsfilter gilt auch für dieses Diagramm.
         title: "Kategorie-Trends"
         subtitle: "Monats- oder Jahressummen der gewählten Kategorien, abzüglich Erstattungen."
-        filtered_by_tags: "Nach Tags gefiltert"
         select: "Kategorien auswählen"
         selected:
           one: "%{count} Kategorie"

@@ -3147,6 +3147,25 @@ class Family::DataImporterTest < ActiveSupport::TestCase
     assert @family.rules.find_by(name: "Second").apply_immediately
   end
 
+  test "imports an amount condition with a negative value as it was exported" do
+    ndjson = build_ndjson([ {
+      type: "Rule",
+      version: 1,
+      data: {
+        id: "legacy-amount-rule",
+        name: "Legacy amount rule",
+        resource_type: "transaction",
+        active: true,
+        conditions: [ { condition_type: "transaction_amount", operator: ">", value: "-50" } ],
+        actions: [ { action_type: "exclude_transaction" } ]
+      }
+    } ])
+
+    Family::DataImporter.new(@family, ndjson).import!
+
+    assert_equal "-50", @family.rules.find_by!(name: "Legacy amount rule").conditions.first.value
+  end
+
   test "imports rule groups by name and keeps each group in one block" do
     existing = @family.rule_groups.create!(name: "Food")
     rule_record = ->(name, position, group) do

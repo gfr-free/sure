@@ -31,6 +31,7 @@ nb:
               regex_too_complex: "er for komplekst til å kjøres trygt"
               regex_too_long: "er for langt (maks %{count} tegn)"
               regex_backreference: "kan ikke bruke tilbakereferanser (\\1 til \\9)"
+              negative_amount: "må være null eller mer, fordi beløpsbetingelser sammenligner beløp uten fortegn. Bruk betingelsen «%{type_label}» for å skille inntekter fra utgifter"
     attributes:
       rule:
         new_rule_group_name: "Ny gruppe"

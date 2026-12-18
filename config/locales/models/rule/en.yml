@@ -37,6 +37,7 @@ en:
               regex_too_complex: "is too complex to run safely"
               regex_too_long: "is too long (maximum is %{count} characters)"
               regex_backreference: "cannot use back-references (\\1 to \\9)"
+              negative_amount: "must be zero or more, as amount conditions compare amounts without their sign. Use the \"%{type_label}\" condition to tell income from expenses"
   rule:
     actions:
       set_transaction_merchant:

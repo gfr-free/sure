@@ -114,6 +114,18 @@ class Assistant::Function::CreateRuleTest < ActiveSupport::TestCase
     end
   end
 
+  test "rejects a negative amount condition" do
+    assert_no_difference "Rule.count" do
+      result = @fn.call(
+        "conditions" => [ { "condition_type" => "transaction_amount", "operator" => ">", "value" => "-50" } ],
+        "actions" => [ { "action_type" => "exclude_transaction" } ]
+      )
+
+      assert_equal "invalid_rule", result[:error]
+      assert_match "must be zero or more", result[:problems].join(" ")
+    end
+  end
+
   test "rejects AI-backed actions and ids from outside the family" do
     other_category = families(:empty).categories.create!(name: "Elsewhere", color: "#000000")
 

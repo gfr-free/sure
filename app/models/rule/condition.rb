@@ -21,6 +21,11 @@ class Rule::Condition < ApplicationRecord
   validates_with DatabaseTextValidator, attributes: %i[condition_type operator value]
 
   validate :regex_value_is_safe, if: :regex_value_changed?
+  validate :amount_value_is_not_negative
+
+  # Set by the rule importers: a condition read from an export keeps the value
+  # it was saved with, as the rule it restores already matched with it.
+  attr_accessor :imported
 
   accepts_nested_attributes_for :sub_conditions, allow_destroy: true
 
@@ -120,6 +125,21 @@ class Rule::Condition < ApplicationRecord
       return if error.nil?
 
       errors.add(:value, :"regex_#{error}", count: Rule::SafeRegex::MAX_LENGTH)
+    end
+
+    # The amount filter compares the size of a transaction without its sign, so
+    # "greater than -50" matches every transaction and "less than -50" none. A
+    # condition saved with a negative value before this check keeps it, and
+    # keeps matching as before, until its value or type is edited.
+    def amount_value_is_not_negative
+      return unless condition_type == "transaction_amount" && !imported
+      return unless DatabaseTextValidator.acceptable?(value)
+
+      amount = value.to_s.to_d
+      return unless amount.negative?
+      return if persisted? && !will_save_change_to_condition_type? && value_in_database.to_s.to_d == amount
+
+      errors.add(:value, :negative_amount, type_label: Rule::ConditionFilter::TransactionType.new(rule).label)
     end
 
     def normalize_legacy_condition_type

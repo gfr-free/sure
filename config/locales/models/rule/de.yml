@@ -36,6 +36,7 @@ de:
               regex_too_complex: ist zu komplex, um sicher ausgeführt zu werden
               regex_too_long: "ist zu lang (höchstens %{count} Zeichen)"
               regex_backreference: darf keine Rückverweise (\1 bis \9) enthalten
+              negative_amount: "darf nicht negativ sein, denn Betragsbedingungen vergleichen Beträge ohne Vorzeichen. Einnahmen und Ausgaben unterscheidet die Bedingung „%{type_label}“"
   rule:
     actions:
       set_transaction_merchant:

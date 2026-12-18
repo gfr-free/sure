@@ -37,6 +37,7 @@ zh-CN:
               regex_too_complex: 过于复杂，无法安全运行
               regex_too_long: 过长（最多 %{count} 个字符）
               regex_backreference: 不能使用后向引用（\1 到 \9）
+              negative_amount: "必须为零或更大，因为金额条件比较的是不带正负号的金额。请使用“%{type_label}”条件区分收入和支出"
   rule:
     actions:
       set_transaction_merchant:

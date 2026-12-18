@@ -130,11 +130,13 @@ module ApplicationHelper
   # turned it off has nothing to list. Returns nil so the entry drops out of the
   # `Array#compact` nav list entirely rather than leading to an empty page. The
   # subsystem also ships as a preview feature, so the entry is preview-gated on
-  # top: hidden without the flag, violet-dotted with it.
+  # top: hidden without the flag, violet-dotted with it. The badge counts what
+  # Sure posted by itself and the dates waiting for the user's decision, so
+  # automatic posts don't go unnoticed until someone opens Bills.
   def bills_nav_item
     return nil if Current.family.nil? || Current.family.recurring_transactions_disabled?
 
-    preview_gated_nav_item(
+    item = preview_gated_nav_item(
       {
         name: t("layouts.application.nav.bills"),
         path: bills_path,
@@ -143,6 +145,10 @@ module ApplicationHelper
         active: page_active?(bills_path)
       }
     )
+    return item if item.nil? || Current.user.nil?
+
+    count = RecurringTransaction.auto_post_review_count(Current.family, Current.user)
+    count.positive? ? item.merge(badge_count: count, badge_label: t("layouts.application.nav.bills_review", count: count)) : item
   end
 
   # Budgets and Goals share one nav slot. Preview users get the "Plan" hub

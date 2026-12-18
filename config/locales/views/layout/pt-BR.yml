@@ -13,6 +13,9 @@ pt-BR:
       nav:
         assistant: Assistente
         bills: Contas a pagar
+        bills_review:
+          one: "%{count} lançamento automático para revisar"
+          other: "%{count} lançamentos automáticos para revisar"
         budgets: Orçamentos
         home: Início
         plan: Planejamento

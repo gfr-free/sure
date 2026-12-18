@@ -13,6 +13,9 @@ es:
       nav:
         assistant: Asistente
         bills: Recibos
+        bills_review:
+          one: "%{count} movimiento automático por revisar"
+          other: "%{count} movimientos automáticos por revisar"
         budgets: Presupuestos
         home: Inicio
         plan: Plan

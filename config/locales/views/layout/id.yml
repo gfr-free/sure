@@ -13,6 +13,8 @@ id:
       nav:
         assistant: Asisten
         bills: Tagihan
+        bills_review:
+          other: "%{count} transaksi otomatis perlu ditinjau"
         budgets: Anggaran
         home: Beranda
         plan: Rencana

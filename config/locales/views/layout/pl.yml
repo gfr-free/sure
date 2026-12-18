@@ -6,6 +6,11 @@ pl:
       nav:
         assistant: Asystent
         bills: Rachunki
+        bills_review:
+          one: "%{count} automatyczna operacja do sprawdzenia"
+          few: "%{count} automatyczne operacje do sprawdzenia"
+          many: "%{count} automatycznych operacji do sprawdzenia"
+          other: "%{count} automatycznej operacji do sprawdzenia"
         budgets: Budżety
         goals: Cele
         home: Strona główna

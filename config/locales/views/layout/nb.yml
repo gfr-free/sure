@@ -11,6 +11,9 @@ nb:
         reports: Rapporter
         transactions: Transaksjoner
         bills: Regninger
+        bills_review:
+          one: "%{count} automatisk postering å gjennomgå"
+          other: "%{count} automatiske posteringer å gjennomgå"
         plan: Plan
         goals: Mål
         portfolio: "Portefølje"

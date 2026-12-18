@@ -13,6 +13,9 @@ nl:
       nav:
         assistant: "Assistent"
         bills: "Vaste lasten"
+        bills_review:
+          one: "%{count} automatische boeking te controleren"
+          other: "%{count} automatische boekingen te controleren"
         budgets: "Budgetten"
         home: "Startpagina"
         plan: "Plan"

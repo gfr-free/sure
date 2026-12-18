@@ -82,6 +82,18 @@ class AccountCustomGroupTest < ActiveSupport::TestCase
     assert_equal "Savings", @shared_read.reload.custom_group
   end
 
+  test "a write the permission recheck refuses reports failure" do
+    @shared_full.update!(custom_group: "Savings")
+    group = AccountCustomGroup.all_for(@member).sole
+    AccountShare.find_by!(account: @shared_full, user: @member).update!(permission: "read_only")
+
+    assert_not group.rename("Renamed")
+    assert_equal "Savings", group.name
+    assert group.errors.any?
+    assert_not group.dissolve
+    assert_equal "Savings", @shared_full.reload.custom_group
+  end
+
   test "never touches another family's accounts with the same value" do
     other = families(:empty).accounts.create!(
       name: "Elsewhere", balance: 10, currency: "EUR", accountable: Depository.new,

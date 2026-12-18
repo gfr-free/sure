@@ -75,13 +75,17 @@ class AccountCustomGroup
     end
     return false if errors.any?
 
-    return false unless write(value)
+    unless write(value)
+      errors.add(:base, I18n.t("account_custom_group.errors.not_editable"))
+      return false
+    end
 
     @name = value
     true
   end
 
   # Clears the field on every editable account, so they move to "Not set".
+  # False when no account could be changed.
   def dissolve
     write(nil)
   end
@@ -94,11 +98,11 @@ class AccountCustomGroup
       return false if ids.empty?
 
       # The write permission is checked again in the same statement, so a
-      # share downgraded since the page loaded is respected. Bumping
-      # updated_at expires the cached account lists, which key on the family's
-      # latest account change.
+      # share downgraded since the group was loaded is respected, and a write
+      # that changes no account reports failure. Bumping updated_at expires the
+      # cached account lists, which key on the family's latest account change.
       Account.where(id: Account.writable_by(user).where(id: ids).select(:id))
              .update_all(custom_group: value, updated_at: Time.current)
-      true
+             .positive?
     end
 end

@@ -38,6 +38,33 @@ class Settings::AccountGroupsControllerTest < ActionDispatch::IntegrationTest
     assert_equal "Savings", @account.reload.custom_group
   end
 
+  test "a rejected rename stays in the modal frame" do
+    patch settings_account_group_path(group), params: { account_group: { name: " " } }, headers: { "Turbo-Frame" => "modal" }
+
+    assert_response :unprocessable_entity
+    assert_select "turbo-frame#modal", text: /#{I18n.t("account_custom_group.errors.blank")}/
+    assert_select "turbo-frame#modal form:not([data-turbo-frame])"
+  end
+
+  test "a rename from the modal frame leaves it with a full-page visit" do
+    patch settings_account_group_path(group), params: { account_group: { name: "Emergency fund" } }, headers: { "Turbo-Frame" => "modal" }
+
+    assert_response :success
+    assert_select "turbo-frame#modal turbo-stream[action=redirect][target=?]", settings_appearance_path
+    assert_equal I18n.t("settings.account_groups.update.success", name: "Emergency fund"), flash[:notice]
+    assert_equal "Emergency fund", @account.reload.custom_group
+  end
+
+  test "a dissolve that changes no account is not reported as done" do
+    AccountCustomGroup.any_instance.stubs(:dissolve).returns(false)
+
+    delete settings_account_group_path(group)
+
+    assert_redirected_to settings_appearance_path
+    assert_equal I18n.t("accounts.not_authorized"), flash[:alert]
+    assert_nil flash[:notice]
+  end
+
   test "destroy dissolves the group" do
     delete settings_account_group_path(group)
 

@@ -4,3 +4,4 @@ en:
     errors:
       blank: Enter a name for the group.
       too_long: The name can be at most %{count} characters long.
+      not_editable: None of these accounts can be changed by you anymore.

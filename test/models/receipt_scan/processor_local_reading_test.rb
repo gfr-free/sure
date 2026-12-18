@@ -97,6 +97,18 @@ class ReceiptScan::ProcessorLocalReadingTest < ActiveSupport::TestCase
     assert_equal 1, requests.size
   end
 
+  test "a retried AI run doesn't read the file again" do
+    scan = upload(receipt_pdf([ "Corner Grocer", "Cheese 12.30" ]))
+    stub_ai(:scan_receipt, returns: receipt_ai_answer)
+    ReceiptScan::LocalReading.any_instance.expects(:run).once.returns(
+      ReceiptScan::LocalReading::Result.new(fields: {}, document_kind: "receipt", due_date: nil, attributes: {})
+    )
+
+    2.times { assert_not_nil ReceiptScan::Processor.new(scan.reload).ai_generation }
+
+    assert_equal({}, scan.reload.local_reading)
+  end
+
   private
     def upload(pdf)
       ReceiptScan.create_from_upload!(family: @family, user: @user, account: @account, uploads: [ uploaded_receipt(pdf) ])

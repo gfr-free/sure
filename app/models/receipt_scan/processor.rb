@@ -167,6 +167,10 @@ class ReceiptScan::Processor
     # kept on the scan for ai_failed and the AI reads the receipt. With nothing read and no AI, the
     # AI path ends the scan for review as it always did.
     def read_locally
+      # A retried AI run (rate limit, busy model) doesn't read the file again: the first run
+      # stored what it read, {} for nothing.
+      return false unless scan.local_reading.nil?
+
       local = begin
         ReceiptScan::LocalReading.new(scan, today:).run
       rescue ReceiptScan::LocalReading::Error, DocumentFile::Error
@@ -179,7 +183,7 @@ class ReceiptScan::Processor
       elsif local && !local.empty? && Ai.plan(:scan_receipt, family:, user: scan.user).nil?
         apply_local(local.value, read_with: local.read_with, incomplete: !local.sure?)
       else
-        scan.update!(local_reading: (local.to_stored unless local.nil? || local.empty?))
+        scan.update!(local_reading: local.nil? || local.empty? ? {} : local.to_stored)
         return false
       end
       true

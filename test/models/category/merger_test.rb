@@ -1,6 +1,8 @@
 require "test_helper"
 
 class Category::MergerTest < ActiveSupport::TestCase
+  include ActiveJob::TestHelper
+
   setup do
     @family = families(:dylan_family)
     @other_family = families(:empty)
@@ -68,6 +70,35 @@ class Category::MergerTest < ActiveSupport::TestCase
 
     assert_equal target.id, transaction.reload.category_id
     assert_not_equal before, @family.reload.entries_cache_version
+  end
+
+  test "merging keeps the save-up shares of both lines" do
+    target = create_category(@family, "Save Up Merge Target")
+    source = create_category(@family, "Save Up Merge Source")
+    budget = create_budget(@family, 1.month.from_now.to_date.beginning_of_month)
+    target_budget_category = create_budget_category(budget, target, 0)
+    target_budget_category.update_budgeted_spending!(80, save_up_amount: 50)
+    create_budget_category(budget, source, 0).update_budgeted_spending!(40, save_up_amount: 30)
+
+    assert Category::Merger.new(family: @family, target_category: target, source_categories: [ source ]).merge!
+
+    target_budget_category.reload
+    assert_equal 120.to_d, target_budget_category.budgeted_spending
+    assert_equal 80.to_d, target_budget_category.save_up_amount
+  end
+
+  test "bills follow the merged category and their budgets are refreshed" do
+    target = create_category(@family, "Bill Merge Target")
+    source = create_category(@family, "Bill Merge Source")
+    bill = @family.recurring_transactions.create!(name: "Car insurance", amount: 1200, currency: "USD", expected_day_of_month: 15,
+      last_occurrence_date: 11.months.ago.to_date, next_expected_date: 1.month.from_now.to_date, status: "active", manual: true, category: source)
+    bill.update_column(:save_up, true)
+
+    assert_enqueued_with(job: SaveUpRefreshJob, args: [ @family ]) do
+      assert Category::Merger.new(family: @family, target_category: target, source_categories: [ source ]).merge!
+    end
+
+    assert_equal target.id, bill.reload.category_id
   end
 
   private

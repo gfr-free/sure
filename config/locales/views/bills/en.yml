@@ -1,6 +1,17 @@
 ---
 en:
   bills:
+    save_up:
+      title: Saving up
+      due: "Due %{date}: %{amount}"
+      share:
+        one: "%{amount} this month, %{count} month left"
+        other: "%{amount} this month, %{count} months left"
+      overdue: "Overdue since %{date}: %{amount}"
+      not_in_budget: This bill is paid from an account outside this budget
+      share_kept: This month keeps its earlier share, because a bill in this category has no exchange rate into the budget currency
+      funded: Fully saved for this due date
+      budget_link: Open budget
     row_overdue: Overdue
     row_today: Today
     detect:

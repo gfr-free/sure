@@ -397,7 +397,7 @@ class RecurringTransactionsController < ApplicationController
         :renews_on, :trial_ends_on, :cancelled_on, :end_after_count,
         :frequency_preset, :frequency_day_of_month, :frequency_second_day_of_month,
         :frequency_weekday, :frequency_month_of_year, :frequency_interval, :frequency_interval_unit,
-        :frequency_once_on
+        :frequency_once_on, :save_up
       )
     end
 
@@ -405,7 +405,8 @@ class RecurringTransactionsController < ApplicationController
       params.require(:recurring_transaction).permit(
         :name, :amount, :currency, :account_id, :first_due_on, :frequency_preset,
         :frequency_interval, :frequency_interval_unit,
-        :payment_url, :autopay, :notes, :bank_reference, :reference_only, :is_income, :category_id
+        :payment_url, :autopay, :notes, :bank_reference, :reference_only, :is_income, :category_id,
+        :save_up
       )
     end
 

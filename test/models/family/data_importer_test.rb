@@ -2967,6 +2967,97 @@ class Family::DataImporterTest < ActiveSupport::TestCase
     assert_not budget_category.rollover_enabled?
   end
 
+  test "restores a bill's save-up switch and the share it put into a budget line" do
+    ndjson = build_ndjson([
+      { type: "Category", data: { id: "cat-insurance", name: "Insurance", color: "#00FF00", classification: "expense" } },
+      { type: "RecurringTransaction", data: {
+        id: "recurring-1", name: "Car insurance", amount: "1200", currency: "USD", expected_day_of_month: "15",
+        last_occurrence_date: "2024-09-15", next_expected_date: "2025-09-15", status: "active", occurrence_count: 1,
+        category_id: "cat-insurance", save_up: true
+      } },
+      { type: "Budget", data: { id: "budget-1", start_date: "2024-01-01", end_date: "2024-01-31", currency: "USD" } },
+      { type: "BudgetCategory", data: { id: "bc-1", budget_id: "budget-1", category_id: "cat-insurance", budgeted_spending: "150.00", rollover_enabled: false, rollover_opted_out: true, save_up_amount: "100.00" } }
+    ])
+
+    Family::DataImporter.new(@family, ndjson).import!
+
+    assert @family.recurring_transactions.find_by(name: "Car insurance").save_up?
+    line = @family.budgets.first.budget_categories.first
+    assert_equal 100, line.save_up_amount
+    assert line.rollover_opted_out?, "the user's rollover opt-out travels with the line"
+  end
+
+  test "a replayed archive turns save-up off on a bill that loses its category" do
+    session = @family.import_sessions.create!(expected_chunks: 1)
+    category = { type: "Category", data: { id: "cat-insurance", name: "Insurance", color: "#00FF00", classification: "expense" } }
+    bill = { type: "RecurringTransaction", data: {
+      id: "recurring-1", name: "Car insurance", amount: "1200", currency: "USD", expected_day_of_month: "15",
+      last_occurrence_date: "2024-09-15", next_expected_date: "2025-09-15", status: "active", occurrence_count: 1,
+      category_id: "cat-insurance", save_up: true
+    } }
+    Family::DataImporter.new(@family, build_ndjson([ category, bill ]), import_session: session).import!
+    assert @family.recurring_transactions.find_by!(name: "Car insurance").save_up?
+
+    bill[:data] = bill[:data].merge(category_id: nil, save_up: false)
+    Family::DataImporter.new(@family, build_ndjson([ bill ]), import_session: session).import!
+
+    series = @family.recurring_transactions.find_by!(name: "Car insurance")
+    assert_nil series.category_id
+    assert_not series.save_up?
+  end
+
+  test "an archive line from before saving up keeps only the part of the share that fits" do
+    session = @family.import_sessions.create!(expected_chunks: 1)
+    Family::DataImporter.new(@family, build_ndjson([
+      { type: "Category", data: { id: "cat-insurance", name: "Insurance", color: "#00FF00", classification: "expense" } },
+      { type: "Budget", data: { id: "budget-1", start_date: "2024-01-01", end_date: "2024-01-31", currency: "USD" } },
+      { type: "BudgetCategory", data: { id: "bc-1", budget_id: "budget-1", category_id: "cat-insurance", budgeted_spending: "150.00", save_up_amount: "100.00" } }
+    ]), import_session: session).import!
+
+    Family::DataImporter.new(@family, build_ndjson([
+      { type: "BudgetCategory", data: { id: "bc-1", budget_id: "budget-1", category_id: "cat-insurance", budgeted_spending: "60.00" } }
+    ]), import_session: session).import!
+
+    line = @family.budgets.find_by!(start_date: Date.new(2024, 1, 1)).budget_categories.sole
+    assert_equal 60, line.budgeted_spending
+    assert_equal 60, line.save_up_amount
+  end
+
+  test "an archive from before the opt-out keeps a switched-off rollover off" do
+    Family::DataImporter.new(@family, build_ndjson([
+      { type: "Category", data: { id: "cat-insurance", name: "Insurance", color: "#00FF00", classification: "expense" } },
+      { type: "Budget", data: { id: "budget-1", start_date: "2024-01-01", end_date: "2024-01-31", currency: "USD" } },
+      { type: "BudgetCategory", data: { id: "bc-1", budget_id: "budget-1", category_id: "cat-insurance", budgeted_spending: "150.00", rollover_enabled: false, save_up_amount: "100.00" } }
+    ])).import!
+
+    assert @family.budgets.first.budget_categories.sole.rollover_opted_out?
+  end
+
+  test "an archive line below its share imports with the share cut to fit" do
+    Family::DataImporter.new(@family, build_ndjson([
+      { type: "Category", data: { id: "cat-insurance", name: "Insurance", color: "#00FF00", classification: "expense" } },
+      { type: "Budget", data: { id: "budget-1", start_date: "2024-01-01", end_date: "2024-01-31", currency: "USD" } },
+      { type: "BudgetCategory", data: { id: "bc-1", budget_id: "budget-1", category_id: "cat-insurance", budgeted_spending: "50.00", save_up_amount: "120.00" } }
+    ])).import!
+
+    line = @family.budgets.first.budget_categories.sole
+    assert_equal 50, line.budgeted_spending
+    assert_equal 50, line.save_up_amount
+  end
+
+  test "an export written before saving up existed imports with the switch off" do
+    ndjson = build_ndjson([
+      { type: "RecurringTransaction", data: {
+        id: "recurring-1", name: "Car insurance", amount: "1200", currency: "USD", expected_day_of_month: "15",
+        last_occurrence_date: "2024-09-15", next_expected_date: "2025-09-15", status: "active", occurrence_count: 1
+      } }
+    ])
+
+    Family::DataImporter.new(@family, ndjson).import!
+
+    assert_not @family.recurring_transactions.find_by(name: "Car insurance").save_up?
+  end
+
   test "keeps the stored amount and rollover of a budget category when a later line omits them" do
     ndjson = build_ndjson([
       { type: "Category", data: { id: "cat-groceries", name: "Groceries", color: "#00FF00", classification: "expense" } },

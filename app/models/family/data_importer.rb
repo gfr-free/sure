@@ -825,6 +825,14 @@ class Family::DataImporter
 
         recurring_transaction.restoring_from_export = true
         recurring_transaction.save!
+        # Written past validation: whether a bill qualifies for saving up reads
+        # its schedule, and the recurrence rules land after the series. A bill
+        # that turns out not to qualify is skipped by Budget::SaveUpAllocator.
+        # An archive from before the setting existed leaves a matched bill's
+        # choice as it is.
+        if data.key?("save_up")
+          recurring_transaction.update_column(:save_up, boolean_import_value(data, "save_up", default: false) == true)
+        end
         map_source!(:recurring_transactions, old_id, recurring_transaction)
         # A replacement points at another series that may not exist yet, so it
         # is resolved once every series has landed.
@@ -1770,12 +1778,27 @@ class Family::DataImporter
         # value -- both columns are NOT NULL, so assigning nil would fail the
         # save; a new row with no amount budgets 0.
         rollover = ActiveModel::Type::Boolean.new.cast(data["rollover_enabled"])
+        rollover_opted_out = ActiveModel::Type::Boolean.new.cast(data["rollover_opted_out"])
         budget_category.assign_attributes(
           category_id: new_category_id,
           budgeted_spending: data["budgeted_spending"].present? ? data["budgeted_spending"].to_d : (budget_category.budgeted_spending || 0),
           rollover_enabled: rollover.nil? ? budget_category.rollover_enabled : rollover,
+          rollover_opted_out: rollover_opted_out.nil? ? budget_category.rollover_opted_out : rollover_opted_out,
+          save_up_amount: data["save_up_amount"].present? ? data["save_up_amount"].to_d : (budget_category.save_up_amount || 0),
           currency: data["currency"] || budget.currency
         )
+        # A line budgeted below its share (an archive from before saving up,
+        # or from before the share became the floor) keeps only what fits;
+        # the allocator tops it up again on the next refresh.
+        if budget_category.save_up_amount.to_d > budget_category.budgeted_spending.to_d
+          budget_category.save_up_amount = [ budget_category.budgeted_spending.to_d, 0 ].max
+        end
+        # An archive from before the opt-out was stored: a line holding a
+        # share with rollover off was switched off by the user, the same rule
+        # the migration applied.
+        if rollover_opted_out.nil? && budget_category.save_up_amount.to_d.positive? && !budget_category.rollover_enabled?
+          budget_category.rollover_opted_out = true
+        end
 
         budget_category.save!
         @rollover_user_ids << budget.user_id

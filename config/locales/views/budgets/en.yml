@@ -92,6 +92,7 @@ en:
       rollover_title: Keep this category's unspent money from one month to the next
       shared_placeholder: Shared
       shared_title: Leave empty to share parent's budget
+      save_up_title: "%{amount} of this is saved up for bills and cannot be lowered or moved here"
     confirm_button:
       confirm: "Confirm"
     move:
@@ -110,6 +111,7 @@ en:
         insufficient_funds: That is more than this category has allocated.
         non_positive_amount: Enter an amount greater than zero.
         parent_child: Money cannot move between a category and its own subcategory — adjust the subcategory directly.
+        save_up_share: "That would take money saved up for a bill. Only what you planned on top of it can move."
         same_category: Pick a different category to move the money to.
         uncategorized: Uncategorized is not a real envelope, so money cannot move in or out of it.
     no_categories:

@@ -63,6 +63,10 @@
             suggestion: @drawer_suggestion,
             settled_occurrence: @latest_paid_occurrence %>
 
+      <% if @save_up_status %>
+        <%= render "bills/save_up", status: @save_up_status %>
+      <% end %>
+
       <%# The collapsible sections: Overview, Coming up, History and Notes.
           Lazy, so opening a bill costs no more than its summary;
           refresh: :morph, or a morph refresh would empty it. %>

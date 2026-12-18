@@ -1,6 +1,7 @@
 <%# locals: (budget_category:) %>
 
 <% currency = Money::Currency.new(budget_category.budget.currency) %>
+<% save_up_share = budget_category.save_up_amount.to_d %>
 
 <div id="<%= dom_id(budget_category, :form) %>" class="w-full flex gap-3">
   <div class="w-1 h-3 rounded-xl mt-1" style="background-color: <%= budget_category.category.color %>"></div>
@@ -14,8 +15,9 @@
   <div class="ml-auto flex items-center gap-1.5">
     <%# Outside the allocation form on purpose: a button inside it would
         submit the amount field on click. Hidden for an envelope with nothing
-        to give — an inheriting subcategory, or one left at zero. %>
-    <% if budget_category[:budgeted_spending].to_d.positive? %>
+        to give — an inheriting subcategory, one left at zero, or one that
+        holds only money saved up for bills. %>
+    <% if budget_category.movable_allocation.positive? %>
       <button type="button"
               class="text-subdued hover:text-primary p-1 rounded-md focus-ring"
               title="<%= t("budget_categories.move.button_title") %>"
@@ -25,7 +27,7 @@
               data-budget-move-from-name-param="<%= budget_category.category.display_name %>"
               data-budget-move-category-id-param="<%= budget_category.category_id %>"
               data-budget-move-parent-id-param="<%= budget_category.category.parent_id %>"
-              data-budget-move-available-param="<%= budget_category.budgeted_spending_money.format %>">
+              data-budget-move-available-param="<%= Money.new(budget_category.movable_allocation, budget_category.budget.currency).format %>">
         <%= icon("arrow-left-right", size: "sm") %>
       </button>
     <% end %>
@@ -52,9 +54,13 @@
                               placeholder: budget_category.subcategory? ? t("budget_categories.budget_category_form.shared_placeholder") : "0",
                               step: currency.step,
                               id: dom_id(budget_category, :budgeted_spending),
-                              min: 0,
+                              min: save_up_share.positive? ? save_up_share : 0,
                               data: { auto_submit_form_target: "auto" },
-                              title: budget_category.subcategory? ? t("budget_categories.budget_category_form.shared_title") : nil %>
+                              title: if save_up_share.positive?
+                                       t("budget_categories.budget_category_form.save_up_title", amount: Money.new(save_up_share, budget_category.budget.currency).format)
+                                     elsif budget_category.subcategory?
+                                       t("budget_categories.budget_category_form.shared_title")
+                                     end %>
           </div>
         </div>
       </div>

@@ -2640,6 +2640,25 @@ class Family::DataImporterTest < ActiveSupport::TestCase
     assert_equal 100, @family.budgets.first.budget_categories.first.save_up_amount
   end
 
+  test "a replayed archive turns save-up off on a bill that loses its category" do
+    session = @family.import_sessions.create!(expected_chunks: 1)
+    category = { type: "Category", data: { id: "cat-insurance", name: "Insurance", color: "#00FF00", classification: "expense" } }
+    bill = { type: "RecurringTransaction", data: {
+      id: "recurring-1", name: "Car insurance", amount: "1200", currency: "USD", expected_day_of_month: "15",
+      last_occurrence_date: "2024-09-15", next_expected_date: "2025-09-15", status: "active", occurrence_count: 1,
+      category_id: "cat-insurance", save_up: true
+    } }
+    Family::DataImporter.new(@family, build_ndjson([ category, bill ]), import_session: session).import!
+    assert @family.recurring_transactions.find_by!(name: "Car insurance").save_up?
+
+    bill[:data] = bill[:data].merge(category_id: nil, save_up: false)
+    Family::DataImporter.new(@family, build_ndjson([ bill ]), import_session: session).import!
+
+    series = @family.recurring_transactions.find_by!(name: "Car insurance")
+    assert_nil series.category_id
+    assert_not series.save_up?
+  end
+
   test "an export written before saving up existed imports with the switch off" do
     ndjson = build_ndjson([
       { type: "RecurringTransaction", data: {

@@ -19,12 +19,20 @@ class Budget::SaveUpAllocator
   def self.refresh_for!(family, user:)
     current_start, _ = Budget.period_for(Date.current, family: family)
 
-    family.budgets
+    budgets = family.budgets
       .where(user_id: Budget.visible_owner_ids(user))
       .where("start_date >= ?", current_start)
       .order(:start_date)
       .select { |budget| budget.editable_by?(user) }
-      .each do |budget|
+
+    # Spending since the carry was last stored changes what each month has
+    # saved, so the chain is brought up to date before the first share is
+    # read, not only after a share changed.
+    budgets.map(&:user).uniq.each do |owner|
+      Budget::RolloverCalculator.new(family: family, user: owner).recompute!
+    end
+
+    budgets.each do |budget|
         budget.current_user = user
         # A category created since the month was last opened has no line yet,
         # and the share needs one to land in.
@@ -64,12 +72,25 @@ class Budget::SaveUpAllocator
   # through this budget.
   def share_for_series(series)
     return nil if budget.start_date < current_period_start
+    return nil if share_kept_for?(series)
 
-    plan_for(budget.budget_categories.to_a).by_series[series.id]
+    display_plan.by_series[series.id]
+  end
+
+  # true when the bill's category keeps the share it had because a bill in
+  # it has no exchange rate: a share worked out now never reached the line.
+  def share_kept_for?(series)
+    return false if budget.start_date < current_period_start
+
+    display_plan.unpriced.include?(series.category_id)
   end
 
   private
     attr_reader :budget, :user
+
+    def display_plan
+      @display_plan ||= plan_for(budget.budget_categories.to_a)
+    end
 
     def save_up_in_play?
       budget.family.recurring_transactions.where(save_up: true).exists? ||
@@ -123,13 +144,13 @@ class Budget::SaveUpAllocator
     end
 
     # The bills this budget measures. A household budget counts the
-    # family's reported accounts, a personal one its owner's accounts, the
+    # family's reported accounts, a personal one its owner's reported accounts, the
     # same accounts its spending is measured on, so every member who opens
     # the month sees the same shares. Bills without an account count for the
     # household only.
     def save_up_plans
       accounts = if budget.user_id.present?
-        budget.family.accounts.where(owner_id: budget.user_id)
+        budget.family.accounts.where(owner_id: budget.user_id).included_in_reports
       else
         budget.family.accounts.included_in_reports
       end

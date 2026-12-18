@@ -59,7 +59,9 @@ class RecurringTransaction < ApplicationRecord
   validate :anchor_required_for_intervals
   validate :end_mode_fields_consistent
   validate :bill_type_matches_shape
-  validate :save_up_needs_a_rare_bill, if: -> { save_up? && (will_save_change_to_save_up? || will_save_change_to_category_id?) }
+  # A restore writes the switch after the save (see Family::DataImporter), so
+  # the flag still stored must not refuse the archive's category.
+  validate :save_up_needs_a_rare_bill, if: -> { save_up? && !restoring_from_export && (will_save_change_to_save_up? || will_save_change_to_category_id?) }
 
   normalizes :payment_url, with: ->(url) { normalize_payment_url(url) }
 

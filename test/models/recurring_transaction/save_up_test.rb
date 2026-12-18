@@ -145,6 +145,48 @@ class RecurringTransaction::SaveUpTest < ActiveSupport::TestCase
     assert series.errors.of_kind?(:save_up, :needs_category)
   end
 
+  test "a part paid in an earlier month leaves only the rest to fund" do
+    series = create_bill(frequency: "annual", amount: "1200", due: Date.new(2026, 11, 20))
+    occurrence = series.recurring_occurrences.find_by(due_on: Date.new(2026, 11, 20))
+    occurrence.allocations.create!(allocated_amount: 400, currency: "USD", state: "confirmed", source: "user_created", paid_on: Date.new(2026, 11, 25))
+
+    assert_equal 800, share(RecurringTransaction::SaveUp.new(series.reload), saved: 0)
+  end
+
+  test "a part paid in the month itself is still that month's spending to fund" do
+    series = create_bill(frequency: "annual", amount: "1200", due: Date.new(2026, 11, 20))
+    occurrence = series.recurring_occurrences.find_by(due_on: Date.new(2026, 11, 20))
+    occurrence.allocations.create!(allocated_amount: 400, currency: "USD", state: "confirmed", source: "user_created", paid_on: Date.new(2026, 12, 2))
+
+    assert_equal 1200, share(RecurringTransaction::SaveUp.new(series.reload), saved: 0)
+  end
+
+  test "a snoozed payment does not hide an earlier overdue one" do
+    series = create_bill(frequency: "interval", frequency_interval: "2", frequency_interval_unit: "monthly", amount: "300", due: Date.new(2026, 9, 1))
+    september, november = [ Date.new(2026, 9, 1), Date.new(2026, 11, 1) ].map do |due|
+      series.recurring_occurrences.find_by(due_on: due) ||
+        series.recurring_occurrences.create!(family: @family, due_on: due, original_due_on: due, currency: "USD", expected_amount: 300)
+    end
+    assert november.scheduled?
+    september.update!(snoozed_until: Date.new(2027, 2, 1))
+
+    plan = RecurringTransaction::SaveUp.new(series.reload)
+    assert_equal Date.new(2026, 11, 1), plan.due_on_for(DECEMBER)
+    assert plan.overdue_for?(DECEMBER)
+  end
+
+  test "any number of later payments already closed are looked past" do
+    series = create_bill(frequency: "annual", amount: "1200", due: Date.new(2027, 2, 15))
+    (2027..2030).each do |year|
+      due = Date.new(year, 2, 15)
+      occurrence = series.recurring_occurrences.find_by(due_on: due) ||
+        series.recurring_occurrences.create!(family: @family, due_on: due, original_due_on: due, currency: "USD", expected_amount: 1200)
+      occurrence.update!(status: "skipped", closed_at: Time.current, closed_source: "user")
+    end
+
+    assert_equal Date.new(2031, 2, 15), RecurringTransaction::SaveUp.new(series.reload).due_on_for(DECEMBER)
+  end
+
   private
     def save_up_for(**attrs)
       RecurringTransaction::SaveUp.new(build_bill(**attrs))

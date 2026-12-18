@@ -9,6 +9,7 @@ de:
         other: "%{amount} in diesem Monat, noch %{count} Monate"
       overdue: "Überfällig seit %{date}: %{amount}"
       not_in_budget: Diese Rechnung läuft über ein Konto außerhalb dieses Budgets
+      share_kept: Dieser Monat behält seinen bisherigen Anteil, weil für eine Rechnung dieser Kategorie kein Wechselkurs in die Budgetwährung vorliegt
       funded: Für diesen Termin voll angespart
       budget_link: Budget öffnen
     due_label:

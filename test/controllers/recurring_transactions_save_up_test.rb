@@ -103,6 +103,22 @@ class RecurringTransactionsSaveUpTest < ActionDispatch::IntegrationTest
     assert_includes response.body, I18n.t("bills.save_up.share", amount: "$120.00", count: 10)
   end
 
+  test "the drawer says the month kept its share when a bill in the category has no rate" do
+    Budget.find_or_bootstrap(@family, start_date: Date.current, user: @user)
+    series = yearly_bill
+    series.update!(save_up: true)
+    other = yearly_bill
+    other.update!(save_up: true)
+    other.update_columns(currency: "EUR")
+    ExchangeRate.stubs(:find_or_fetch_rate).returns(nil)
+
+    get bill_url(series, display: "drawer"), headers: { "Turbo-Frame" => "drawer" }
+
+    assert_response :success
+    assert_includes response.body, I18n.t("bills.save_up.share_kept")
+    assert_not_includes response.body, I18n.t("bills.save_up.not_in_budget")
+  end
+
   test "a bill that is not saved up for shows no such note" do
     get bill_url(yearly_bill, display: "drawer"), headers: { "Turbo-Frame" => "drawer" }
 

@@ -69,14 +69,15 @@ class RecurringTransaction
     end
 
     # What that payment is expected to cost, in the bill's currency: the price
-    # set on its stored occurrence, else the bill's price on that date.
+    # set on its stored occurrence, else the bill's price on that date. Parts
+    # of it paid before that budget month were spending of an earlier month,
+    # so only the rest is still to fund; parts paid within the month are its
+    # own spending and stay in.
     def target_money_for(period_start)
-      due = due_on_for(period_start)
-      return nil if due.nil?
+      @target_money_for ||= {}
+      return @target_money_for[period_start] if @target_money_for.key?(period_start)
 
-      occurrence = occurrence_due_on(due)
-      amount = occurrence ? occurrence.resolved_expected_amount : series.amount_on(due)
-      Money.new(amount.to_d.abs, series.currency)
+      @target_money_for[period_start] = find_target_money(period_start)
     end
 
     # nil when no rate into the budget currency exists: a guessed amount would
@@ -114,7 +115,7 @@ class RecurringTransaction
       (missing / months).ceil(Money::Currency.new(currency).default_precision)
     end
 
-    Status = Data.define(:due_on, :overdue, :target, :months_left, :share)
+    Status = Data.define(:due_on, :overdue, :target, :months_left, :share, :share_kept)
 
     # What the bill's drawer states for this month. The share is the one the
     # budget the user would open now holds for this bill, read through the
@@ -134,8 +135,9 @@ class RecurringTransaction
       target = target_for(period_start, currency)
       return nil if target.nil?
 
-      share = if budget
-        Budget::SaveUpAllocator.new(budget, user: user).share_for_series(series)
+      allocator = budget && Budget::SaveUpAllocator.new(budget, user: user)
+      share = if allocator
+        allocator.share_for_series(series)
       else
         share_for(currency: currency, period_start: period_start, family: family, saved: 0)
       end
@@ -145,23 +147,22 @@ class RecurringTransaction
         overdue: due < period_start,
         target: target,
         months_left: months_left_from(period_start, family: family),
-        share: share && Money.new(share, currency)
+        share: share && Money.new(share, currency),
+        share_kept: allocator.present? && allocator.share_kept_for?(series)
       )
     end
 
     private
-      # How many later cycles to look past when the ones after this month are
-      # already closed. Paying more than a couple of cycles ahead is rare, and
-      # each step walks the schedule.
-      CLOSED_CYCLES_TO_SKIP = 3
-
       def find_due_on(period_start)
-        open = series.next_open_occurrence
-        open_on = open&.effective_due_on
+        # By the day each open payment is due now: a payment snoozed past
+        # this month must not hide an earlier one that is overdue.
+        open_on = occurrences.select(&:scheduled?).map(&:effective_due_on).min
         return open_on if open_on && open_on < period_start
 
         candidate = series.schedule.first_occurrence_after(period_start - 1)
-        CLOSED_CYCLES_TO_SKIP.times do
+        # Only stored payments can be closed, so this ends at the first cycle
+        # without a stored closed payment.
+        loop do
           break if candidate.nil?
 
           occurrence = occurrence_on_schedule(candidate)
@@ -180,6 +181,21 @@ class RecurringTransaction
 
       def occurrences
         @occurrences ||= series.recurring_occurrences.to_a
+      end
+
+      def find_target_money(period_start)
+        due = due_on_for(period_start)
+        return nil if due.nil?
+
+        occurrence = occurrence_due_on(due)
+        amount = occurrence ? occurrence.resolved_expected_amount : series.amount_on(due)
+        amount = amount.to_d.abs
+        amount = [ amount - paid_before(occurrence, period_start), 0 ].max if occurrence
+        Money.new(amount, series.currency)
+      end
+
+      def paid_before(occurrence, period_start)
+        occurrence.allocations.confirmed.where(paid_on: ...period_start).sum(:allocated_amount).to_d
       end
 
       def occurrence_on_schedule(date)

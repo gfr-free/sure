@@ -1,6 +1,8 @@
 require "test_helper"
 
 class Budget::SaveUpAllocatorTest < ActiveSupport::TestCase
+  include EntriesTestHelper
+
   setup do
     travel_to Date.new(2026, 12, 10)
     @user = users(:family_admin)
@@ -184,6 +186,50 @@ class Budget::SaveUpAllocatorTest < ActiveSupport::TestCase
     december = budget_for(Date.new(2026, 12, 1))
 
     assert_not Budget::SaveUpAllocator.new(december, user: @user).apply!
+  end
+
+  test "a refresh counts spending since the carry was last stored" do
+    save_up_bill(amount: "1200", due: Date.new(2027, 9, 15))
+    december = budget_for(Date.new(2026, 12, 1))
+    december.update!(budgeted_spending: 5000)
+    budget_for(Date.new(2027, 1, 1)).update!(budgeted_spending: 5000)
+    january = budget_for(Date.new(2027, 1, 1))
+    assert_equal 120, line_for(january).save_up_amount
+
+    create_transaction(account: accounts(:depository), amount: 60, date: Date.new(2026, 12, 5), category: @category)
+    Budget::SaveUpAllocator.refresh_for!(@family, user: @user)
+
+    line = line_for(january)
+    assert_equal 60, line.rolled_over_amount
+    assert_equal BigDecimal("126.67"), line.save_up_amount, "1,140 still missing over 9 months"
+  end
+
+  test "a bill on an account left out of reports stays out of its owner's personal month" do
+    accounts(:depository).update!(exclude_from_reports: true)
+    series = save_up_bill(amount: "1200", due: Date.new(2027, 9, 15))
+    personal = @family.budgets.create!(start_date: Date.new(2026, 12, 1), end_date: Date.new(2026, 12, 31), currency: "USD", user: @user)
+    personal.sync_budget_categories
+
+    assert_not Budget::SaveUpAllocator.new(personal, user: @user).apply!
+    assert_equal 0, line_for(personal).save_up_amount
+    assert_nil Budget::SaveUpAllocator.new(personal, user: @user).share_for_series(series)
+  end
+
+  test "a bill whose category kept its share for a missing rate shows no new share" do
+    usd = save_up_bill(amount: "1200", due: Date.new(2027, 9, 15))
+    eur = save_up_bill(amount: "300", due: Date.new(2027, 2, 15), name: "Road tax")
+    december = budget_for(Date.new(2026, 12, 1))
+    assert_equal 220, line_for(december).save_up_amount
+
+    eur.update_columns(currency: "EUR")
+    usd.update!(amount: 2400)
+    ExchangeRate.stubs(:find_or_fetch_rate).returns(nil)
+    Budget::SaveUpAllocator.refresh_for!(@family, user: @user)
+
+    allocator = Budget::SaveUpAllocator.new(december.reload, user: @user)
+    assert_equal 220, line_for(december).save_up_amount, "the line keeps what it had"
+    assert_nil allocator.share_for_series(usd), "the new 240 never reached the budget"
+    assert allocator.share_kept_for?(usd)
   end
 
   private

@@ -6,7 +6,9 @@
     <%= t(status.overdue ? "bills.save_up.overdue" : "bills.save_up.due", date: l(status.due_on, format: :long), amount: format_money(status.target)) %>
   </p>
   <p class="privacy-sensitive">
-    <% if status.share.nil? %>
+    <% if status.share_kept %>
+      <%= t("bills.save_up.share_kept") %>
+    <% elsif status.share.nil? %>
       <%= t("bills.save_up.not_in_budget") %>
     <% elsif status.share.positive? %>
       <%= t("bills.save_up.share", amount: format_money(status.share), count: status.months_left) %>

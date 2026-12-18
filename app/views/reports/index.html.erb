@@ -87,7 +87,7 @@
           <%= render "transactions/searches/filters/badge",
                 param_key: param_key,
                 param_value: param_value,
-                clear_filter_path: clear_filter_reports_path(param_key: param_key, param_value: param_value, **request.query_parameters.symbolize_keys) %>
+                clear_filter_path: report_clear_filter_path(param_key, param_value) %>
         <% end %>
       </ul>
     <% end %>

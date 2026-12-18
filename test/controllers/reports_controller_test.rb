@@ -2519,6 +2519,18 @@ class ReportsControllerTest < ActionDispatch::IntegrationTest
                                       q: { tags: [ work.name ] })
   end
 
+  test "a badge's remove link carries only the report's own parameters" do
+    travel, = seed_tagged_month
+
+    # A raw query string: a path helper would read script_name as its own option.
+    get "/reports?#{{ period_type: "monthly", q: { tags: [ travel.name ] }, script_name: "https://evil.example" }.to_query}"
+
+    assert_response :ok
+    action = css_select("#reports-filter-badges form").first["action"]
+    assert action.start_with?("/reports/clear_filter?"), action
+    refute_includes action, "evil"
+  end
+
   test "removing the last filter value leaves no filter, old parameters included" do
     travel, = seed_tagged_month
 

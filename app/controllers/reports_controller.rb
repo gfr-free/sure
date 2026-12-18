@@ -13,9 +13,6 @@ class ReportsController < ApplicationController
     period_type start_date end_date sort_by sort_direction
     filter_amount_min filter_amount_max filter_date_start filter_date_end trend_granularity
   ].freeze
-  # The filter parameters Reports read before the shared filter menu, still
-  # accepted from old links (see Reports::Filter).
-  LEGACY_FILTER_PARAMS = %w[filter_tag_ids filter_account_id filter_category_id].freeze
   # Sections built from balances: they follow the account filter only.
   BALANCE_SECTIONS = %w[net_worth investment_performance investment_flows].freeze
   # The period tabs, as their links name them.
@@ -175,8 +172,8 @@ class ReportsController < ApplicationController
     key = params[:param_key].to_s
     q[key] = Array(q[key]) - [ params[:param_value].to_s ] if q.key?(key)
 
-    redirect_to reports_path(request.query_parameters.except("param_key", "param_value", "q", *LEGACY_FILTER_PARAMS)
-      .merge(q: q.compact_blank.presence).compact)
+    kept = params.slice(*REPORT_BODY_PARAMS, :trend_category_ids).permit(*REPORT_BODY_PARAMS, trend_category_ids: []).to_h
+    redirect_to reports_path(kept.merge(q: q.compact_blank.presence).compact)
   end
 
   def picker

@@ -87,6 +87,15 @@ module ReportsHelper
     report_filter.to_params.transform_keys { |key| "q[#{key}]" }
   end
 
+  # Where a badge's x goes. Only the report's own parameters are passed on,
+  # never the raw query string, so a crafted key can't become a URL option.
+  def report_clear_filter_path(param_key, param_value)
+    clear_filter_reports_path(
+      param_key: param_key, param_value: param_value, **report_view_fields,
+      trend_category_ids: @category_selection&.selected_values.presence, **reports_filter_params
+    )
+  end
+
   # The active filters as badges: [key, value] pairs, one per value.
   def reports_filter_badges
     report_filter.to_params.flat_map { |key, values| values.map { |value| [ key, value ] } }

@@ -62,6 +62,14 @@ class ReceiptScan::QrParserTest < ActiveSupport::TestCase
     assert_equal [ { "kind" => "rksv", "digest" => Digest::SHA256.hexdigest("rksv:3D0A1E2B:DEMO-KASSE-1") } ], result.identifiers
   end
 
+  test "ignores Austrian training and cancellation receipts" do
+    %w[VFJB U1RP].each do |counter|
+      payload = "_R1-AT1_DEMO-KASSE-1_83470_2026-11-19T09:15:42_12,30_0,00_0,00_0,00_0,00_#{counter}_3D0A1E2B_Pb8ODkjqNfs=_signature=="
+
+      assert_empty ReceiptScan::QrParser.parse([ payload ]).fields, counter
+    end
+  end
+
   test "reads payee and amount from a GiroCode and keeps only the IBAN ending" do
     result = ReceiptScan::QrParser.parse([ epc_payload ])
 

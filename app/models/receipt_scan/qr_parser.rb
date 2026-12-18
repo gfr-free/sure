@@ -17,6 +17,8 @@ require "digest/sha2"
 # characters.
 class ReceiptScan::QrParser
   Result = Data.define(:fields, :identifiers)
+  # RKSV marks training and cancellation receipts in the counter field: "TRA" and "STO", Base64.
+  RKSV_NON_SALES = [ Base64.strict_encode64("TRA"), Base64.strict_encode64("STO") ].freeze
 
   SIGNED_CONFIDENCE = 0.95
   TRANSFER_CONFIDENCE = 0.9
@@ -87,6 +89,7 @@ class ReceiptScan::QrParser
     def austrian_till(text)
       parts = text.split("_")
       return nil unless parts.size >= 12
+      return nil if RKSV_NON_SALES.include?(parts[10])
 
       fields = {}
       total = sum_amounts(parts[5..9], separator: ",")

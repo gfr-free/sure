@@ -192,9 +192,17 @@ class BudgetCategory < ApplicationRecord
   # up for a bill (a share now, or a save-up bill whose carry already covers
   # this month) is remembered, so Budget::SaveUpAllocator does not switch it
   # back on; switching it on clears that.
+  #
+  # Only a real change counts. One transaction: a change saved without its
+  # propagation would never be carried forward, since a retry no longer
+  # changes anything.
   def choose_rollover!(enabled)
-    update!(rollover_enabled: enabled, rollover_opted_out: !enabled && saving_up?)
-    propagate_rollover_choice_forward!
+    return if rollover_enabled? == enabled
+
+    self.class.transaction do
+      update!(rollover_enabled: enabled, rollover_opted_out: !enabled && saving_up?)
+      propagate_rollover_choice_forward!
+    end
   end
 
   def saving_up?

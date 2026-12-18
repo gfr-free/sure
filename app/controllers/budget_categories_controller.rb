@@ -35,8 +35,10 @@ class BudgetCategoriesController < ApplicationController
 
   def update
     @budget_category = @budget.budget_categories.find(params[:id])
-    # A month the user opened before making this choice was created with the
-    # flag off and had nothing to inherit, so the choice also goes forward.
+    # The switch's hidden off-field comes with every save of the line, so
+    # choose_rollover! acts only on a real change, and carries it forward: a
+    # month the user opened before making this choice was created with the
+    # flag off and had nothing to inherit.
     @budget_category.choose_rollover!(rollover_enabled_param) unless rollover_enabled_param.nil?
     @budget_category.update_budgeted_spending!(budgeted_spending_param)
 

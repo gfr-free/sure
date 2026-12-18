@@ -585,6 +585,15 @@ class BudgetCategoryTest < ActiveSupport::TestCase
     assert later.rollover_opted_out?
   end
 
+  test "the switch's unchanged off value is no opt-out" do
+    line = BudgetCategory.create!(budget: @budget, category: Category.create!(name: "Test Insurance #{Time.now.to_f}", family: @family, color: "#aaaaaa"), budgeted_spending: 0, currency: "USD")
+    line.update_budgeted_spending!(120, save_up_amount: 120)
+
+    line.choose_rollover!(false)
+
+    assert_not line.reload.rollover_opted_out?, "rollover was never on, so the user switched nothing off"
+  end
+
   test "rollover switched off on a line without a share is no save-up opt-out" do
     @parent_budget_category.choose_rollover!(false)
 

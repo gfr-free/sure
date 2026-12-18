@@ -35,6 +35,7 @@ pt-BR:
               regex_too_complex: é complexo demais para ser executado com segurança
               regex_too_long: é longo demais (o máximo é de %{count} caracteres)
               regex_backreference: não pode usar referências retroativas (\1 a \9)
+              negative_amount: "deve ser zero ou maior, pois as condições de valor comparam valores sem o sinal. Use a condição \"%{type_label}\" para distinguir receitas de despesas"
   rule:
     actions:
       set_transaction_merchant:

@@ -823,6 +823,73 @@ class Rule::ConditionTest < ActiveSupport::TestCase
     assert_equal "transaction_name", condition.condition_type
   end
 
+  test "rejects a negative value for a new amount condition" do
+    condition = Rule::Condition.new(rule: @transaction_rule, condition_type: "transaction_amount", operator: ">", value: "-50")
+
+    assert_not condition.valid?
+    assert_equal [ :negative_amount ], condition.errors.details[:value].pluck(:error)
+    assert_match "Transaction type", condition.errors[:value].first
+  end
+
+  test "accepts zero and positive values for a new amount condition" do
+    [ "0", "-0", "0.01", "50", "1e3" ].each do |value|
+      condition = Rule::Condition.new(rule: @transaction_rule, condition_type: "transaction_amount", operator: ">", value: value)
+
+      assert condition.valid?, "#{value}: #{condition.errors.full_messages.to_sentence}"
+    end
+  end
+
+  test "rejects a negative amount inside a condition group" do
+    rule = @family.rules.build(resource_type: "transaction", actions: [ Rule::Action.new(action_type: "exclude_transaction") ])
+    group = rule.conditions.build(condition_type: "compound", operator: "and")
+    group.sub_conditions.build(condition_type: "transaction_amount", operator: "<", value: "-50")
+
+    assert_not rule.save
+  end
+
+  test "a stored negative amount stays savable and matches as before" do
+    rule = @family.rules.create!(
+      resource_type: "transaction",
+      actions: [ Rule::Action.new(action_type: "exclude_transaction") ],
+      conditions: [ Rule::Condition.new(condition_type: "transaction_amount", operator: ">", value: "50") ]
+    )
+    condition = rule.conditions.first
+    # A value saved before negative amounts were rejected.
+    condition.update_column(:value, "-50")
+
+    # The edit form resubmits the stored value, possibly formatted differently.
+    rule.reload.update!(name: "Renamed", conditions_attributes: [ { id: condition.id, condition_type: "transaction_amount", operator: ">", value: "-50.00" } ])
+    assert_equal "Renamed", rule.reload.name
+
+    condition.reload
+    assert_equal 5, condition.apply(condition.prepare(@rule_scope)).count
+
+    condition.update!(operator: "<")
+    assert_equal 0, condition.apply(condition.prepare(@rule_scope)).count
+  end
+
+  test "editing a stored negative amount needs a value of zero or more" do
+    condition = Rule::Condition.create!(rule: @transaction_rule, condition_type: "transaction_amount", operator: ">", value: "50")
+    condition.update_column(:value, "-50")
+    condition.reload
+
+    condition.value = "-60"
+    assert_not condition.valid?
+
+    condition.value = "60"
+    assert condition.valid?, condition.errors.full_messages.to_sentence
+  end
+
+  test "switching a condition with a negative value to amount is rejected" do
+    condition = Rule::Condition.create!(rule: @transaction_rule, condition_type: "transaction_name", operator: "=", value: "-50")
+
+    condition.condition_type = "transaction_amount"
+    condition.operator = ">"
+
+    assert_not condition.valid?
+    assert_equal [ :negative_amount ], condition.errors.details[:value].pluck(:error)
+  end
+
   test "filter falls back gracefully when persisted condition_type is unsupported" do
     # Bypass validations to simulate legacy rows that already exist in the database.
     condition = Rule::Condition.new(

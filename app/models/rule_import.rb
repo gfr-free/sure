@@ -250,6 +250,8 @@ class RuleImport < Import
         )
       end
 
+      condition.imported = true
+
       # Handle compound conditions with sub_conditions
       if condition_data["sub_conditions"].present?
         condition_data["sub_conditions"].each do |sub_condition_data|

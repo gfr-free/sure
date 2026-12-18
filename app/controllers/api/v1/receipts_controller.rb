@@ -22,7 +22,7 @@ class Api::V1::ReceiptsController < Api::V1::BaseController
     # since: a retry reads nothing.
     return render_retried_upload(client_upload_id) if client_upload_id && current_resource_owner.receipt_scans.exists?(client_upload_id:)
 
-    unless ReceiptScan.extraction_available?(family: family, user: current_resource_owner)
+    unless ReceiptScan.extraction_available?(family: family, user: current_resource_owner, content_type: first_upload_content_type)
       return render_json({ error: "ai_unavailable", message: "Receipt scanning is not available on this instance." }, status: :forbidden)
     end
 
@@ -58,6 +58,12 @@ class Api::V1::ReceiptsController < Api::V1::BaseController
   end
 
   private
+    # The first file is the one that is read.
+    def first_upload_content_type
+      upload = Array(params[:files]).first
+      upload.content_type.to_s if upload.respond_to?(:content_type)
+    end
+
     # The scan this user's earlier request with the same client_upload_id made, under the rule
     # `show` reads scans by. One the user can no longer see (the account was unshared, deleted or
     # moved) is a conflict rather than a second upload under the same id.

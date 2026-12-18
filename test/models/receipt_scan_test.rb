@@ -8,25 +8,33 @@ class ReceiptScanTest < ActiveSupport::TestCase
     @account = accounts(:depository)
   end
 
-  test "receipts are read only when a photo can be: by a model that reads images, or through OCR" do
+  test "AI reads receipts only when a photo can be: by a model that reads images, or through OCR" do
     use_ai_routes(extract_pdf: %w[gpu/qwen3-8b])
-    assert_not ReceiptScan.extraction_available?(family: @family, user: @user)
+    assert_not ReceiptScan.ai_reading_available?(family: @family, user: @user)
 
     use_ai_routes(extract_pdf: %w[openai/gpt-4.1-mini])
-    assert ReceiptScan.extraction_available?(family: @family, user: @user)
+    assert ReceiptScan.ai_reading_available?(family: @family, user: @user)
 
     ocr = Ai::Config::Model.new(endpoint: Ai::Config::Endpoint.new(name: :ocr, protocol: :compatible, base_url: "http://ocr.local:8080/v1", location: :local),
                                 name: "unlimited-ocr-2", capabilities: %i[ocr vision], ocr_prompt: "unlimited_ocr_2")
     text_model = AiTestHelper.test_config.models.find { _1.name == "qwen3-8b" }
     Ai::Config.with(AiTestHelper.build_ai_config([ text_model, ocr ], { extract_pdf: %w[gpu/qwen3-8b ocr/unlimited-ocr-2] })) do
-      assert ReceiptScan.extraction_available?(family: @family, user: @user)
+      assert ReceiptScan.ai_reading_available?(family: @family, user: @user)
     end
   end
 
-  test "receipts aren't read for a member who turned AI off" do
+  test "AI doesn't read receipts for a member who turned AI off" do
     use_ai_routes
     @user.update!(ai_enabled: false)
 
+    assert_not ReceiptScan.ai_reading_available?(family: @family, user: @user)
+  end
+
+  test "receipts can be scanned without AI, read by the stages that need none" do
+    use_no_ai
+    assert ReceiptScan.extraction_available?(family: @family, user: @user)
+
+    ReceiptScan::LocalReading.stubs(:available?).returns(false)
     assert_not ReceiptScan.extraction_available?(family: @family, user: @user)
   end
 

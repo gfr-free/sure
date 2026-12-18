@@ -3,6 +3,7 @@
 require "test_helper"
 
 class Api::V1::ReceiptsControllerTest < ActionDispatch::IntegrationTest
+  include ReceiptPdfHelper
   setup do
     @admin = users(:family_admin)
     @family = @admin.family
@@ -17,6 +18,8 @@ class Api::V1::ReceiptsControllerTest < ActionDispatch::IntegrationTest
 
   test "403 when receipt scanning is unavailable" do
     use_ai_routes(extract_pdf: %w[gpu/qwen3-8b])   # can't read a photo
+    # No stage that reads photos without AI either.
+    ReceiptScan::LocalReading.stages.each { |stage| stage.stubs(:reads?).with("image/jpeg").returns(false) }
 
     assert_no_difference "ReceiptScan.count" do
       post api_v1_receipts_url,
@@ -26,6 +29,20 @@ class Api::V1::ReceiptsControllerTest < ActionDispatch::IntegrationTest
 
     assert_response :forbidden
     assert_equal "ai_unavailable", JSON.parse(response.body)["error"]
+  end
+
+  test "a PDF is accepted when no AI model can read receipts, as it is read without AI" do
+    use_ai_routes(extract_pdf: %w[gpu/qwen3-8b])   # can't read a photo
+    pdf = Rack::Test::UploadedFile.new(StringIO.new(receipt_pdf([ "Corner Grocer", "Total 12.30" ])), "application/pdf",
+                                       original_filename: "receipt.pdf")
+
+    assert_difference "ReceiptScan.count", 1 do
+      post api_v1_receipts_url,
+           params: { account_id: @account.id, files: [ pdf ] },
+           headers: api_headers(@api_key)
+    end
+
+    assert_response :accepted
   end
 
   test "403 when the user hasn't turned on preview features" do

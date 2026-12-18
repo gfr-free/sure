@@ -103,7 +103,7 @@ class ReceiptScanEvaluationTest < ActiveSupport::TestCase
     FileUtils.rm(@dir.glob("*"))
     FileUtils.cp(file_fixture("receipts/receipt.pdf"), @dir.join("a.pdf"))
     File.write(@dir.join("a.json"), { total: "50.00", currency: "USD" }.to_json)
-    ReceiptScan.stubs(:extraction_available?).returns(true)
+    ReceiptScan.stubs(:ai_reading_available?).returns(true)
     stub_ai(:scan_receipt, returns: receipt_ai_answer(total: 50.0, currency: "USD", date: "2026-11-14", line_items: []))
 
     assert_equal [ "incomplete_reading" ], evaluate["results"].first["flags"]

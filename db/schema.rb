@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_09_100000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_18_100000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -2205,6 +2205,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_100000) do
     t.string "client_upload_id"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.jsonb "local_reading"
     t.index ["account_id", "read_model", "updated_at"], name: "index_receipt_scans_on_account_and_read_model", where: "(read_with IS NOT NULL)"
     t.index ["account_id"], name: "index_receipt_scans_on_account_id"
     t.index ["family_id", "created_at"], name: "index_receipt_scans_on_family_id_and_created_at"

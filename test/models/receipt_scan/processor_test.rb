@@ -524,6 +524,7 @@ class ReceiptScan::ProcessorTest < ActiveSupport::TestCase
   end
 
   test "sends a PDF receipt as the PDF to a model that reads documents" do
+    ReceiptScan::LocalReading::Stages::PdfText.stubs(:available?).returns(false)   # nothing read without AI
     scan = upload("receipt.pdf", "application/pdf")
     requests = stub_ai(:scan_receipt, returns: receipt_ai_answer(date: @date.iso8601))
 

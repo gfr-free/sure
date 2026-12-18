@@ -1,7 +1,11 @@
-# The requester of :scan_receipt: reads a processing ReceiptScan's file with the routed AI model
-# (ai_generation, outside any database transaction), checks the reading and applies it under the
-# scan's locks (apply_ai): onto the placeholder transaction, split by category. Reading starts
-# from the way that last worked for the account and model; an answer with a blocking problem moves on to the next way.
+# The requester of :scan_receipt: reads a processing ReceiptScan's file, checks the reading and
+# applies it under the scan's locks: onto the placeholder transaction, split by category.
+# The file is read without AI first (ReceiptScan::LocalReading). A reading that is sure and has
+# no blocking problem is applied right away (ai_generation returns nil), and so is any reading
+# when the uploader has no AI model that can read receipts. Otherwise the routed AI model reads
+# it (ai_generation, outside any database transaction; apply_ai), starting from the way that
+# last worked for the account and model; an answer with a blocking problem moves on to the next
+# way. The reading without AI is kept on the scan for when the AI fails.
 class ReceiptScan::Processor
   include Ai::Requester
   ai_feature :scan_receipt
@@ -76,6 +80,8 @@ class ReceiptScan::Processor
       return
     end
 
+    return if read_locally
+
     reading = Ai::PdfReading.new(file: document_file, family:, user: scan.user, feature: :scan_receipt,
                                  max_pages: Ai::Generations::ScanReceipt::MAX_PAGES)
     @generation = reading.as_generation(Ai::Generations::ScanReceipt, start: last_passing_way(reading), accept: method(:acceptable?),
@@ -86,28 +92,15 @@ class ReceiptScan::Processor
     return 0 unless scan
 
     @route = result.route
-    @extraction = self.class.with_stored_total(ReceiptScan::Extraction.from_ai(result.value), account: scan.account)
+    apply_reading(result.value)
+  end
 
-    outcome = with_completion_locks do
-      next unless scan.processing?
-      next :gone unless placeholder
-      next :no_access unless uploader_can_write?
-
-      apply_extraction
-      scan.remember_reading!(@generation.outcome, tuned_model: @generation.tuned_model) if @generation&.outcome
-      :applied
-    end
-    case outcome
-    when :gone then record_failure(Failure.new("The receipt's transaction was deleted"), reason: :transaction_deleted)
-    when :no_access then record_failure(Failure.new("The uploader can no longer change this account"), reason: :access_lost)
-    end
-    outcome == :applied ? 1 : 0
-  rescue ActiveRecord::RecordNotFound => error
-    # A row the completion locks or reads was deleted while the receipt was read. Unless the scan
-    # went with it, it ends failed rather than stay processing: nothing reads it again.
-    @scan = ReceiptScan.find_by(id: scan.id)
-    record_failure(error, reason: :read_failed) if scan
-    0
+  # A reading without AI, from ReceiptScan::LocalReading (a Result, or what ReceiptScan#local_reading
+  # stored). incomplete: it wasn't sure of the total or the date, which the user should check.
+  def apply_local(value, read_with:, incomplete:)
+    @read_with = read_with
+    @incomplete = incomplete
+    apply_reading(value)
   end
 
   # A file no route of the uploader's can read waits for review with the reason; anything else,
@@ -117,6 +110,12 @@ class ReceiptScan::Processor
     return unless scan && (@scan = ReceiptScan.find_by(id: scan.id))
 
     @placeholder = scan.linked_transaction
+    # What was read without AI is better than nothing: the user checks it.
+    if scan.processing? && (stored = scan.local_reading).present?
+      log_ai_failure(error, fallback: true)
+      return apply_local(stored["value"], read_with: stored["read_with"], incomplete: true)
+    end
+
     unless error.is_a?(Ai::Error::Unavailable) && UNUSABLE_ANSWERS.exclude?(error.reason.to_s)
       return record_failure(error, reason: error.is_a?(Ai::Error::Unavailable) ? :unusable_answer : :read_failed)
     end
@@ -135,6 +134,60 @@ class ReceiptScan::Processor
     attr_reader :scan, :extraction, :problems
 
     def family = scan.family
+
+    # Applies a reading (the AI's answer, or one in its shape) onto the placeholder. Returns 1, or 0
+    # when nothing was applied.
+    def apply_reading(value)
+      @extraction = self.class.with_stored_total(ReceiptScan::Extraction.from_ai(value), account: scan.account)
+
+      outcome = with_completion_locks do
+        next unless scan.processing?
+        next :gone unless placeholder
+        next :no_access unless uploader_can_write?
+
+        apply_extraction
+        scan.remember_reading!(@generation.outcome, tuned_model: @generation.tuned_model) if @generation&.outcome
+        :applied
+      end
+      case outcome
+      when :gone then record_failure(Failure.new("The receipt's transaction was deleted"), reason: :transaction_deleted)
+      when :no_access then record_failure(Failure.new("The uploader can no longer change this account"), reason: :access_lost)
+      end
+      outcome == :applied ? 1 : 0
+    rescue ActiveRecord::RecordNotFound => error
+      # A row the completion locks or reads was deleted while the receipt was read. Unless the scan
+      # went with it, it ends failed rather than stay processing: nothing reads it again.
+      @scan = ReceiptScan.find_by(id: scan.id)
+      record_failure(error, reason: :read_failed) if scan
+      0
+    end
+
+    # Reads the file without AI and applies the reading when it is sure, or, when the uploader has
+    # no AI model at all, whatever it read. Returns whether it applied one; when not, the reading is
+    # kept on the scan for ai_failed and the AI reads the receipt. With nothing read and no AI, the
+    # AI path ends the scan for review as it always did.
+    def read_locally
+      # A retried AI run (rate limit, busy model) doesn't read the file again: the first run
+      # stored what it read, {} for nothing.
+      return false unless scan.local_reading.nil?
+
+      local = begin
+        ReceiptScan::LocalReading.new(scan, today:).run
+      rescue ReceiptScan::LocalReading::Error, DocumentFile::Error
+        nil
+      end
+      scan.update!(local.attributes) if local&.attributes.present?
+
+      if local&.sure? && acceptable?(local.value)
+        apply_local(local.value, read_with: local.read_with, incomplete: false)
+      elsif local && !local.empty? && Ai.plan(:scan_receipt, family:, user: scan.user).nil?
+        apply_local(local.value, read_with: local.read_with, incomplete: !local.sure?)
+      else
+        scan.update!(local_reading: local.nil? || local.empty? ? {} : local.to_stored)
+        return false
+      end
+      true
+    end
 
     def document_file
       DocumentFile.new(scan.file.download, content_type: scan.file.content_type, filename: scan.file.filename.to_s)
@@ -190,7 +243,7 @@ class ReceiptScan::Processor
       # No way of reading gave an answer that passed (a page went unread, or every answer had a
       # blocking problem): the first answer is applied, for the user to check. Flagged unless a
       # blocking problem already explains it.
-      scan.flag!(:incomplete_reading) if @generation&.outcome&.passed? == false && !blocked?
+      scan.flag!(:incomplete_reading) if (@incomplete || @generation&.outcome&.passed? == false) && !blocked?
 
       fill(placeholder)
       # Recorded as read before the split: a receipt still being read can't be split.
@@ -215,15 +268,21 @@ class ReceiptScan::Processor
       end
       return unless failed
 
+      log_ai_failure(error)
+    end
+
+    # fallback: the reading without AI was applied in its place.
+    def log_ai_failure(error, fallback: false)
+      message = failure_message(error)
       DebugLogEntry.capture(
         category: "ai",
-        level: "error",
-        message: "Receipt extraction failed: #{message}",
+        level: fallback ? "warn" : "error",
+        message: fallback ? "Receipt extraction failed, kept the reading without AI: #{message}" : "Receipt extraction failed: #{message}",
         source: self.class.name,
         family:,
         account: scan.account,
         user: scan.user,
-        metadata: { receipt_scan_id: scan.id, error_class: error&.class&.name }
+        metadata: { receipt_scan_id: scan.id, error_class: error&.class&.name, reason: (error.reason.to_s if error.respond_to?(:reason)) }.compact
       )
     end
 
@@ -304,7 +363,7 @@ class ReceiptScan::Processor
           "endpoint" => @route&.model&.endpoint&.name,
           "model" => @route&.model&.name,
           "prompt" => @route&.prompt.presence || Ai::Generations::ScanReceipt.prompt_key,
-          "read_with" => @generation&.outcome&.way&.to_s,
+          "read_with" => @read_with || @generation&.outcome&.way&.to_s,
           "extracted_at" => Time.current.iso8601,
           "raw_output" => extraction.to_h.as_json,
           "validation" => problems

@@ -1,0 +1,92 @@
+[
+  {
+    "name": "ci / test_system",
+    "status": "completed",
+    "conclusion": "success",
+    "details_url": "https://github.com/we-promise/sure/actions/runs/49427574062/job/152152235042"
+  },
+  {
+    "name": "ci / test_unit",
+    "status": "completed",
+    "conclusion": "success",
+    "details_url": "https://github.com/we-promise/sure/actions/runs/49427574062/job/152149636381"
+  },
+  {
+    "name": "CodeRabbit",
+    "status": "completed",
+    "conclusion": "skipped",
+    "details_url": "https://app.coderabbit.ai/change-stack/we-promise/sure/pull/3340"
+  },
+  {
+    "name": "Live evals and transport tests",
+    "status": "completed",
+    "conclusion": "skipped",
+    "details_url": "https://github.com/we-promise/sure/actions/runs/49427574022/job/152143884335"
+  },
+  {
+    "name": "ci / lint_js",
+    "status": "completed",
+    "conclusion": "success",
+    "details_url": "https://github.com/we-promise/sure/actions/runs/49427574062/job/152143884084"
+  },
+  {
+    "name": "ci / scan_ruby",
+    "status": "completed",
+    "conclusion": "success",
+    "details_url": "https://github.com/we-promise/sure/actions/runs/49427574062/job/152143883922"
+  },
+  {
+    "name": "ci / lint",
+    "status": "completed",
+    "conclusion": "success",
+    "details_url": "https://github.com/we-promise/sure/actions/runs/49427574062/job/152143883914"
+  },
+  {
+    "name": "ci / test_system (2/3)",
+    "status": "completed",
+    "conclusion": "success",
+    "details_url": "https://github.com/we-promise/sure/actions/runs/49427574062/job/152143883873"
+  },
+  {
+    "name": "ci / test_unit (2/2)",
+    "status": "completed",
+    "conclusion": "success",
+    "details_url": "https://github.com/we-promise/sure/actions/runs/49427574062/job/152143883863"
+  },
+  {
+    "name": "ci / test_system (1/3)",
+    "status": "completed",
+    "conclusion": "success",
+    "details_url": "https://github.com/we-promise/sure/actions/runs/49427574062/job/152143883860"
+  },
+  {
+    "name": "ci / scan_js",
+    "status": "completed",
+    "conclusion": "success",
+    "details_url": "https://github.com/we-promise/sure/actions/runs/49427574062/job/152143883831"
+  },
+  {
+    "name": "ci / test_api_docs",
+    "status": "completed",
+    "conclusion": "success",
+    "details_url": "https://github.com/we-promise/sure/actions/runs/49427574062/job/152143883732"
+  },
+  {
+    "name": "ci / test_unit (1/2)",
+    "status": "completed",
+    "conclusion": "success",
+    "details_url": "https://github.com/we-promise/sure/actions/runs/49427574062/job/152143883723"
+  },
+  {
+    "name": "ci / test_system (3/3)",
+    "status": "completed",
+    "conclusion": "success",
+    "details_url": "https://github.com/we-promise/sure/actions/runs/49427574062/job/152143883309"
+  },
+  {
+    "name": "security-scan",
+    "status": "completed",
+    "conclusion": "success",
+    "details_url": "https://github.com/we-promise/sure/actions/runs/49427574020/job/152143882291"
+  }
+]

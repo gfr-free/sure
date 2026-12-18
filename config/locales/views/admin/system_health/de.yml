@@ -118,6 +118,8 @@ de:
         notes:
           environment_disabled: "Die geladene Integration ist für diese Rails-Umgebung deaktiviert."
           explicitly_disabled: "SKYLIGHT_ENABLED deaktiviert die Instrumentierung ausdrücklich."
+          receipt_ocr_languages_missing: "Tesseract ist installiert, aber das englische oder deutsche Sprachpaket fehlt. Belege werden mit den vorhandenen Paketen gelesen."
+          receipt_ocr_no_default_languages: "Tesseract ist ohne das englische und deutsche Sprachpaket installiert. Texterkennung gibt es nur für Mitglieder, deren eigenes Sprachpaket installiert ist."
           self_hosted_checkout_disabled: "Abonnement-Checkout und Abrechnungsportal sind im Self-Hosting-Modus deaktiviert. Stripe-Webhooks können weiterhin konfiguriert werden; Checkout-Preis-IDs sind hier nicht erforderlich."
           browser_analytics_disabled: "Browser-Analytics sind für diese Umgebung deaktiviert. Dies deaktiviert den separat konfigurierten Server-Client nicht."
           shared_feedback_configured: "Self-Hosting-Feedback hat ein separates mitgeliefertes Projekt und ist laut Konfiguration aktiviert. Ein eigener POSTHOG_KEY ist nicht erforderlich. Browser-Opt-out und SDK-Verfügbarkeit werden nicht überprüft."
@@ -148,6 +150,10 @@ de:
             title: Logtail
             description: "Optionale Weiterleitung von Produktionslogs. Ohne Konfiguration protokolliert die Anwendung weiterhin über die Standardausgabe."
             guidance: "Setz LOGTAIL_API_KEY und LOGTAIL_INGESTING_HOST gemeinsam und starte betroffene Dienste neu. Diese Prüfung erzeugt keinen Test-Logeintrag."
+          receipt_ocr:
+            title: Texterkennung für Belege
+            description: "Optionale Texterkennung (Tesseract) für Belegfotos und gescannte PDFs, ohne KI. Diese Prüfung fragt das Programm tesseract in diesem Web-Prozess nach seinen Sprachpaketen; Hintergrund-Worker, die Belege lesen, brauchen dieselben Pakete."
+            guidance: "Das offizielle Docker-Image enthält tesseract-ocr mit dem englischen und deutschen Sprachpaket. Bei anderen Installationen tesseract-ocr, tesseract-ocr-eng und tesseract-ocr-deu (und das Paket der eigenen Sprache) in den Web- und Worker-Containern installieren. Ohne sie liest nur die KI Fotos, wenn sie eingerichtet ist."
       configuration:
         description: "Die für diesen Web-Prozess sichtbare Konfiguration. Diese Prüfungen versenden keine E-Mails, kontaktieren keine Anbieter und laden keine Dateien hoch oder herunter. Konfiguriert bedeutet, dass Einstellungen vorhanden sind. Zustellung, Anbieterzugriff und Speicherzugriff wurden damit nicht überprüft."
         statuses:

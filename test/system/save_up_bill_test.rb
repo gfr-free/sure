@@ -3,6 +3,8 @@ require "application_system_test_case"
 # Turning on "save up until it is due" in the bill dialog puts the monthly
 # share into this month's budget line of the bill's category.
 class SaveUpBillTest < ApplicationSystemTestCase
+  include ActiveJob::TestHelper
+
   setup do
     sign_in @user = users(:family_admin)
     @user.update!(preferences: (@user.preferences || {}).merge("preview_features_enabled" => true))
@@ -26,9 +28,11 @@ class SaveUpBillTest < ApplicationSystemTestCase
 
     find("label[for='recurring_transaction_save_up']").click
     assert find("#recurring_transaction_save_up", visible: :all).checked?
-    click_on I18n.t("recurring_transactions.form.submit")
+    perform_enqueued_jobs(only: SaveUpRefreshJob) do
+      click_on I18n.t("recurring_transactions.form.submit")
 
-    assert_text I18n.t("recurring_transactions.update.success")
+      assert_text I18n.t("recurring_transactions.update.success")
+    end
     assert @bill.reload.save_up?
 
     budget = Budget.find_existing(@family, start_date: Date.current, user: @user)

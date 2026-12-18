@@ -101,6 +101,10 @@ class RecurringTransaction < ApplicationRecord
   before_save :preserve_detected_name, if: -> { name_changed? && name_was.present? && matcher_hints.to_h["detected_name"].blank? }
   after_commit :pin_amount_on_dates_already_due, on: :update, if: :saved_change_to_amount?
   after_update :record_price_change, if: :saved_change_to_amount?
+  # Last of the commit callbacks, so a failure in one above cannot hold it
+  # back. Queued rather than run here, so every route that changes a bill
+  # (forms, the API, the assistant) refreshes the budgets alike.
+  after_commit :refresh_save_up_budgets_later, if: :save_up_refresh_needed?
 
   # Form state for the frequency picker and the create-bill dialog;
   # FrequencyPreset and the controller translate these on save. Not persisted.
@@ -237,6 +241,20 @@ class RecurringTransaction < ApplicationRecord
     if merchant_id.blank? && name.blank?
       errors.add(:base, :merchant_or_name_required)
     end
+  end
+
+  # Any change to a save-up bill can move its due date, amount or category,
+  # and with them its monthly share; a bill whose switch was just turned off
+  # or that was deleted takes its share back out. A restore brings its own
+  # budget lines.
+  def save_up_refresh_needed?
+    return false if restoring_from_export
+
+    save_up? || saved_change_to_save_up?
+  end
+
+  def refresh_save_up_budgets_later
+    SaveUpRefreshJob.perform_later(family)
   end
 
   # Saving up runs through the budget line of the bill's category, and only

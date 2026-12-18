@@ -1571,10 +1571,12 @@ class Family::DataImporter
         # value -- both columns are NOT NULL, so assigning nil would fail the
         # save; a new row with no amount budgets 0.
         rollover = ActiveModel::Type::Boolean.new.cast(data["rollover_enabled"])
+        rollover_opted_out = ActiveModel::Type::Boolean.new.cast(data["rollover_opted_out"])
         budget_category.assign_attributes(
           category_id: new_category_id,
           budgeted_spending: data["budgeted_spending"].present? ? data["budgeted_spending"].to_d : (budget_category.budgeted_spending || 0),
           rollover_enabled: rollover.nil? ? budget_category.rollover_enabled : rollover,
+          rollover_opted_out: rollover_opted_out.nil? ? budget_category.rollover_opted_out : rollover_opted_out,
           save_up_amount: data["save_up_amount"].present? ? data["save_up_amount"].to_d : (budget_category.save_up_amount || 0),
           currency: data["currency"] || budget.currency
         )

@@ -2,6 +2,7 @@ require "test_helper"
 
 class Budget::SaveUpAllocatorTest < ActiveSupport::TestCase
   include EntriesTestHelper
+  include ActiveJob::TestHelper
 
   setup do
     travel_to Date.new(2026, 12, 10)
@@ -53,7 +54,9 @@ class Budget::SaveUpAllocatorTest < ActiveSupport::TestCase
     save_up_bill(amount: "1200", due: Date.new(2027, 9, 15))
     december = budget_for(Date.new(2026, 12, 1))
     december.update!(budgeted_spending: 5000)
-    line_for(december).update_budgeted_spending!(0)
+    # The 120 set aside went on something else.
+    create_transaction(amount: 120, date: Date.new(2026, 12, 5), category: @category)
+    @family.touch
     Budget::RolloverCalculator.new(family: @family, user: nil).recompute!
 
     budget_for(Date.new(2027, 1, 1)).update!(budgeted_spending: 5000)
@@ -126,7 +129,7 @@ class Budget::SaveUpAllocatorTest < ActiveSupport::TestCase
   test "rollover the user turned off after the share landed stays off" do
     series = save_up_bill(amount: "1200", due: Date.new(2027, 9, 15))
     december = budget_for(Date.new(2026, 12, 1))
-    line_for(december).update!(rollover_enabled: false)
+    line_for(december).choose_rollover!(false)
 
     series.update!(amount: 2400)
     Budget::SaveUpAllocator.refresh_for!(@family, user: @user)
@@ -230,6 +233,100 @@ class Budget::SaveUpAllocatorTest < ActiveSupport::TestCase
     assert_equal 220, line_for(december).save_up_amount, "the line keeps what it had"
     assert_nil allocator.share_for_series(usd), "the new 240 never reached the budget"
     assert allocator.share_kept_for?(usd)
+  end
+
+  test "rollover switched off stays off when the share drops to zero and comes back" do
+    series = save_up_bill(amount: "1200", due: Date.new(2027, 9, 15))
+    december = budget_for(Date.new(2026, 12, 1))
+    line_for(december).choose_rollover!(false)
+
+    series.update!(save_up: false)
+    Budget::SaveUpAllocator.refresh_for!(@family, user: @user)
+    assert_equal 0, line_for(december).save_up_amount
+
+    series.update!(save_up: true)
+    Budget::SaveUpAllocator.refresh_for!(@family, user: @user)
+
+    line = line_for(december)
+    assert_equal 120, line.save_up_amount
+    assert_not line.rollover_enabled?, "the user's choice outlives the share"
+    assert line.rollover_opted_out?
+  end
+
+  test "switching rollover back on clears the opt-out" do
+    save_up_bill(amount: "1200", due: Date.new(2027, 9, 15))
+    line = line_for(budget_for(Date.new(2026, 12, 1)))
+    line.choose_rollover!(false)
+    line.choose_rollover!(true)
+
+    assert line.reload.rollover_enabled?
+    assert_not line.rollover_opted_out?
+  end
+
+  test "a month bootstrapped after an opt-out inherits it" do
+    save_up_bill(amount: "1200", due: Date.new(2027, 9, 15))
+    december = budget_for(Date.new(2026, 12, 1))
+    december.update!(budgeted_spending: 5000)
+    line_for(december).choose_rollover!(false)
+
+    january = line_for(budget_for(Date.new(2027, 1, 1)))
+    assert_not january.rollover_enabled?
+    assert january.rollover_opted_out?
+  end
+
+  test "a month not set up yet counts the carry it will get" do
+    save_up_bill(amount: "1200", due: Date.new(2027, 9, 15))
+    december = budget_for(Date.new(2026, 12, 1))
+    december.update!(budgeted_spending: 5000)
+    line_for(december).update_budgeted_spending!(600)
+    Budget::RolloverCalculator.new(family: @family, user: nil).recompute!
+
+    january = budget_for(Date.new(2027, 1, 1))
+    assert_not january.initialized?
+    # 600 carried, 600 missing over 9 months.
+    assert_equal BigDecimal("66.67"), line_for(january).save_up_amount
+
+    january.update!(budgeted_spending: 5000)
+    assert_equal BigDecimal("66.67"), line_for(budget_for(Date.new(2027, 1, 1))).save_up_amount, "setting the month up does not change the share"
+  end
+
+  test "the allocator keeps what the user planned on top when the line sits below its share" do
+    series = save_up_bill(amount: "1200", due: Date.new(2027, 9, 15))
+    line = line_for(budget_for(Date.new(2026, 12, 1)))
+    # Written past validation, as data from before the rule would be.
+    line.update_columns(budgeted_spending: 50)
+
+    series.update!(amount: 2400)
+    Budget::SaveUpAllocator.refresh_for!(@family, user: @user)
+
+    line.reload
+    assert_equal 240, line.save_up_amount
+    assert_equal 240, line.budgeted_spending, "nothing of the user's own was left to keep"
+  end
+
+  test "deleting a save-up bill takes its share back out of every month to come" do
+    series = save_up_bill(amount: "1200", due: Date.new(2027, 9, 15))
+    december = budget_for(Date.new(2026, 12, 1))
+    january = budget_for(Date.new(2027, 1, 1))
+    assert line_for(january).save_up_amount.positive?
+
+    perform_enqueued_jobs(only: SaveUpRefreshJob) { series.destroy! }
+
+    assert_equal 0, line_for(december).save_up_amount
+    assert_equal 0, line_for(january).save_up_amount
+  end
+
+  test "the refresh job covers personal budgets the editing member cannot reach" do
+    @family.update!(personal_budgets: true)
+    member = users(:family_member)
+    personal = @family.budgets.create!(start_date: Date.new(2026, 12, 1), end_date: Date.new(2026, 12, 31), currency: "USD", user: member)
+    personal.sync_budget_categories
+    save_up_bill(amount: "1200", due: Date.new(2027, 9, 15))
+    accounts(:depository).update_column(:owner_id, member.id)
+
+    perform_enqueued_jobs(only: SaveUpRefreshJob)
+
+    assert_equal 120, line_for(personal).save_up_amount
   end
 
   private

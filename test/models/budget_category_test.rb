@@ -542,6 +542,55 @@ class BudgetCategoryTest < ActiveSupport::TestCase
     assert_equal 1000, @parent_budget_category.reload.budgeted_spending
   end
 
+  test "only the part planned on top of a save-up share can move" do
+    other_parent = Category.create!(name: "Test Transport #{Time.now.to_f}", family: @family, color: "#e99537")
+    destination = BudgetCategory.create!(budget: @budget, category: other_parent, budgeted_spending: 0, currency: "USD")
+    source = BudgetCategory.create!(budget: @budget, category: Category.create!(name: "Test Insurance #{Time.now.to_f}", family: @family, color: "#aaaaaa"), budgeted_spending: 0, currency: "USD")
+    source.update_budgeted_spending!(170, save_up_amount: 120)
+
+    assert_equal 50, source.movable_allocation
+    error = assert_raises(BudgetCategory::InvalidMove) do
+      BudgetCategory.move_allocation!(from: source, to: destination, amount: 51)
+    end
+    assert_equal :save_up_share, error.reason
+
+    BudgetCategory.move_allocation!(from: source, to: destination, amount: 50)
+    assert_equal 120, source.reload.budgeted_spending
+    assert_equal 120, source.save_up_amount
+  end
+
+  test "an allocation cannot be edited below its save-up share" do
+    line = BudgetCategory.create!(budget: @budget, category: Category.create!(name: "Test Insurance #{Time.now.to_f}", family: @family, color: "#aaaaaa"), budgeted_spending: 0, currency: "USD")
+    line.update_budgeted_spending!(170, save_up_amount: 120)
+
+    error = assert_raises(ActiveRecord::RecordInvalid) { line.update_budgeted_spending!(100) }
+    assert_includes error.record.errors.details[:budgeted_spending].map { |detail| detail[:error] }, :below_save_up_share
+    assert_equal 170, line.reload.budgeted_spending
+
+    line.update_budgeted_spending!(120)
+    assert_equal 120, line.reload.budgeted_spending
+  end
+
+  test "rollover switched off on a line with a save-up share is remembered and goes forward" do
+    line = BudgetCategory.create!(budget: @budget, category: Category.create!(name: "Test Insurance #{Time.now.to_f}", family: @family, color: "#aaaaaa"), budgeted_spending: 0, currency: "USD", rollover_enabled: true)
+    line.update_budgeted_spending!(120, save_up_amount: 120)
+    later_budget = Budget.find_or_bootstrap(@family, start_date: @budget.start_date.next_month)
+    later = later_budget.budget_categories.find_by!(category: line.category)
+    later.update!(rollover_enabled: true)
+
+    line.choose_rollover!(false)
+
+    assert line.reload.rollover_opted_out?
+    assert_not later.reload.rollover_enabled?
+    assert later.rollover_opted_out?
+  end
+
+  test "rollover switched off on a line without a share is no save-up opt-out" do
+    @parent_budget_category.choose_rollover!(false)
+
+    assert_not @parent_budget_category.reload.rollover_opted_out?
+  end
+
   test "a zero or negative amount is refused" do
     other_parent = Category.create!(name: "Test Transport #{Time.now.to_f}", family: @family, color: "#e99537")
     destination = BudgetCategory.create!(budget: @budget, category: other_parent, budgeted_spending: 0, currency: "USD")

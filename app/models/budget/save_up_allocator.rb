@@ -14,17 +14,33 @@ class Budget::SaveUpAllocator
     @user = user
   end
 
-  # Every current and future budget this user may edit, oldest first so each
-  # month reads the carry the one before it just produced.
+  # Every current and future budget this user may edit.
   def self.refresh_for!(family, user:)
-    current_start, _ = Budget.period_for(Date.current, family: family)
-
-    budgets = family.budgets
+    budgets = upcoming_budgets(family)
       .where(user_id: Budget.visible_owner_ids(user))
-      .where("start_date >= ?", current_start)
-      .order(:start_date)
       .select { |budget| budget.editable_by?(user) }
 
+    refresh_budgets!(family, budgets) { user }
+  end
+
+  # Every current and future budget of the family, for SaveUpRefreshJob. The
+  # share does not depend on who reads the month, so a personal budget is
+  # worked on as its owner and a household one as any member.
+  def self.refresh_all!(family)
+    member = family.users.order(:created_at).first
+    return if member.nil?
+
+    refresh_budgets!(family, upcoming_budgets(family).to_a) { |budget| budget.user || member }
+  end
+
+  # Oldest first, so each month reads the carry the one before it just
+  # produced.
+  def self.upcoming_budgets(family)
+    current_start, _ = Budget.period_for(Date.current, family: family)
+    family.budgets.where("start_date >= ?", current_start).order(:start_date)
+  end
+
+  def self.refresh_budgets!(family, budgets)
     # Spending since the carry was last stored changes what each month has
     # saved, so the chain is brought up to date before the first share is
     # read, not only after a share changed.
@@ -33,15 +49,17 @@ class Budget::SaveUpAllocator
     end
 
     budgets.each do |budget|
-        budget.current_user = user
-        # A category created since the month was last opened has no line yet,
-        # and the share needs one to land in.
-        budget.sync_budget_categories
-        next unless new(budget, user: user).apply!
+      acting_user = yield(budget)
+      budget.current_user = acting_user
+      # A category created since the month was last opened has no line yet,
+      # and the share needs one to land in.
+      budget.sync_budget_categories
+      next unless new(budget, user: acting_user).apply!
 
-        Budget::RolloverCalculator.new(family: family, user: budget.user).recompute!
-      end
+      Budget::RolloverCalculator.new(family: family, user: budget.user).recompute!
+    end
   end
+  private_class_method :upcoming_budgets, :refresh_budgets!
 
   # true when a line changed, so the caller knows the rollover chain needs
   # recomputing.
@@ -89,7 +107,48 @@ class Budget::SaveUpAllocator
     attr_reader :budget, :user
 
     def display_plan
-      @display_plan ||= plan_for(budget.budget_categories.to_a)
+      @display_plan ||= plan_for(display_lines)
+    end
+
+    # A month that does not exist yet (Budget.preview) has no lines; the ones
+    # find_or_bootstrap would create stand in, with the rollover flags they
+    # would inherit.
+    def display_lines
+      return budget.budget_categories.to_a if budget.persisted?
+
+      categories = budget.family.categories.to_a
+      flags = budget.inherited_rollover_flags(categories.map(&:id))
+      categories.map do |category|
+        rollover_enabled, rollover_opted_out = flags.fetch(category.id, [ false, false ])
+        BudgetCategory.new(
+          category: category,
+          currency: budget.currency,
+          budgeted_spending: 0,
+          rollover_enabled: rollover_enabled,
+          rollover_opted_out: rollover_opted_out
+        )
+      end
+    end
+
+    # What a line counts as already saved. A month that is set up holds its
+    # carry. One that is not set up yet takes no part in the rollover chain,
+    # but gets the carry of the last set-up month once it is, so that carry is
+    # worked out here without writing it: the share must not change just
+    # because the user sets the month up.
+    def saved_for(line)
+      return line.rolled_over_amount.to_d if budget.persisted? && budget.initialized?
+      # Without rollover nothing arrives, and the allocator only switches it
+      # on where the user did not switch it off.
+      return 0 if !line.rollover_enabled? && line.rollover_opted_out?
+
+      amount, currency = projected_carry[line.category_id]
+      return 0 if amount.nil? || currency != line.currency
+
+      amount.to_d
+    end
+
+    def projected_carry
+      @projected_carry ||= Budget::RolloverCalculator.new(family: budget.family, user: budget.user).carry_into(budget.start_date)
     end
 
     def save_up_in_play?
@@ -121,7 +180,7 @@ class Budget::SaveUpAllocator
         line = lines[category_id]
         next if line.nil?
 
-        saved = line.rolled_over_amount.to_d
+        saved = saved_for(line)
         due_plans = plans.select { |plan| plan.due_on_for(period_start) }
         total = due_plans.sort_by { |plan| plan.due_on_for(period_start) }.sum do |plan|
           target = plan.target_for(period_start, budget.currency)
@@ -171,15 +230,16 @@ class Budget::SaveUpAllocator
       BudgetCategory.transaction do
         line.lock!
         old_share = line.save_up_amount.to_d
-        # Only when the share first lands: a user who turns rollover off
-        # afterwards keeps that choice.
-        turn_on_rollover = new_share.positive? && old_share.zero? && !line.rollover_enabled?
+        # A user who switched rollover off on this line keeps that choice
+        # (BudgetCategory#choose_rollover!).
+        turn_on_rollover = new_share.positive? && !line.rollover_enabled? && !line.rollover_opted_out?
         next if old_share == new_share && !turn_on_rollover
 
-        allocation = [ (line[:budgeted_spending] || 0).to_d - old_share + new_share, 0 ].max
-        line.update_budgeted_spending!(allocation) if allocation != (line[:budgeted_spending] || 0).to_d
-
-        line.update!(save_up_amount: new_share)
+        # The part the user planned freely stays; only Sure's share is swapped.
+        # Same rule as BudgetCategory#movable_allocation and its validation.
+        current = (line[:budgeted_spending] || 0).to_d
+        allocation = [ current - old_share, 0 ].max + new_share
+        line.update_budgeted_spending!(allocation, save_up_amount: new_share)
         if turn_on_rollover
           line.update!(rollover_enabled: true)
           line.propagate_rollover_choice_forward!

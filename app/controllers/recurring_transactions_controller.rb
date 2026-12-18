@@ -165,7 +165,6 @@ class RecurringTransactionsController < ApplicationController
     end
 
     if saved
-      refresh_save_up_budgets if @recurring_transaction.save_up?
       flash[:notice] = @recurring_transaction.typed_income? ? t(".success_income") : t(".success")
 
       respond_to do |format|
@@ -203,7 +202,6 @@ class RecurringTransactionsController < ApplicationController
     # error while validating, so it is checked first.
     if @recurring_transaction.errors.none? && @recurring_transaction.save
       applied = apply_payment_url_to_siblings
-      refresh_save_up_budgets if save_up_affected?(@recurring_transaction)
 
       flash[:notice] = if applied.positive?
         t(".success_with_siblings", count: applied)
@@ -230,7 +228,6 @@ class RecurringTransactionsController < ApplicationController
       @recurring_transaction.mark_active!
       message = t("recurring_transactions.marked_active")
     end
-    refresh_save_up_budgets if @recurring_transaction.save_up?
 
     respond_to do |format|
       format.html do
@@ -255,7 +252,6 @@ class RecurringTransactionsController < ApplicationController
     else
       @recurring_transaction.update!(status: "ended")
     end
-    refresh_save_up_budgets if @recurring_transaction.save_up?
 
     flash[:notice] = t(income ? "recurring_transactions.deleted_income" : "recurring_transactions.deleted")
     # Back to a visited /bills/:id would reopen, or 404 on, what was just removed.
@@ -403,19 +399,6 @@ class RecurringTransactionsController < ApplicationController
         :frequency_weekday, :frequency_month_of_year, :frequency_interval, :frequency_interval_unit,
         :frequency_once_on, :save_up
       )
-    end
-
-    # Any edit of a save-up bill can move its due date, amount or category,
-    # and with them its monthly share (a frequency edit only touches the
-    # recurrence rules, so the bill's own changes would not show it). The
-    # budgets from this month on are refreshed whenever the switch is on or
-    # was just turned off.
-    def save_up_affected?(series)
-      series.save_up? || series.saved_change_to_save_up?
-    end
-
-    def refresh_save_up_budgets
-      Budget::SaveUpAllocator.refresh_for!(Current.family, user: Current.user)
     end
 
     def new_recurring_transaction_params

@@ -26,7 +26,9 @@ class RecurringTransactionsSaveUpTest < ActionDispatch::IntegrationTest
     budget = Budget.find_or_bootstrap(@family, start_date: Date.current, user: @user)
     series = yearly_bill
 
-    patch recurring_transaction_url(series), params: { recurring_transaction: { save_up: "1" } }
+    perform_enqueued_jobs(only: SaveUpRefreshJob) do
+      patch recurring_transaction_url(series), params: { recurring_transaction: { save_up: "1" } }
+    end
 
     assert_redirected_to recurring_transactions_url
     assert series.reload.save_up?
@@ -39,9 +41,10 @@ class RecurringTransactionsSaveUpTest < ActionDispatch::IntegrationTest
   test "turning it off takes the share back out" do
     budget = Budget.find_or_bootstrap(@family, start_date: Date.current, user: @user)
     series = yearly_bill
-    patch recurring_transaction_url(series), params: { recurring_transaction: { save_up: "1" } }
-
-    patch recurring_transaction_url(series), params: { recurring_transaction: { save_up: "0" } }
+    perform_enqueued_jobs(only: SaveUpRefreshJob) do
+      patch recurring_transaction_url(series), params: { recurring_transaction: { save_up: "1" } }
+      patch recurring_transaction_url(series), params: { recurring_transaction: { save_up: "0" } }
+    end
 
     assert_not series.reload.save_up?
     assert_equal 0, budget.budget_categories.find_by(category: @category).save_up_amount
@@ -60,10 +63,12 @@ class RecurringTransactionsSaveUpTest < ActionDispatch::IntegrationTest
   test "a new bill can be saved up for right away" do
     budget = Budget.find_or_bootstrap(@family, start_date: Date.current, user: @user)
 
-    post recurring_transactions_url, params: { recurring_transaction: {
-      name: "Car insurance", amount: "1200", account_id: accounts(:depository).id,
-      first_due_on: "2027-09-15", frequency_preset: "annual", category_id: @category.id, save_up: "1"
-    } }
+    perform_enqueued_jobs(only: SaveUpRefreshJob) do
+      post recurring_transactions_url, params: { recurring_transaction: {
+        name: "Car insurance", amount: "1200", account_id: accounts(:depository).id,
+        first_due_on: "2027-09-15", frequency_preset: "annual", category_id: @category.id, save_up: "1"
+      } }
+    end
 
     assert_redirected_to bills_url
     assert @family.recurring_transactions.find_by(name: "Car insurance").save_up?
@@ -124,6 +129,28 @@ class RecurringTransactionsSaveUpTest < ActionDispatch::IntegrationTest
 
     assert_response :success
     assert_not_includes response.body, I18n.t("bills.save_up.title")
+  end
+
+  test "a frequency edit alone refreshes the budgets" do
+    budget = Budget.find_or_bootstrap(@family, start_date: Date.current, user: @user)
+    series = yearly_bill
+    series.update!(save_up: true)
+
+    assert_enqueued_with(job: SaveUpRefreshJob, args: [ @family ]) do
+      patch recurring_transaction_url(series), params: { recurring_transaction: { frequency_preset: "semiannual" } }
+    end
+    perform_enqueued_jobs(only: SaveUpRefreshJob)
+
+    assert_equal "semiannual", RecurringTransaction::FrequencyPreset.detect(series.reload).key
+    assert_not_equal 120, budget.budget_categories.find_by(category: @category).save_up_amount
+  end
+
+  test "a bill that is not saved up for queues no refresh" do
+    series = yearly_bill
+
+    assert_no_enqueued_jobs(only: SaveUpRefreshJob) do
+      patch recurring_transaction_url(series), params: { recurring_transaction: { notes: "Paid by card" } }
+    end
   end
 
   private

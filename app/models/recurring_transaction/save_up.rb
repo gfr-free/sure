@@ -125,9 +125,12 @@ class RecurringTransaction
       return nil unless eligible?
 
       family = series.family
-      budget = Budget.find_existing(family, start_date: Date.current, user: user)
-      currency = budget&.currency || family.currency
-      period_start = budget&.start_date || Budget.period_for(Date.current, family: family).first
+      # A month not opened yet is read as it would be created, so opening it
+      # does not change the share stated here.
+      budget = Budget.find_existing(family, start_date: Date.current, user: user) ||
+        Budget.preview(family, start_date: Date.current, user: user)
+      currency = budget.currency
+      period_start = budget.start_date
 
       due = due_on_for(period_start)
       return nil if due.nil?
@@ -135,12 +138,8 @@ class RecurringTransaction
       target = target_for(period_start, currency)
       return nil if target.nil?
 
-      allocator = budget && Budget::SaveUpAllocator.new(budget, user: user)
-      share = if allocator
-        allocator.share_for_series(series)
-      else
-        share_for(currency: currency, period_start: period_start, family: family, saved: 0)
-      end
+      allocator = Budget::SaveUpAllocator.new(budget, user: user)
+      share = allocator.share_for_series(series)
 
       Status.new(
         due_on: due,
@@ -148,7 +147,7 @@ class RecurringTransaction
         target: target,
         months_left: months_left_from(period_start, family: family),
         share: share && Money.new(share, currency),
-        share_kept: allocator.present? && allocator.share_kept_for?(series)
+        share_kept: allocator.share_kept_for?(series)
       )
     end
 

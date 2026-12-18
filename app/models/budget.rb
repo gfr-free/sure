@@ -113,6 +113,16 @@ class Budget < ApplicationRecord
     # read one, like Reports. Read as `user`, as find_or_bootstrap does, so a
     # household budget never falls back to every account when Current.user is
     # unset (the assistant runs in a job).
+    # The budget find_existing would return, unsaved, for a month that does
+    # not exist yet: lets a page read what that month would hold without
+    # creating it.
+    def preview(family, start_date:, user: nil)
+      budget_start, budget_end = period_for(start_date, family: family)
+      family.budgets
+        .new(start_date: budget_start, end_date: budget_end, currency: family.currency, user: owner_for(family, user: user, household: false))
+        .tap { |budget| budget.current_user = user }
+    end
+
     def find_existing(family, start_date:, user: nil)
       budget_start, budget_end = period_for(start_date, family: family)
       family.budgets
@@ -160,11 +170,13 @@ class Budget < ApplicationRecord
     inherited_rollover = inherited_rollover_flags(categories_to_add)
 
     categories_to_add.each do |category_id|
+      rollover_enabled, rollover_opted_out = inherited_rollover.fetch(category_id, [ false, false ])
       budget_categories.create!(
         category: current_categories_by_id.fetch(category_id),
         budgeted_spending: 0,
         currency: family.currency,
-        rollover_enabled: inherited_rollover.fetch(category_id, false)
+        rollover_enabled: rollover_enabled,
+        rollover_opted_out: rollover_opted_out
       )
     end
 
@@ -177,7 +189,10 @@ class Budget < ApplicationRecord
   # month bootstrapped with the flag off would silently break the chain. New
   # rows therefore inherit it from the last initialized budget of the same
   # owner -- the same chain the carry itself walks. Turning it off on a given
-  # month still overrides it from there on.
+  # month still overrides it from there on, and so does a save-up opt-out
+  # (BudgetCategory#choose_rollover!).
+  #
+  # category_id => [rollover_enabled, rollover_opted_out]
   def inherited_rollover_flags(category_ids)
     return {} if category_ids.empty?
 
@@ -185,8 +200,9 @@ class Budget < ApplicationRecord
     return {} unless source
 
     source.budget_categories
-      .where(category_id: category_ids, rollover_enabled: true)
-      .each_with_object({}) { |bc, flags| flags[bc.category_id] = true }
+      .where(category_id: category_ids)
+      .where("rollover_enabled OR rollover_opted_out")
+      .each_with_object({}) { |bc, flags| flags[bc.category_id] = [ bc.rollover_enabled, bc.rollover_opted_out ] }
   end
 
   def uncategorized_budget_category
@@ -363,6 +379,7 @@ class Budget < ApplicationRecord
         target_bc.update!(
           budgeted_spending: source_bc.budgeted_spending,
           rollover_enabled: source_bc.rollover_enabled,
+          rollover_opted_out: source_bc.rollover_opted_out,
           save_up_amount: source_bc.save_up_amount
         )
       end

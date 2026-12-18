@@ -22,6 +22,9 @@ class BudgetCategory < ApplicationRecord
   belongs_to :category
 
   validates :budget_id, uniqueness: { scope: :category_id }
+  # The share a save-up bill holds is the floor of the allocation; only what
+  # the user planned on top of it can be edited or moved away.
+  validate :budgeted_spending_covers_save_up_share, if: -> { will_save_change_to_budgeted_spending? || will_save_change_to_save_up_amount? }
 
   NEAR_LIMIT_PERCENT = 90
 
@@ -91,7 +94,7 @@ class BudgetCategory < ApplicationRecord
         to.reload
 
         # Re-checked under the lock: the balance read before it may be stale.
-        raise InvalidMove.new(:insufficient_funds) if amount > movable_from(from)
+        check_funds!(from, amount)
 
         from.update_budgeted_spending!((from[:budgeted_spending] || 0) - amount)
         to.update_budgeted_spending!((to[:budgeted_spending] || 0) + amount)
@@ -110,28 +113,14 @@ class BudgetCategory < ApplicationRecord
         raise InvalidMove.new(:different_budgets) unless from.budget_id == to.budget_id
         raise InvalidMove.new(:same_category) if from.id == to.id
         raise InvalidMove.new(:parent_child) if direct_lineage?(from, to)
-        raise InvalidMove.new(:insufficient_funds) if amount > movable_from(from)
+        check_funds!(from, amount)
       end
 
-      # What a category can actually send away. For a leaf that is its whole
-      # allocation; for a parent it is only its own reserve, because
-      # `budgeted_spending` on a parent ALREADY CONTAINS its individually
-      # funded subcategories' allocations (sync_parent_budgeted_spending!
-      # keeps it at children + reserve).
-      #
-      # Comparing against the gross figure let a move spend money that is
-      # already ring-fenced by a child, leaving the parent below the sum of
-      # its children — and the next edit to any child rebuilt the parent back
-      # up, silently undoing the move. The money appeared to teleport back.
-      def movable_from(budget_category)
-        gross = budget_category[:budgeted_spending] || 0
-        return gross if budget_category.subcategory?
+      def check_funds!(from, amount)
+        return if amount <= from.movable_allocation
 
-        ring_fenced = budget_category.subcategories
-                                     .reject(&:inherits_parent_budget?)
-                                     .sum { |child| child[:budgeted_spending] || 0 }
-
-        [ gross - ring_fenced, 0 ].max
+        reason = amount <= from.movable_allocation(including_save_up: true) ? :save_up_share : :insufficient_funds
+        raise InvalidMove.new(reason)
       end
 
       # sync_parent_budgeted_spending! rebuilds a parent from the sum of its
@@ -194,17 +183,53 @@ class BudgetCategory < ApplicationRecord
       .where(category_id: category_id)
       .where(budgets: { family_id: budget.family_id, user_id: budget.user_id })
       .where("budgets.start_date > ?", budget.start_date)
-      .where.not(rollover_enabled: rollover_enabled)
+      .where("budget_categories.rollover_enabled IS DISTINCT FROM ? OR budget_categories.rollover_opted_out IS DISTINCT FROM ?", rollover_enabled, rollover_opted_out)
 
-    later.update_all(rollover_enabled: rollover_enabled, updated_at: Time.current)
+    later.update_all(rollover_enabled: rollover_enabled, rollover_opted_out: rollover_opted_out, updated_at: Time.current)
   end
 
-  def update_budgeted_spending!(new_budgeted_spending)
+  # The user's own rollover choice. Switching it off on a line that holds a
+  # save-up share is remembered, so Budget::SaveUpAllocator does not switch it
+  # back on when a share lands again; switching it on clears that.
+  def choose_rollover!(enabled)
+    update!(rollover_enabled: enabled, rollover_opted_out: !enabled && save_up_amount.to_d.positive?)
+    propagate_rollover_choice_forward!
+  end
+
+  # What this category can send away in a move. For a leaf that is its whole
+  # allocation; for a parent it is only its own reserve, because
+  # `budgeted_spending` on a parent ALREADY CONTAINS its individually
+  # funded subcategories' allocations (sync_parent_budgeted_spending!
+  # keeps it at children + reserve).
+  #
+  # Comparing against the gross figure let a move spend money that is
+  # already ring-fenced by a child, leaving the parent below the sum of
+  # its children — and the next edit to any child rebuilt the parent back
+  # up, silently undoing the move. The money appeared to teleport back.
+  #
+  # The share a save-up bill holds (save_up_amount) stays as well: only the
+  # part the user planned freely moves.
+  def movable_allocation(including_save_up: false)
+    gross = (self[:budgeted_spending] || 0).to_d
+    unless subcategory?
+      gross -= subcategories.reject(&:inherits_parent_budget?).sum { |child| (child[:budgeted_spending] || 0).to_d }
+    end
+    gross -= save_up_amount.to_d unless including_save_up
+
+    [ gross, 0 ].max
+  end
+
+  # `save_up_amount:` is for Budget::SaveUpAllocator, which moves its share
+  # and the allocation in one write so the allocation never sits below the
+  # share in between.
+  def update_budgeted_spending!(new_budgeted_spending, save_up_amount: nil)
     self.class.transaction do
       lock!
 
       previous_budgeted_spending = budgeted_spending || 0
-      update!(budgeted_spending: new_budgeted_spending)
+      attributes = { budgeted_spending: new_budgeted_spending }
+      attributes[:save_up_amount] = save_up_amount unless save_up_amount.nil?
+      update!(attributes)
 
       sync_parent_budgeted_spending!(previous_budgeted_spending:) if subcategory?
     end
@@ -440,6 +465,14 @@ class BudgetCategory < ApplicationRecord
   end
 
   private
+    def budgeted_spending_covers_save_up_share
+      share = save_up_amount.to_d
+      return unless share.positive?
+      return if (self[:budgeted_spending] || 0).to_d >= share
+
+      errors.add(:budgeted_spending, :below_save_up_share, amount: Money.new(share, currency).format)
+    end
+
     # A foreign-currency obligation is converted, not skipped: it is still owed
     # out of this category. Only one with no rate at all falls out, and that one
     # is counted.

@@ -35,12 +35,9 @@ class BudgetCategoriesController < ApplicationController
 
   def update
     @budget_category = @budget.budget_categories.find(params[:id])
-    unless rollover_enabled_param.nil?
-      @budget_category.update!(rollover_enabled: rollover_enabled_param)
-      # A month the user opened before making this choice was created with the
-      # flag off and had nothing to inherit, so the chain stopped there.
-      @budget_category.propagate_rollover_choice_forward!
-    end
+    # A month the user opened before making this choice was created with the
+    # flag off and had nothing to inherit, so the choice also goes forward.
+    @budget_category.choose_rollover!(rollover_enabled_param) unless rollover_enabled_param.nil?
     @budget_category.update_budgeted_spending!(budgeted_spending_param)
 
     # Allocations and the rollover toggle both feed the chain, so recompute
@@ -54,8 +51,22 @@ class BudgetCategoriesController < ApplicationController
       format.turbo_stream
       format.html { redirect_to budget_budget_categories_path(@budget, **budget_owner_query) }
     end
-  rescue ActiveRecord::RecordInvalid
-    render :index, status: :unprocessable_entity
+  rescue ActiveRecord::RecordInvalid => e
+    respond_to do |format|
+      # The field auto-submits, so the refusal (an allocation below the share
+      # saved up for bills) shows as a notice and the field is put back.
+      format.turbo_stream do
+        flash.now[:alert] = e.record.errors.full_messages.to_sentence
+        @budget_category.reload
+        render turbo_stream: flash_notification_stream_items + [
+          turbo_stream.replace(helpers.dom_id(@budget_category, :form), partial: "budget_categories/budget_category_form", locals: { budget_category: @budget_category })
+        ], status: :unprocessable_entity
+      end
+      format.html do
+        @budget_categories = @budget.budget_categories.includes(:category)
+        render :index, layout: "wizard", status: :unprocessable_entity
+      end
+    end
   end
 
   # Shifts allocation from one envelope to another in one gesture. The

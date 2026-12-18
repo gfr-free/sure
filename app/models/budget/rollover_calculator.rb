@@ -42,6 +42,31 @@ class Budget::RolloverCalculator
     end
   end
 
+  # What each category of the last set-up month before `start_date` hands on,
+  # read without writing anything: category_id => [amount, currency]. For a
+  # month that is not set up yet (or does not exist yet), which takes no part
+  # in the chain but gets this carry once it is set up. Reads the carry stored
+  # on that last month, so recompute! should have run first.
+  def carry_into(start_date)
+    source = initialized_budgets
+      .where("start_date < ?", start_date)
+      .order(start_date: :desc)
+      .includes(budget_categories: :category)
+      .first
+    return {} if source.nil?
+
+    source.income_statement_accounts = household_account_scope if user.nil?
+    ring_fenced_children = ring_fenced_children_by_parent(source)
+
+    source.budget_categories.each_with_object({}) do |budget_category, carry|
+      next if budget_category.inherits_parent_budget? || !budget_category.rollover_enabled?
+
+      children = ring_fenced_children[budget_category.category_id] || []
+      outgoing = leftover_for(source, budget_category, budget_category.rolled_over_amount, children)
+      carry[budget_category.category_id] = [ outgoing, budget_category.currency ]
+    end
+  end
+
   private
     attr_reader :family, :user
 

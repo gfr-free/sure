@@ -2631,13 +2631,15 @@ class Family::DataImporterTest < ActiveSupport::TestCase
         category_id: "cat-insurance", save_up: true
       } },
       { type: "Budget", data: { id: "budget-1", start_date: "2024-01-01", end_date: "2024-01-31", currency: "USD" } },
-      { type: "BudgetCategory", data: { id: "bc-1", budget_id: "budget-1", category_id: "cat-insurance", budgeted_spending: "150.00", rollover_enabled: true, save_up_amount: "100.00" } }
+      { type: "BudgetCategory", data: { id: "bc-1", budget_id: "budget-1", category_id: "cat-insurance", budgeted_spending: "150.00", rollover_enabled: false, rollover_opted_out: true, save_up_amount: "100.00" } }
     ])
 
     Family::DataImporter.new(@family, ndjson).import!
 
     assert @family.recurring_transactions.find_by(name: "Car insurance").save_up?
-    assert_equal 100, @family.budgets.first.budget_categories.first.save_up_amount
+    line = @family.budgets.first.budget_categories.first
+    assert_equal 100, line.save_up_amount
+    assert line.rollover_opted_out?, "the user's rollover opt-out travels with the line"
   end
 
   test "a replayed archive turns save-up off on a bill that loses its category" do

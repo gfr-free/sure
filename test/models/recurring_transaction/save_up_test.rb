@@ -127,6 +127,29 @@ class RecurringTransaction::SaveUpTest < ActiveSupport::TestCase
     assert_equal Money.new(120, "USD"), status.share
   end
 
+  test "status for a month not opened yet counts the carry it will get" do
+    category = Category.create!(name: "Vehicle tax", family: @family, color: "#aaaaaa")
+    november = budget_for(Date.new(2026, 11, 1))
+    november.update!(budgeted_spending: 5000)
+    november.budget_categories.find_by(category: category).tap do |line|
+      line.update_budgeted_spending!(600)
+      line.choose_rollover!(true)
+    end
+    Budget::RolloverCalculator.new(family: @family, user: nil).recompute!
+
+    series = create_bill(frequency: "annual", amount: "1200", due: Date.new(2027, 9, 15), category_id: category.id)
+    series.update!(save_up: true)
+    Budget.find_existing(@family, start_date: Date.current, user: @user)&.destroy!
+
+    before = RecurringTransaction::SaveUp.new(series).status_for(@user)
+    assert_nil Budget.find_existing(@family, start_date: Date.current, user: @user), "reading the status creates no budget"
+    assert_equal Money.new(60, "USD"), before.share, "600 carried, 600 missing over 10 months"
+
+    budget_for(Date.new(2026, 12, 1))
+    after = RecurringTransaction::SaveUp.new(series.reload).status_for(@user)
+    assert_equal before.share, after.share, "opening the month does not change the share"
+  end
+
   test "the model refuses the switch on a bill that does not qualify" do
     monthly = create_bill(frequency: "monthly")
     assert_not monthly.update(save_up: true)

@@ -80,7 +80,8 @@ class Category::Merger
         if target_budget_category
           target_budget_category.update!(
             budgeted_spending: (target_budget_category.budgeted_spending || 0).to_d +
-              (source_budget_category.budgeted_spending || 0).to_d
+              (source_budget_category.budgeted_spending || 0).to_d,
+            save_up_amount: target_budget_category.save_up_amount.to_d + source_budget_category.save_up_amount.to_d
           )
           source_budget_category.destroy!
         else

@@ -46,6 +46,7 @@ class ReceiptScan::Ocr
   PROBE_TTL = 1.hour
   FAILED_PROBE_TTL = 1.minute
   MAX_PAGE_TEXT_LENGTH = 20_000
+  PAGE_LOADERS = { "image/png" => :pngload_buffer, "image/jpeg" => :jpegload_buffer }.freeze
 
   class << self
     def available?(locale: nil) = languages(locale:).any?
@@ -129,11 +130,12 @@ class ReceiptScan::Ocr
         break if timeout <= 0
 
         path = File.join(dir, "page-#{page.number}.png")
-        prepare(page, path)
         begin
+          prepare(page, path)
           read << recognize(path, timeout:)
-        rescue Error => error
-          raise if read.empty? || error.code != "ocr_timeout"
+        rescue Error, Vips::Error
+          # A later page that can't be read leaves the pages read before it.
+          raise if read.empty?
 
           break
         end
@@ -148,7 +150,9 @@ class ReceiptScan::Ocr
     attr_reader :languages
 
     def prepare(page, path)
-      image = Vips::Image.new_from_buffer(page.data, "")
+      # Only the loader for the type DocumentFile wrote, never one libvips picks from the bytes.
+      loader = PAGE_LOADERS.fetch(page.content_type) { raise Error, "unreadable_image" }
+      image = Vips::Image.public_send(loader, page.data)
       image = image.flatten(background: 255) if image.has_alpha?
       image = image.colourspace(:b_w)
       image = image.extract_band(0) if image.bands > 1

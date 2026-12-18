@@ -89,6 +89,26 @@ class ReceiptScan::OcrTest < ActiveSupport::TestCase
     assert_equal 0.9, result.confidence
   end
 
+  test "a later page that fails keeps the pages read before it" do
+    ReceiptScan::Ocr.stubs(:installed_languages).returns(%w[eng])
+    page = DocumentFile::Page.new(number: 1, data: file_fixture("square-placeholder.png").binread, content_type: "image/png")
+    DocumentFile.any_instance.stubs(:page_images).returns([ page, page.with(number: 2, data: "broken"), page.with(number: 3) ])
+    ocr = ReceiptScan::Ocr.new
+    ocr.expects(:recognize).once.returns({ text: "TOTAL 4.70", confidences: [ 90.0 ] })
+
+    assert_equal "TOTAL 4.70", ocr.read(DocumentFile.new("%PDF-1.4")).text
+  end
+
+  test "a page of a type DocumentFile doesn't write is never decoded" do
+    ReceiptScan::Ocr.stubs(:installed_languages).returns(%w[eng])
+    page = DocumentFile::Page.new(number: 1, data: "<svg/>", content_type: "image/svg+xml")
+    DocumentFile.any_instance.stubs(:page_images).returns([ page ])
+    Vips::Image.expects(:new_from_buffer).never
+
+    error = assert_raises(ReceiptScan::Ocr::Error) { ReceiptScan::Ocr.new.read(DocumentFile.new("%PDF-1.4")) }
+    assert_equal "unreadable_image", error.code
+  end
+
   test "programs run without the app's environment" do
     ENV["RECEIPT_OCR_TEST_SECRET"] = "do-not-leak"
     stdout, _stderr, status = ReceiptScan::Ocr.run("env")

@@ -12,9 +12,9 @@ Reported while testing #4018 on a self-hosted instance:
   - a string has NUL bytes removed, which PostgreSQL can't store, and is then squished and cut to `AccountGrouping::CUSTOM_GROUP_MAX_LENGTH` (the form's limit), so one bad name can't fail the whole import;
   - `null` clears the group, because the file says the account has none;
   - a missing key (an export from before the field) or a value that isn't text leaves the account's own group alone.
-- The v1 account JSON returns `custom_group`. `AccountDetail` documents it as a nullable string, and `docs/api/openapi.yaml` is regenerated.
+- The v1 account JSON returns `custom_group` as a read-only field. `AccountDetail` documents it as a nullable string, and `docs/api/openapi.yaml` is regenerated.
 
-Writing the field through `PATCH /api/v1/accounts/:id` is left out on purpose; it stays read-only in the API for now.
+The API only reads the field: `PATCH /api/v1/accounts/:id` doesn't accept `custom_group`, so groups are still set in the app. Writing it through the API can follow in its own PR.
 
 ## Stacking
 

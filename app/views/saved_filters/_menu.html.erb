@@ -1,0 +1,45 @@
+<%# locals: (q:, return_to:, apply_params: {}) %>
+<% current_filters = SavedFilter.filters_from(q || {}) %>
+
+<%= render DS::Menu.new(variant: "button", testid: "saved-filters-menu") do |menu| %>
+  <%# Icon-only on small screens, so the search field keeps its width. %>
+  <% menu.with_button(
+        id: "saved-filters-button",
+        title: t(".button"),
+        aria: { label: t(".button") },
+        class: "font-medium whitespace-nowrap inline-flex items-center gap-1 rounded-lg px-3 py-2 text-sm text-primary border border-secondary hover:bg-surface-hover"
+      ) do %>
+    <%= icon("bookmark") %>
+    <span class="hidden md:inline"><%= t(".button") %></span>
+  <% end %>
+
+  <% current_user_saved_filters.each do |saved_filter| %>
+    <% menu.with_item(
+          variant: "link",
+          text: saved_filter.name,
+          href: apply_saved_filter_path(saved_filter, **apply_params),
+          icon: "bookmark",
+          data: { turbo_frame: :_top }
+        ) %>
+  <% end %>
+
+  <% menu.with_item(variant: "divider") if current_user_saved_filters.any? %>
+
+  <% menu.with_item(
+        variant: "link",
+        text: t(".save_current"),
+        href: new_saved_filter_path(q: current_filters, return_to: return_to),
+        icon: "bookmark-plus",
+        data: { turbo_frame: :modal }
+      ) %>
+
+  <% if current_user_saved_filters.any? %>
+    <% menu.with_item(
+          variant: "link",
+          text: t(".manage"),
+          href: saved_filters_path(q: current_filters, return_to: return_to),
+          icon: "settings-2",
+          data: { turbo_frame: :modal }
+        ) %>
+  <% end %>
+<% end %>

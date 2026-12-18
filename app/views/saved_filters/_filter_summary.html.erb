@@ -1,0 +1,26 @@
+<%# locals: (filters:, date_range: "none") %>
+<% badges = filters.except("amount_operator") %>
+<% if badges.any? || SavedFilter::RELATIVE_DATE_RANGES.include?(date_range) %>
+  <ul class="flex items-center flex-wrap gap-2">
+    <% if SavedFilter::RELATIVE_DATE_RANGES.include?(date_range) %>
+      <li class="flex items-center gap-2 text-sm border border-secondary rounded-3xl p-1.5 px-2">
+        <%= icon "calendar" %>
+        <p><%= t("saved_filters.date_ranges.#{date_range}") %></p>
+      </li>
+    <% end %>
+    <% badges.each do |key, value| %>
+      <% if key == "amount" %>
+        <%= render "transactions/searches/filters/badge",
+              param_key: "amount",
+              param_value: "#{transaction_amount_operator_label(filters["amount_operator"])} #{value}",
+              removable: false %>
+      <% else %>
+        <% Array(value).each do |item| %>
+          <%= render "transactions/searches/filters/badge", param_key: key, param_value: item, removable: false %>
+        <% end %>
+      <% end %>
+    <% end %>
+  </ul>
+<% else %>
+  <p class="text-sm text-secondary"><%= t("saved_filters.form.no_filters") %></p>
+<% end %>

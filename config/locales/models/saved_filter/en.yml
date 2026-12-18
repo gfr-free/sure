@@ -1,0 +1,17 @@
+---
+en:
+  activerecord:
+    attributes:
+      saved_filter:
+        name: Name
+        date_range: Date range
+        filters: Filters
+    errors:
+      models:
+        saved_filter:
+          attributes:
+            base:
+              limit_reached: You can keep up to %{count} saved filters. Delete one to save another.
+            filters:
+              blank: are empty. Pick at least one filter or a date range.
+              too_long: are too long to save.

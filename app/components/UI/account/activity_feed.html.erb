@@ -96,6 +96,11 @@
               <% end %>
             <% end %>
           <% end %>
+
+          <%= render "saved_filters/menu",
+                q: q.to_h,
+                return_to: helpers.account_path(account, tab: "activity", q: q.to_h),
+                apply_params: { account_id: account.id } %>
       <% end %>
       <%= button_tag type: "button",
             id: "toggle-checkboxes-button",

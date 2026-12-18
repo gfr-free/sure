@@ -1,0 +1,45 @@
+<%# locals: (saved_filter:, return_to:, current_filters: nil) %>
+<%# An edit shows what is stored; a failed save must not show unsaved filters as stored. %>
+<% stored_filters = saved_filter.new_record? ? saved_filter.filters : saved_filter.filters_in_database %>
+<% replace_checked = params[:replace_filters] == "1" %>
+<%= styled_form_with model: saved_filter, class: "space-y-4" do |f| %>
+  <% if saved_filter.errors.any? %>
+    <%= render DS::Alert.new(variant: :error, message: saved_filter.errors.full_messages.to_sentence, live: :polite) %>
+  <% end %>
+
+  <%= hidden_field_tag :return_to, return_to, id: nil %>
+
+  <%= f.text_field :name, label: t("saved_filters.form.name"), placeholder: t("saved_filters.form.name_placeholder"), required: true, autofocus: true, maxlength: 100 %>
+
+  <%= f.select :date_range,
+        saved_filter_date_range_options(saved_filter.new_record? ? saved_filter.filters : (current_filters || {}).merge(stored_filters)),
+        { label: t("saved_filters.form.date_range") } %>
+
+  <section class="space-y-2">
+    <p class="text-sm font-medium text-primary"><%= t("saved_filters.form.filters") %></p>
+    <%= render "saved_filters/filter_summary", filters: stored_filters, date_range: "none" %>
+  </section>
+
+  <% if saved_filter.new_record? %>
+    <% saved_filter.filters.each do |key, value| %>
+      <% Array.wrap(value).each do |item| %>
+        <%= hidden_field_tag value.is_a?(Array) ? "q[#{key}][]" : "q[#{key}]", item, id: nil %>
+      <% end %>
+    <% end %>
+  <% elsif current_filters.present? && (replace_checked || current_filters != stored_filters) %>
+    <section class="space-y-2 border-t border-secondary pt-4">
+      <label class="flex items-center gap-2 text-sm text-primary">
+        <%= check_box_tag :replace_filters, "1", replace_checked, class: "checkbox checkbox--light" %>
+        <%= t("saved_filters.form.replace_filters") %>
+      </label>
+      <%= render "saved_filters/filter_summary", filters: current_filters, date_range: "none" %>
+      <% current_filters.each do |key, value| %>
+        <% Array.wrap(value).each do |item| %>
+          <%= hidden_field_tag value.is_a?(Array) ? "q[#{key}][]" : "q[#{key}]", item, id: nil %>
+        <% end %>
+      <% end %>
+    </section>
+  <% end %>
+
+  <%= f.submit saved_filter.new_record? ? t("saved_filters.form.save") : t("saved_filters.form.update") %>
+<% end %>

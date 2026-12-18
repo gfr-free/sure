@@ -1580,6 +1580,12 @@ class Family::DataImporter
           save_up_amount: data["save_up_amount"].present? ? data["save_up_amount"].to_d : (budget_category.save_up_amount || 0),
           currency: data["currency"] || budget.currency
         )
+        # An archive from before saving up existed knows no share. A line it
+        # budgets below the share Sure put there keeps only what fits; the
+        # allocator tops it up again on the next refresh.
+        if data["save_up_amount"].blank? && budget_category.save_up_amount.to_d > budget_category.budgeted_spending.to_d
+          budget_category.save_up_amount = budget_category.budgeted_spending.to_d
+        end
 
         budget_category.save!
         @rollover_user_ids << budget.user_id

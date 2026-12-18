@@ -76,13 +76,15 @@ class Budget::SaveUpAllocator
     all_lines = budget.budget_categories.reload.to_a
     plan = plan_for(all_lines)
     lines = all_lines.select do |line|
-      line.save_up_amount.to_d.nonzero? || plan.shares.key?(line.category_id)
+      line.save_up_amount.to_d.nonzero? || plan.saving.include?(line.category_id)
     end
     # A category whose bill has no exchange rate keeps the share it had: a
     # missing rate is no reason to stop saving.
     lines.reject! { |line| plan.unpriced.include?(line.category_id) }
 
-    lines.count { |line| write_share!(line, plan.shares.fetch(line.category_id, 0).to_d) }.positive?
+    lines.count do |line|
+      write_share!(line, plan.shares.fetch(line.category_id, 0).to_d, saving: plan.saving.include?(line.category_id))
+    end.positive?
   end
 
   # The share this budget month holds for one bill, computed the way apply!
@@ -160,11 +162,13 @@ class Budget::SaveUpAllocator
       Budget.period_for(Date.current, family: budget.family).first
     end
 
-    Plan = Data.define(:shares, :by_series, :unpriced)
+    Plan = Data.define(:shares, :by_series, :unpriced, :saving)
 
     # shares: category_id => this month's share; by_series: the part of it
     # each bill accounts for; unpriced: categories with a bill that has no
-    # exchange rate into the budget currency.
+    # exchange rate into the budget currency; saving: categories with a bill
+    # still to save for, whose money has to roll over even in a month whose
+    # carry already covers it (share 0).
     #
     # Several save-up bills on one category split what it already saved by
     # due date: the bill due first counts the saved money first, the next one
@@ -174,6 +178,7 @@ class Budget::SaveUpAllocator
       shares = {}
       by_series = {}
       unpriced = Set.new
+      saving = Set.new
       period_start = budget.start_date
 
       save_up_plans.group_by { |plan| plan.series.category_id }.each do |category_id, plans|
@@ -182,6 +187,7 @@ class Budget::SaveUpAllocator
 
         saved = saved_for(line)
         due_plans = plans.select { |plan| plan.due_on_for(period_start) }
+        saving << category_id if due_plans.any?
         total = due_plans.sort_by { |plan| plan.due_on_for(period_start) }.sum do |plan|
           target = plan.target_for(period_start, budget.currency)
           if target.nil?
@@ -199,7 +205,7 @@ class Budget::SaveUpAllocator
         shares[category_id] = total if total.positive?
       end
 
-      Plan.new(shares: shares, by_series: by_series, unpriced: unpriced)
+      Plan.new(shares: shares, by_series: by_series, unpriced: unpriced, saving: saving)
     end
 
     # The bills this budget measures. A household budget counts the
@@ -224,7 +230,7 @@ class Budget::SaveUpAllocator
       scope.map { |series| RecurringTransaction::SaveUp.new(series) }.select(&:eligible?)
     end
 
-    def write_share!(line, new_share)
+    def write_share!(line, new_share, saving:)
       changed = false
 
       BudgetCategory.transaction do
@@ -232,7 +238,7 @@ class Budget::SaveUpAllocator
         old_share = line.save_up_amount.to_d
         # A user who switched rollover off on this line keeps that choice
         # (BudgetCategory#choose_rollover!).
-        turn_on_rollover = new_share.positive? && !line.rollover_enabled? && !line.rollover_opted_out?
+        turn_on_rollover = saving && !line.rollover_enabled? && !line.rollover_opted_out?
         next if old_share == new_share && !turn_on_rollover
 
         # The part the user planned freely stays; only Sure's share is swapped.

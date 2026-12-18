@@ -329,6 +329,33 @@ class Budget::SaveUpAllocatorTest < ActiveSupport::TestCase
     assert_equal 120, line_for(personal).save_up_amount
   end
 
+  test "a month whose carry already covers the bill still keeps rollover on" do
+    save_up_bill(amount: "1200", due: Date.new(2027, 9, 15))
+    december = budget_for(Date.new(2026, 12, 1))
+    december.update!(budgeted_spending: 5000)
+    line_for(december).update_budgeted_spending!(1200)
+    Budget::RolloverCalculator.new(family: @family, user: nil).recompute!
+    later = @family.budgets.create!(start_date: Date.new(2027, 1, 1), end_date: Date.new(2027, 1, 31), currency: "USD")
+    later.sync_budget_categories
+    line_for(later).update_columns(rollover_enabled: false)
+
+    Budget::SaveUpAllocator.new(later.reload, user: @user).apply!
+
+    line = line_for(later)
+    assert_equal 0, line.save_up_amount, "the 1,200 carried in covers the bill"
+    assert line.rollover_enabled?, "without rollover the carry would never arrive"
+  end
+
+  test "a save-up bill edit that leaves its share alone queues no refresh" do
+    series = RecurringTransaction.find(save_up_bill(amount: "1200", due: Date.new(2027, 9, 15)).id)
+    clear_enqueued_jobs
+
+    assert_no_enqueued_jobs(only: SaveUpRefreshJob) do
+      series.update!(notes: "Paid by card", last_occurrence_date: Date.new(2026, 9, 15))
+    end
+    assert_enqueued_with(job: SaveUpRefreshJob) { series.update!(amount: 1300) }
+  end
+
   private
     def save_up_bill(amount:, due:, name: "Car insurance", category: @category, account: accounts(:depository))
       series = RecurringTransaction::DeclaredBill.new(

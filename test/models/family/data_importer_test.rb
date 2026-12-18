@@ -2661,6 +2661,23 @@ class Family::DataImporterTest < ActiveSupport::TestCase
     assert_not series.save_up?
   end
 
+  test "an archive line from before saving up keeps only the part of the share that fits" do
+    session = @family.import_sessions.create!(expected_chunks: 1)
+    Family::DataImporter.new(@family, build_ndjson([
+      { type: "Category", data: { id: "cat-insurance", name: "Insurance", color: "#00FF00", classification: "expense" } },
+      { type: "Budget", data: { id: "budget-1", start_date: "2024-01-01", end_date: "2024-01-31", currency: "USD" } },
+      { type: "BudgetCategory", data: { id: "bc-1", budget_id: "budget-1", category_id: "cat-insurance", budgeted_spending: "150.00", save_up_amount: "100.00" } }
+    ]), import_session: session).import!
+
+    Family::DataImporter.new(@family, build_ndjson([
+      { type: "BudgetCategory", data: { id: "bc-1", budget_id: "budget-1", category_id: "cat-insurance", budgeted_spending: "60.00" } }
+    ]), import_session: session).import!
+
+    line = @family.budgets.find_by!(start_date: Date.new(2024, 1, 1)).budget_categories.sole
+    assert_equal 60, line.budgeted_spending
+    assert_equal 60, line.save_up_amount
+  end
+
   test "an export written before saving up existed imports with the switch off" do
     ndjson = build_ndjson([
       { type: "RecurringTransaction", data: {

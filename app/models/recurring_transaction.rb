@@ -75,6 +75,10 @@ class RecurringTransaction < ApplicationRecord
     expected_day_of_month anchor_date end_mode end_on end_after_count weekend_adjust status currency
   ].freeze
 
+  # What a save-up share is worked out from. Other writes (a sync stamping
+  # last_occurrence_date, a note) leave the share alone and queue nothing.
+  SAVE_UP_INPUTS = (SCHEDULE_SHAPING_ATTRIBUTES + %w[amount category_id account_id save_up]).freeze
+
   # Set by FrequencyPreset when it rewrites the rules; cleared after the
   # post-commit regeneration consumes it.
   attr_accessor :rules_rewritten
@@ -101,10 +105,14 @@ class RecurringTransaction < ApplicationRecord
   before_save :preserve_detected_name, if: -> { name_changed? && name_was.present? && matcher_hints.to_h["detected_name"].blank? }
   after_commit :pin_amount_on_dates_already_due, on: :update, if: :saved_change_to_amount?
   after_update :record_price_change, if: :saved_change_to_amount?
+  # Decided while the change is still visible: regenerate_future_occurrences
+  # clears rules_rewritten before the commit callbacks below would read it.
+  after_save :note_save_up_refresh
+  after_destroy :note_save_up_refresh
   # Last of the commit callbacks, so a failure in one above cannot hold it
   # back. Queued rather than run here, so every route that changes a bill
   # (forms, the API, the assistant) refreshes the budgets alike.
-  after_commit :refresh_save_up_budgets_later, if: :save_up_refresh_needed?
+  after_commit :refresh_save_up_budgets_later, if: -> { @save_up_refresh_pending }
 
   # Form state for the frequency picker and the create-bill dialog;
   # FrequencyPreset and the controller translate these on save. Not persisted.
@@ -241,20 +249,6 @@ class RecurringTransaction < ApplicationRecord
     if merchant_id.blank? && name.blank?
       errors.add(:base, :merchant_or_name_required)
     end
-  end
-
-  # Any change to a save-up bill can move its due date, amount or category,
-  # and with them its monthly share; a bill whose switch was just turned off
-  # or that was deleted takes its share back out. A restore brings its own
-  # budget lines.
-  def save_up_refresh_needed?
-    return false if restoring_from_export
-
-    save_up? || saved_change_to_save_up?
-  end
-
-  def refresh_save_up_budgets_later
-    SaveUpRefreshJob.perform_later(family)
   end
 
   # Saving up runs through the budget line of the bill's category, and only
@@ -1233,6 +1227,21 @@ class RecurringTransaction < ApplicationRecord
   end
 
   private
+    # A change to a save-up bill's due date, amount, category, account or status
+    # moves its monthly share; a bill whose switch was just turned off or that
+    # was deleted takes its share back out. A restore brings its own budget
+    # lines.
+    def note_save_up_refresh
+      @save_up_refresh_pending = !restoring_from_export && (saved_change_to_save_up? || (save_up? && (
+        destroyed? || rules_rewritten || (saved_changes.keys & SAVE_UP_INPUTS).any?
+      )))
+    end
+
+    def refresh_save_up_budgets_later
+      @save_up_refresh_pending = false
+      SaveUpRefreshJob.perform_later(family)
+    end
+
     # Issue #1590: a recurring transfer's future occurrences rarely share the
     # seed's name (user free-text, importer wording, the auto-matcher's
     # "Transfer to ..."), so name-based matching returns [] and the Cleaner

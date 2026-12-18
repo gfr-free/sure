@@ -234,6 +234,27 @@ class Family::DataExporterTest < ActiveSupport::TestCase
     refute_includes log.message, "gone.pdf"
   end
 
+  test "a failed write to the ZIP fails the export" do
+    entry = create_transaction_entry(@account, amount: 5, date: Date.current, name: "Attached")
+    entry.transaction.attachments.attach(io: StringIO.new("bytes"), filename: "kept.pdf", content_type: "application/pdf")
+    Zip::OutputStream.any_instance.stubs(:write).raises(Errno::ENOSPC)
+
+    assert_raises(Errno::ENOSPC) { Family::DataExporter.new(@family, include_files: true).generate_export }
+  end
+
+  test "flags non-ASCII file names as UTF-8" do
+    entry = create_transaction_entry(@account, amount: 5, date: Date.current, name: "Attached")
+    entry.transaction.attachments.attach(io: StringIO.new("bytes"), filename: "Rechnung_März.pdf", content_type: "application/pdf")
+
+    Zip::File.open_buffer(Family::DataExporter.new(@family, include_files: true).generate_export) do |zip|
+      file = zip.entries.find { _1.name.dup.force_encoding(Encoding::UTF_8).end_with?("Rechnung_März.pdf") }
+
+      assert file
+      assert_equal Zip::Entry::EFS, file.gp_flags & Zip::Entry::EFS
+      assert_equal "bytes", file.get_input_stream.read
+    end
+  end
+
   test "exports split parent receipts in attachment manifest" do
     split_parent = create_transaction_entry(
       @account,

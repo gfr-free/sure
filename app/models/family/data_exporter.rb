@@ -241,19 +241,31 @@ class Family::DataExporter
 
       items.each do |item|
         path = attachment_file_path(item)
-        content = item[:attachment].blob.download
+        # Only reading from storage may fail quietly; a failed write to the ZIP fails the export.
+        content = begin
+          item[:attachment].blob.download
+        rescue StandardError => e
+          skipped[e.class.name] += 1
+          next
+        end
 
-        zipfile.put_next_entry(path)
+        zipfile.put_next_entry(zip_entry(path))
         zipfile.write content
         item[:binary_included] = true
         item[:path] = path
-      rescue StandardError => e
-        skipped[e.class.name] += 1
       ensure
         @on_progress&.call
       end
 
       log_skipped_attachment_files(skipped, items.size) if skipped.any?
+    end
+
+    # A name with non-ASCII letters ("Rechnung_März.pdf") is flagged as UTF-8, so
+    # unzip tools don't read it as CP437.
+    def zip_entry(path)
+      Zip::Entry.new("", path).tap do |entry|
+        entry.gp_flags |= Zip::Entry::EFS unless path.ascii_only?
+      end
     end
 
     # Counts and error classes only: filenames can be personal.

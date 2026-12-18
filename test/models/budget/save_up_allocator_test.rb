@@ -356,6 +356,28 @@ class Budget::SaveUpAllocatorTest < ActiveSupport::TestCase
     assert_enqueued_with(job: SaveUpRefreshJob) { series.update!(amount: 1300) }
   end
 
+  test "two saves in one transaction still queue the refresh the first asked for" do
+    series = RecurringTransaction.find(save_up_bill(amount: "1200", due: Date.new(2027, 9, 15)).id)
+    clear_enqueued_jobs
+
+    assert_enqueued_with(job: SaveUpRefreshJob) do
+      RecurringTransaction.transaction do
+        series.update!(amount: 1300)
+        series.update!(notes: "Paid by card")
+      end
+    end
+  end
+
+  test "reading a month that does not exist yet adds nothing to the family's budgets" do
+    @family.budgets.load
+    count = @family.budgets.size
+
+    preview = Budget.preview(@family, start_date: Date.new(2027, 3, 1), user: @user)
+
+    assert preview.new_record?
+    assert_equal count, @family.budgets.size
+  end
+
   private
     def save_up_bill(amount:, due:, name: "Car insurance", category: @category, account: accounts(:depository))
       series = RecurringTransaction::DeclaredBill.new(

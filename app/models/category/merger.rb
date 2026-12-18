@@ -29,6 +29,7 @@ class Category::Merger
     def merge_sources!
       source_categories.each do |source|
         Transaction.reassign_category!(family.transactions.where(category_id: source.id), target_category.id)
+        merge_bills(source)
         merge_budget_categories(source)
         family.categories.where(parent_id: source.id).where.not(id: target_category.id).update_all(parent_id: target_category.id)
         family.categories.find(source.id).destroy!
@@ -68,6 +69,15 @@ class Category::Merger
       end
 
       ids
+    end
+
+    # Bills follow their category like transactions do, so a save-up bill
+    # keeps funding the share merge_budget_categories carries over.
+    def merge_bills(source)
+      bills = family.recurring_transactions.where(category_id: source.id)
+      saving_up = bills.where(save_up: true).exists?
+      bills.update_all(category_id: target_category.id, updated_at: Time.current)
+      SaveUpRefreshJob.perform_later(family) if saving_up
     end
 
     def merge_budget_categories(source)

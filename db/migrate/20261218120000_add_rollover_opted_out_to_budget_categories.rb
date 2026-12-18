@@ -14,6 +14,16 @@ class AddRolloverOptedOutToBudgetCategories < ActiveRecord::Migration[8.1]
           SET rollover_opted_out = TRUE
           WHERE save_up_amount <> 0 AND rollover_enabled = FALSE
         SQL
+
+        # The share is now the floor of a line's allocation. A line the user
+        # lowered below it before keeps only what fits; the allocator puts
+        # the share back on its next refresh. Nothing to undo on the way down:
+        # the share is derived state.
+        execute <<~SQL
+          UPDATE budget_categories
+          SET save_up_amount = GREATEST(budgeted_spending, 0)
+          WHERE save_up_amount > budgeted_spending
+        SQL
       end
     end
   end

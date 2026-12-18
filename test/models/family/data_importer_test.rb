@@ -2678,6 +2678,28 @@ class Family::DataImporterTest < ActiveSupport::TestCase
     assert_equal 60, line.save_up_amount
   end
 
+  test "an archive from before the opt-out keeps a switched-off rollover off" do
+    Family::DataImporter.new(@family, build_ndjson([
+      { type: "Category", data: { id: "cat-insurance", name: "Insurance", color: "#00FF00", classification: "expense" } },
+      { type: "Budget", data: { id: "budget-1", start_date: "2024-01-01", end_date: "2024-01-31", currency: "USD" } },
+      { type: "BudgetCategory", data: { id: "bc-1", budget_id: "budget-1", category_id: "cat-insurance", budgeted_spending: "150.00", rollover_enabled: false, save_up_amount: "100.00" } }
+    ])).import!
+
+    assert @family.budgets.first.budget_categories.sole.rollover_opted_out?
+  end
+
+  test "an archive line below its share imports with the share cut to fit" do
+    Family::DataImporter.new(@family, build_ndjson([
+      { type: "Category", data: { id: "cat-insurance", name: "Insurance", color: "#00FF00", classification: "expense" } },
+      { type: "Budget", data: { id: "budget-1", start_date: "2024-01-01", end_date: "2024-01-31", currency: "USD" } },
+      { type: "BudgetCategory", data: { id: "bc-1", budget_id: "budget-1", category_id: "cat-insurance", budgeted_spending: "50.00", save_up_amount: "120.00" } }
+    ])).import!
+
+    line = @family.budgets.first.budget_categories.sole
+    assert_equal 50, line.budgeted_spending
+    assert_equal 50, line.save_up_amount
+  end
+
   test "an export written before saving up existed imports with the switch off" do
     ndjson = build_ndjson([
       { type: "RecurringTransaction", data: {

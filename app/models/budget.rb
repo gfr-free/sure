@@ -118,8 +118,10 @@ class Budget < ApplicationRecord
     # creating it.
     def preview(family, start_date:, user: nil)
       budget_start, budget_end = period_for(start_date, family: family)
-      family.budgets
-        .new(start_date: budget_start, end_date: budget_end, currency: family.currency, user: owner_for(family, user: user, household: false))
+      # By id, so the unsaved budget never joins family.budgets, where a
+      # later family.save would create it.
+      Budget
+        .new(family_id: family.id, start_date: budget_start, end_date: budget_end, currency: family.currency, user: owner_for(family, user: user, household: false))
         .tap { |budget| budget.current_user = user }
     end
 

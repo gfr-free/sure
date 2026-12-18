@@ -188,12 +188,18 @@ class BudgetCategory < ApplicationRecord
     later.update_all(rollover_enabled: rollover_enabled, rollover_opted_out: rollover_opted_out, updated_at: Time.current)
   end
 
-  # The user's own rollover choice. Switching it off on a line that holds a
-  # save-up share is remembered, so Budget::SaveUpAllocator does not switch it
-  # back on when a share lands again; switching it on clears that.
+  # The user's own rollover choice. Switching it off on a line that is saving
+  # up for a bill (a share now, or a save-up bill whose carry already covers
+  # this month) is remembered, so Budget::SaveUpAllocator does not switch it
+  # back on; switching it on clears that.
   def choose_rollover!(enabled)
-    update!(rollover_enabled: enabled, rollover_opted_out: !enabled && save_up_amount.to_d.positive?)
+    update!(rollover_enabled: enabled, rollover_opted_out: !enabled && saving_up?)
     propagate_rollover_choice_forward!
+  end
+
+  def saving_up?
+    save_up_amount.to_d.positive? ||
+      budget.family.recurring_transactions.where(save_up: true, category_id: category_id).exists?
   end
 
   # What this category can send away in a move. For a leaf that is its whole
@@ -465,10 +471,12 @@ class BudgetCategory < ApplicationRecord
   end
 
   private
+    # Against the line's own part: a parent's figure also holds its
+    # individually funded subcategories (see #movable_allocation).
     def budgeted_spending_covers_save_up_share
       share = save_up_amount.to_d
       return unless share.positive?
-      return if (self[:budgeted_spending] || 0).to_d >= share
+      return if movable_allocation(including_save_up: true) >= share
 
       errors.add(:budgeted_spending, :below_save_up_share, amount: Money.new(share, currency).format)
     end

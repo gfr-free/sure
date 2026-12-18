@@ -1232,7 +1232,9 @@ class RecurringTransaction < ApplicationRecord
     # was deleted takes its share back out. A restore brings its own budget
     # lines.
     def note_save_up_refresh
-      @save_up_refresh_pending = !restoring_from_export && (saved_change_to_save_up? || (save_up? && (
+      # ||=: a later save in the same transaction that changes nothing
+      # relevant must not cancel the refresh an earlier one asked for.
+      @save_up_refresh_pending ||= !restoring_from_export && (saved_change_to_save_up? || (save_up? && (
         destroyed? || rules_rewritten || (saved_changes.keys & SAVE_UP_INPUTS).any?
       )))
     end

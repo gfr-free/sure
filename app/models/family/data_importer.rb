@@ -1580,11 +1580,17 @@ class Family::DataImporter
           save_up_amount: data["save_up_amount"].present? ? data["save_up_amount"].to_d : (budget_category.save_up_amount || 0),
           currency: data["currency"] || budget.currency
         )
-        # An archive from before saving up existed knows no share. A line it
-        # budgets below the share Sure put there keeps only what fits; the
-        # allocator tops it up again on the next refresh.
-        if data["save_up_amount"].blank? && budget_category.save_up_amount.to_d > budget_category.budgeted_spending.to_d
-          budget_category.save_up_amount = budget_category.budgeted_spending.to_d
+        # A line budgeted below its share (an archive from before saving up,
+        # or from before the share became the floor) keeps only what fits;
+        # the allocator tops it up again on the next refresh.
+        if budget_category.save_up_amount.to_d > budget_category.budgeted_spending.to_d
+          budget_category.save_up_amount = [ budget_category.budgeted_spending.to_d, 0 ].max
+        end
+        # An archive from before the opt-out was stored: a line holding a
+        # share with rollover off was switched off by the user, the same rule
+        # the migration applied.
+        if rollover_opted_out.nil? && budget_category.save_up_amount.to_d.positive? && !budget_category.rollover_enabled?
+          budget_category.rollover_opted_out = true
         end
 
         budget_category.save!

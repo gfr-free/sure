@@ -73,13 +73,6 @@ fr:
       shortcut_hint: "%{action} (%{key})"
       showing_period: Affichage des données du %{start} au %{end}
       subtitle: Aperçus complets de votre santé financière
-      tag_filter:
-        all: Toutes les étiquettes
-        selected:
-          one: "%{count} étiquette"
-          other: "%{count} étiquettes"
-        search: Rechercher des étiquettes
-        apply: Appliquer
       title: Rapports
       today: Aujourd'hui
     invalid_date_range: La date de fin ne peut pas être antérieure à la date de début.

@@ -2,17 +2,11 @@
 en:
   reports:
     index:
+      filter: Filter
       title: Reports
       subtitle: Comprehensive insights into your financial health
       export: Export CSV
       print_report: Print Report
-      tag_filter:
-        all: All tags
-        selected:
-          one: "%{count} tag"
-          other: "%{count} tags"
-        search: Search tags
-        apply: Apply
       section_aria: "%{title} section. Press Enter or Space to grab for reordering, then use arrow keys to move."
       sections_aria: Reports sections
       built_at: Updated %{time} ago
@@ -58,6 +52,7 @@ en:
       income_minus_expenses: Income minus expenses
       of_budget_used: of budget used
       no_budget_data: No budget data for this period
+      budget_filtered: "A budget covers all spending, so it isn't compared with a filtered report."
     budget_performance:
       title: Budget Performance
       spent: Spent
@@ -71,12 +66,13 @@ en:
         good: On Track
         warning: Near Limit
         over: Over Budget
+    filter_scope_note: "Balances can't be narrowed by category, merchant or tag. This section follows only the account filter."
     trends:
       title: Trends & Insights
       category_trend:
+        filtered: The report filter applies to this chart too.
         title: Category trends
         subtitle: Monthly or yearly totals for the selected categories, net of refunds.
-        filtered_by_tags: Filtered by tags
         select: Select categories
         selected:
           one: "%{count} category"

@@ -497,6 +497,8 @@ Rails.application.routes.draw do
     get :google_sheets_instructions, on: :collection
     get :print, on: :collection
     get :picker, on: :collection
+    get :filters, on: :collection
+    delete :clear_filter, on: :collection
   end
 
   # Hub page fronting budgets + goals under a single "Plan" nav entry.

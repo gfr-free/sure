@@ -11,10 +11,13 @@ class IncomeStatement
   # budget's "owned accounts only" view) instead of inferring it from
   # `user.finance_accounts`. `user` is still kept for cache-key/estimate
   # purposes when both are given.
-  def initialize(family, user: nil, accounts: nil)
+  # `filter:` (a Reports::Filter) narrows every period figure to the
+  # transactions it matches, as the Reports page's filter menu does.
+  def initialize(family, user: nil, accounts: nil, filter: nil)
     @family = family
     @user = user || Current.user
     @accounts = accounts
+    @filter = filter if filter&.any?
   end
 
   def totals(transactions_scope: nil, date_range:)
@@ -345,7 +348,8 @@ class IncomeStatement
     end
 
     def period_transactions(period)
-      family.transactions.visible.excluding_pending.merge(Entry.excluding_scheduled).in_period(period)
+      scope = family.transactions.visible.excluding_pending.merge(Entry.excluding_scheduled).in_period(period)
+      @filter ? @filter.apply(scope) : scope
     end
 
     def totals_for_period(period, tag_ids: nil)
@@ -456,7 +460,8 @@ class IncomeStatement
         family.accounts_status_version,
         family.currency,
         ExchangeRate.updated_at_version,
-        family.investment_contributions_as_spending?
+        family.investment_contributions_as_spending?,
+        *([ @filter.cache_key, *@filter.freshness_key ] if @filter)
       ]
     end
 

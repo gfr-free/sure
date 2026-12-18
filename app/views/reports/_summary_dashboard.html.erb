@@ -122,6 +122,10 @@
             <%= t("reports.summary.of_budget_used") %>
           </p>
         </div>
+      <% elsif metrics[:filtered] %>
+        <p class="text-base text-subdued" data-testid="budget-filtered">
+          <%= t("reports.summary.budget_filtered") %>
+        </p>
       <% else %>
         <p class="text-base text-subdued">
           <%= t("reports.summary.no_budget_data") %>

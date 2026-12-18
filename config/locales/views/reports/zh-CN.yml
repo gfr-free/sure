@@ -8,13 +8,6 @@ zh-CN:
       print_report: 打印报表
       section_aria: "%{title} 分区。按 Enter 或空格键抓取以重新排序，然后使用方向键移动。"
       sections_aria: 报表各部分
-      tag_filter:
-        all: 全部标签
-        selected:
-          one: "%{count} 个标签"
-          other: "%{count} 个标签"
-        search: 搜索标签
-        apply: 应用
       built_at: "%{time}前更新"
       updating: 正在后台更新
       refresh: 刷新
@@ -98,7 +91,6 @@ zh-CN:
       category_trend:
         title: 分类趋势
         subtitle: 所选分类的按月或按年总计（已扣除退款）。
-        filtered_by_tags: 已按标签筛选
         select: 选择分类
         selected:
           one: "%{count} 个分类"

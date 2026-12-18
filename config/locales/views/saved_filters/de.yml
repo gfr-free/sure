@@ -39,3 +39,4 @@ de:
       deleted: Filter „%{name}“ gelöscht.
     apply:
       ignored: "„%{name}“ angewendet. Diese Seite hat keinen Filter für %{filters}, dieser Teil wurde weggelassen."
+      search: Suche

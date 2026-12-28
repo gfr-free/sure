@@ -1,5 +1,7 @@
 class BudgetsController < ApplicationController
-  include BudgetOwnership
+  include BudgetOwnership, DefersExchangeRates
+
+  defer_exchange_rates only: :show
 
   before_action :ensure_budgets_enabled
   before_action :set_budget, only: %i[show edit update copy_previous]

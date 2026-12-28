@@ -7,7 +7,7 @@
         data-value="<%= category.id %>"
         data-parent-value="<%= category.parent_id %>"
         data-category-id="<%= category.id %>"
-        <%= view_helpers.tag.attributes(data: view_helpers.category_search_data(category, label: category.display_name_with_parent)) %>
+        <%= view_helpers.tag.attributes(data: view_helpers.category_search_data(category, include_parent: true)) %>
         data-category-display-label="<%= category.display_name %>"
         data-action="click->category-select#selectCategory"
         class="flex items-center gap-2 w-full px-3 py-1.5 text-sm rounded-lg hover:bg-container-inset-hover <%= "bg-container-inset" if selected %>">

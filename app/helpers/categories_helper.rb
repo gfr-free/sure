@@ -7,10 +7,13 @@ module CategoriesHelper
   # (utils/search_match expandTreeMatches). Merge them into the
   # row's data; test/integration/category_pickers_search_test.rb checks that
   # every picker does.
-  def category_search_data(category, label: category.display_name)
+  def category_search_data(category, label: category.display_name, include_parent: false)
+    names = category.search_names
+    names |= [ category.display_name_with_parent ] if include_parent && category.parent_id.present?
+
     {
       filter_name: label,
-      filter_terms: category.search_names.to_json,
+      filter_terms: names.to_json,
       filter_id: category.id,
       filter_parent_id: category.parent_id
     }

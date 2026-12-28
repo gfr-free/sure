@@ -340,7 +340,7 @@ class SplitsTest < ApplicationSystemTestCase
     visit new_transaction_split_path(entry)
 
     within "dialog" do
-      name_input = find("input[name='split[splits][0][name]']")
+      name_input = find("input[data-split-transaction-target='nameInput']")
       assert_equal "Corner shop", name_input[:placeholder]
 
       within find("[data-split-transaction-target='row']") do

@@ -52,7 +52,7 @@ class Entry::SplitInheritance
       demo_financekit_activity_version enable_banking exchange_rate_invalid
       financekit goal kept_pending_payee kraken lunchflow manual_merge mercury monarch monobank plaid
       posted_name potential_posted_match provider_name redbark simplefin superseded_external_ids
-      up wise
+      up user_excluded wise
     ]
   }.freeze
 

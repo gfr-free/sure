@@ -207,11 +207,19 @@ export function namesExactly(element, rawQuery) {
 export function expandTreeMatches(rows, { wholeGroups = false } = {}) {
   const matchedIds = new Set();
   const parentsOfMatches = new Set();
+  const childCounts = new Map();
+  if (wholeGroups) {
+    for (const { parentId } of rows) {
+      if (parentId) childCounts.set(parentId, (childCounts.get(parentId) ?? 0) + 1);
+    }
+  }
 
   for (const row of rows) {
     if (!row.direct) continue;
     if (row.id) matchedIds.add(row.id);
-    if (row.parentId) {
+    // A row that can show its full path needs no separate parent for
+    // context. Keep the parent and siblings together for cascading controls.
+    if (row.parentId && (!row.inlineParent || childCounts.get(row.parentId) > 1)) {
       parentsOfMatches.add(row.parentId);
       if (wholeGroups) matchedIds.add(row.parentId);
     }
@@ -230,6 +238,7 @@ export function treeRow(element, direct) {
   return {
     id: element.dataset.filterId,
     parentId: element.dataset.filterParentId,
+    inlineParent: Boolean(element.dataset.filterParentId && element.querySelector("[data-full-name]")),
     direct,
   };
 }

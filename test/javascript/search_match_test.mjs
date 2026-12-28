@@ -218,9 +218,19 @@ test("wholeGroups shows a matching subcategory's parent and siblings", () => {
   );
 });
 
+test("inline paths replace parent context except for cascading sibling groups", () => {
+  const parent = { id: "car", direct: false };
+  const child = { id: "fuel", parentId: "car", direct: true, inlineParent: true };
+  const sibling = { ...child, id: "repairs", direct: false };
+  const group = [parent, child, sibling];
+  assert.deepEqual(expandTreeMatches(group), [false, true, false]);
+  assert.deepEqual(expandTreeMatches([parent, child], { wholeGroups: true }), [false, true]);
+  assert.deepEqual(expandTreeMatches(group, { wholeGroups: true }), [true, true, true]);
+});
+
 test("treeRow reads the id and parent id category_search_data renders", () => {
-  const element = { dataset: { filterId: "fuel", filterParentId: "car" } };
-  assert.deepEqual(treeRow(element, true), { id: "fuel", parentId: "car", direct: true });
+  const element = { dataset: { filterId: "fuel", filterParentId: "car" }, querySelector: () => null };
+  assert.deepEqual(treeRow(element, true), { id: "fuel", parentId: "car", direct: true, inlineParent: false });
 });
 
 test("rows marked data-filter-context are not search hits", () => {

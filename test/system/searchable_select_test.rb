@@ -25,9 +25,10 @@ class SearchableSelectTest < ApplicationSystemTestCase
   end
 
   test "typing on a field without a search box leaves its list closed" do
+    users(:family_admin).family.update!(manual_reconciliation: true)
     visit new_transactions_bulk_update_url
 
-    within "[data-controller~='select']:has(#merchant_id_trigger)" do
+    within "[data-controller~='select']:has(#reconciled_status_trigger)" do
       # Focusing the field from a script would open the list by itself.
       trigger.click
       assert_selector "button[aria-expanded='true']"

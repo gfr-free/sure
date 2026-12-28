@@ -509,12 +509,12 @@ class CompactTransactionsMobileTest < ApplicationSystemTestCase
     within "turbo-frame##{dom_id(@entry)}" do
       find("input[type='checkbox']").click
     end
-    assert_no_selector "turbo-frame#drawer input[name='entry[name]']"
+    assert_no_selector "turbo-frame#drawer input[data-category-suggestion-target='name']"
 
     within "turbo-frame##{dom_id(@entry)}" do
       find("p.privacy-sensitive").click
     end
-    assert_selector "turbo-frame#drawer input[name='entry[name]']", wait: 10
+    assert_selector "turbo-frame#drawer input[data-category-suggestion-target='name']", wait: 10
   end
 
   test "mobile date and category share the same subtitle line" do

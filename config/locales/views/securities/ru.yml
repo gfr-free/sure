@@ -11,3 +11,13 @@ ru:
       unavailable: "%{provider} (недоступен)"
       none: "Нет, нет активного поставщика цен"
     unknown_provider: "Неизвестно"
+    providers:
+      alpha_vantage: Alpha Vantage
+      binance_public: Binance
+      eodhd: EODHD
+      mfapi: MFAPI.in
+      moex_public: MOEX
+      tiingo: Tiingo
+      twelve_data: Twelve Data
+      yahoo_finance: Yahoo Finance
+      mansa: Mansa

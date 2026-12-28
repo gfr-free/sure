@@ -46,7 +46,8 @@
                 url: reports_path,
                 method: :get,
                 form_data: {},
-                list_controllers: "list-filter category-filter"
+                list_controllers: "list-filter category-filter",
+                width: "w-80"
               } do %>
             <% category_options.each do |option| %>
               <%= render layout: "pages/dashboard/filter_popover_option", locals: {
@@ -61,10 +62,7 @@
                       parent_id: option.category.parent_id
                     }
                   } do %>
-                <% if option.category.parent_id.present? %>
-                  <%= icon("corner-down-right", size: "sm") %>
-                <% end %>
-                <%= render partial: "categories/badge", locals: { category: option.category } %>
+                <%= render "categories/filter_label", category: option.category %>
               <% end %>
             <% end %>
           <% end %>

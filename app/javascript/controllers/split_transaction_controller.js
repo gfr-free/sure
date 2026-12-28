@@ -40,6 +40,8 @@ export default class extends Controller {
     this.updateRemaining()
     this.fillFollowingRow()
     this.updateNamePlaceholders()
+    const nameInput = this.nameInputTargets.at(-1)
+    requestAnimationFrame(() => nameInput.focus())
   }
 
   // Name suggestions load asynchronously and can update a row's hidden name field after the

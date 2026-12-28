@@ -11,3 +11,12 @@ pt-PT:
       unavailable: "%{provider} (indisponível)"
       none: "Nenhuma, sem fornecedor de preços ativo"
     unknown_provider: "Desconhecido"
+    providers:
+      twelve_data: Twelve Data
+      yahoo_finance: Yahoo Finance
+      tiingo: Tiingo
+      eodhd: EODHD
+      alpha_vantage: Alpha Vantage
+      mfapi: MFAPI.in
+      binance_public: Binance
+      moex_public: MOEX

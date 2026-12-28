@@ -11,3 +11,13 @@ fr:
       unavailable: "%{provider} (indisponible)"
       none: "Aucune, aucun fournisseur de cours actif"
     unknown_provider: "Inconnu"
+    providers:
+      alpha_vantage: Alpha Vantage
+      binance_public: Binance
+      eodhd: EODHD
+      mfapi: MFAPI.in
+      tiingo: Tiingo
+      twelve_data: Twelve Data
+      yahoo_finance: Yahoo Finance
+      moex_public: MOEX
+      mansa: Mansa

@@ -268,6 +268,9 @@ export default class extends Controller {
     // A form or button that skips validation on purpose (a refresh-only
     // submit) is left alone, as the browser would.
     if (this.form.noValidate || event.submitter?.formNoValidate) return;
+    // Once per submit, by the first money field's guard: it checks them all.
+    if (event.moneyFieldGuarded) return;
+    event.moneyFieldGuarded = true;
 
     // Every money field of the form checks its text again, not only this
     // one: the first to block the submit stops the others' guards, and the
@@ -387,12 +390,19 @@ export default class extends Controller {
     const typedOrDropped = ["insertText", "insertFromDrop"].includes(event.inputType);
     const raw = event.data ?? event.dataTransfer?.getData("text/plain") ?? "";
     const inserted = normalizeOperators(raw);
+    // In a field without the calculator a character it cannot take, typed,
+    // stays in the field, which is then invalid ("Numbers only", see
+    // updateValidity) until it is removed: dropping it would merge what is
+    // typed next ("1", "+", "2" would save 12).
+    const keepRefused = !this.calculatorValue && event.inputType === "insertText";
     if (typedOrDropped && !this.calculatorValue && this.#rejectsAsNumber(event.target, inserted)) {
+      if (keepRefused) return;
       event.preventDefault();
       this.#showHint(this.rejectedNumberHintValue);
       return;
     }
     if (typedOrDropped && /[^\d.,+\-*/\seE()]/.test(inserted)) {
+      if (keepRefused) return;
       event.preventDefault();
       this.#showHint(this.rejectedCharacterHintValue);
       return;
@@ -421,6 +431,9 @@ export default class extends Controller {
     if (existingOffset === -1) return;
     const existingIndex = tokenStart + existingOffset;
     if (selectionStart <= existingIndex && existingIndex < selectionEnd) return;
+    // A second decimal point stays too, flagged, in a field without the
+    // calculator (see keepRefused above).
+    if (!this.calculatorValue) return;
 
     event.preventDefault();
     this.#showHint(this.secondSeparatorHintValue);
@@ -556,7 +569,13 @@ export default class extends Controller {
       // pasteAmount would after the lookup, and the whole text is then read
       // as typed for that currency.
       // From the last to the first, so each range still holds its paste.
-      for (const range of keptRanges.toSorted((a, b) => b[0] - a[0])) this.#readKeptPaste(range, currencyData);
+      // A held paste the new currency's paste reading refuses ("-(1,200)")
+      // stays refused: the text is left unread until it is edited, not read
+      // by the typed rules (which would take it as -1.20).
+      let keptUnread = false;
+      for (const range of keptRanges.toSorted((a, b) => b[0] - a[0])) {
+        if (!this.#readKeptPaste(range, currencyData)) keptUnread = true;
+      }
       // Text only added to since the switch ("1,234+" typed in JPY, "100"
       // after it) keeps its earlier operands' reading: they were typed for
       // the previous currency.
@@ -593,7 +612,7 @@ export default class extends Controller {
           parsedAmount = read?.value ?? null;
           pastedText = read?.text ?? null;
           pastedDecimal = read?.decimal ?? null;
-        } else if (!wasUnread && this.#acceptsText(rawValue)) {
+        } else if (!wasUnread && !keptUnread && this.#acceptsText(rawValue)) {
           // A field without the calculator keeps an expression that reached
           // it some other way as typed (flagged invalid), not worked out.
           parsedAmount = evaluateAmountExpression(rawValue, {
@@ -609,6 +628,8 @@ export default class extends Controller {
         // flagged text keeps its flag through further switches.
         this.unreadText =
           wasUnread ||
+          keptUnread ||
+          (pasted && keptRanges.length === 0 && parsedAmount === null) ||
           (parsedAmount === null && typedPrecision === 0 && hasWholeNumberGrouping(rawValue))
             ? this.amountTarget.value
             : undefined;
@@ -1414,13 +1435,14 @@ export default class extends Controller {
     const raw = input.value.slice(start, end);
     const precision = this.#fieldPrecision();
     const read = { precision, delimiter: currencyData.delimiter ?? "" };
-    const pasted = readAmountPaste(raw, { separator: currencyData.separator, precision, read });
-    if (pasted === null) return;
+    const pasted = readAmountPaste(raw, { separator: currencyData.separator, precision, read, typedGroups: this.calculatorValue });
+    if (pasted === null) return false;
     // Put in as pasteAmount puts a paste at the caret: an explicit "+" kept
     // as the operator, and left as pasted if it would not read there.
     const number = this.#caretText(this.#pastedNumber({ pasted, precision, read }, raw, false), raw, input.value, start, end);
-    if (number === null) return;
+    if (number === null) return false;
     input.setRangeText(number, start, end, "end");
+    return true;
   }
 
   // True while the field holds a paste kept for the pending lookup.

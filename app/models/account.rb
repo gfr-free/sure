@@ -19,7 +19,8 @@ class Account < ApplicationRecord
   after_save_commit :rematch_counterparty_transactions_later
   after_rollback :forget_counterparty_matching_change
 
-  normalizes :custom_group, with: ->(value) { value.squish.presence }
+  # PostgreSQL text can't hold a NUL byte, so one would fail the save.
+  normalizes :custom_group, with: ->(value) { value.delete("\u0000").squish.presence }
 
   # Property checks its cost tag once it belongs to a saved account; a new
   # one cannot reach the family yet, so the new account checks it.

@@ -348,8 +348,6 @@ tr:
       transactions: İşlemler
       transfers: Transferler
       valuations: Değerlemeler
-    empty:
-      message: İçe aktarma bulunamadı.
     errors:
       custom_column_requires_inflow: Özel sütun içe aktarmaları için bir giriş sütunu
         seçilmesi gerekir

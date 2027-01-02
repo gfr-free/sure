@@ -7,21 +7,12 @@ es:
     form:
       address_line1: Dirección
       address_line1_placeholder: Calle Principal 123
-      area: Área habitable
-      area_placeholder: '2000'
-      area_unit: Unidad de medida
-      country: País
-      country_placeholder: ES
       locality: Ciudad
       locality_placeholder: Madrid
-      none: Ninguno
       postal_code: Código postal
       postal_code_placeholder: '28001'
       region: Estado/Provincia
       region_placeholder: Madrid
-      subtype_prompt: Seleccione el tipo de propiedad
-      year_built: Año de construcción
-      year_built_placeholder: '2000'
     avm_providers:
       rentcast: RentCast
       realie: Realie

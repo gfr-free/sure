@@ -349,8 +349,6 @@ ru:
       transactions: Операции
       transfers: Переводы
       valuations: Оценки
-    empty:
-      message: Импорты не найдены.
     errors:
       custom_column_requires_inflow: Импорт пользовательских колонок требует выбора
         колонки поступлений

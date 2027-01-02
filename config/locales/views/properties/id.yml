@@ -7,21 +7,12 @@ id:
     form:
       address_line1: Alamat jalan
       address_line1_placeholder: 123 Main St
-      area: Luas bangunan
-      area_placeholder: '2000'
-      area_unit: Satuan ukuran
-      country: Negara
-      country_placeholder: US
       locality: Kota
       locality_placeholder: San Francisco
-      none: Tidak ada
       postal_code: Kode pos
       postal_code_placeholder: '94105'
       region: Provinsi/Wilayah
       region_placeholder: CA
-      subtype_prompt: Pilih jenis properti
-      year_built: Tahun dibangun
-      year_built_placeholder: '2000'
     avm_providers:
       rentcast: RentCast
       realie: Realie

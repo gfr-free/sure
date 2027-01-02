@@ -302,8 +302,6 @@ vi:
       confirm: Xác nhận
       select: Chọn
       progress: "Bước %{step} trong %{total}"
-    empty:
-      message: Không tìm thấy nhập dữ liệu.
     index:
       title: Nhập dữ liệu
       new: Nhập mới

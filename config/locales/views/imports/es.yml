@@ -418,8 +418,6 @@ es:
       select: Seleccionar
       label: Paso %{step}
       progress: Paso %{step} de %{total}
-    empty:
-      message: No se han encontrado importaciones.
     index:
       title: Importaciones
       new: Nueva importación

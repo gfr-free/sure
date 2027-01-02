@@ -7,21 +7,12 @@ pt-PT:
     form:
       address_line1: Morada
       address_line1_placeholder: Rua Principal, 123
-      area: Área útil
-      area_placeholder: '2000'
-      area_unit: Unidade de medida
-      country: País
-      country_placeholder: PT
       locality: Cidade
       locality_placeholder: Lisboa
-      none: Nenhum
       postal_code: Código postal
       postal_code_placeholder: '1000-001'
       region: Distrito
       region_placeholder: Lisboa
-      subtype_prompt: Selecione o tipo de imóvel
-      year_built: Ano de construção
-      year_built_placeholder: '2000'
     avm_providers:
       rentcast: RentCast
       realie: Realie

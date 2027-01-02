@@ -432,8 +432,6 @@ zh-TW:
       select: 選擇
       label: 第 %{step} 步
       progress: 第 %{step} 步，共 %{total} 步
-    empty:
-      message: 找不到匯入紀錄。
     index:
       title: 匯入紀錄
       new: 新增匯入

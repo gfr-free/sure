@@ -6,21 +6,12 @@ uk:
     form:
       address_line1: Вулиця
       address_line1_placeholder: вул. Головна, 123
-      area: Житлова площа
-      area_placeholder: '2000'
-      area_unit: Одиниця виміру
-      country: Країна
-      country_placeholder: США
       locality: Місто
       locality_placeholder: Сан-Франциско
-      none: Немає
       postal_code: Поштовий індекс
       postal_code_placeholder: '94105'
       region: Штат/Провінція
       region_placeholder: CA
-      subtype_prompt: Виберіть тип нерухомості
-      year_built: Рік побудови
-      year_built_placeholder: '2000'
     new:
       title: Введіть нерухомість вручну
       next: "Далі"

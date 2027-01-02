@@ -4,6 +4,7 @@ class GoalsController < ApplicationController
   defer_exchange_rates only: %i[index show]
 
   before_action :require_preview_features!
+  before_action :ensure_plan_enabled
   before_action :set_goal, only: %i[show edit update destroy pause resume complete archive unarchive reopen consume record_consumption]
 
   FUNDABLE_TYPES = Goal::FUNDABLE_ACCOUNT_TYPES

@@ -128,6 +128,84 @@ class EnableBankingItem::ImporterPendingBalanceTest < ActiveSupport::TestCase
     assert_equal BigDecimal("100.00"), @enable_banking_account.reload.current_balance
   end
 
+  test "an available balance leaves out a debit announced for a later day" do
+    statement = pending_tx("card_statement", "40.00", date: (Date.current + 5).to_s)
+    stub_transactions(booked: [], pending: [ statement, pending_tx("card_1", "10.00") ])
+    stub_balances(balance("ITAV", "90.00"))
+
+    sync_balance
+
+    assert_equal BigDecimal("100.00"), @enable_banking_account.reload.current_balance
+    assert_equal BigDecimal("50.00"), @enable_banking_account.pending_total, "the anchor must still move forward"
+  end
+
+  test "an available balance still adds back a card payment with a past purchase date" do
+    card = pending_tx("card_1", "10.00", date: (Date.current + 1).to_s)
+    card[:value_date] = (Date.current - 1).to_s
+    stub_transactions(booked: [], pending: [ card ])
+    stub_balances(balance("ITAV", "90.00"))
+
+    sync_balance
+
+    assert_equal BigDecimal("100.00"), @enable_banking_account.reload.current_balance
+  end
+
+  test "an available balance still adds back a recognised card hold dated later" do
+    hold = unidentified_hold("10.00").merge(status: "PDNG", booking_date: (Date.current + 2).to_s)
+    stub_transactions(booked: [], pending: [ hold ])
+    stub_balances(balance("ITAV", "90.00"))
+
+    sync_balance
+
+    assert_equal BigDecimal("100.00"), @enable_banking_account.reload.current_balance
+  end
+
+  test "an available balance still adds back a pending row without a date" do
+    undated = pending_tx("card_1", "10.00").merge(booking_date: nil)
+    stub_transactions(booked: [], pending: [ undated ])
+    stub_balances(balance("ITAV", "90.00"))
+
+    sync_balance
+
+    assert_equal BigDecimal("100.00"), @enable_banking_account.reload.current_balance
+  end
+
+  test "an expected balance still reverses a debit announced for a later day" do
+    statement = pending_tx("card_statement", "40.00", date: (Date.current + 5).to_s)
+    stub_transactions(booked: [], pending: [ statement ])
+    stub_balances(balance("XPCD", "60.00"))
+
+    sync_balance
+
+    assert_equal BigDecimal("100.00"), @enable_banking_account.reload.current_balance
+  end
+
+  test "an available balance judges an announced debit by the family's own today" do
+    @family.update!(timezone: "Pacific/Auckland")
+    # 13:00 UTC is already the next day in Auckland.
+    travel_to Time.utc(2026, 3, 10, 13, 0, 0) do
+      due_today = pending_tx("due_today", "10.00", date: "2026-03-11")
+      due_tomorrow = pending_tx("due_tomorrow", "40.00", date: "2026-03-12")
+      stub_transactions(booked: [], pending: [ due_today, due_tomorrow ])
+      stub_balances(balance("ITAV", "90.00"))
+
+      sync_balance
+
+      assert_equal BigDecimal("100.00"), @enable_banking_account.reload.current_balance
+    end
+  end
+
+  test "an unknown family timezone does not stop the balance sync" do
+    @family.update_column(:timezone, "Mars/Olympus_Mons")
+    statement = pending_tx("card_statement", "40.00", date: (Date.current + 5).to_s)
+    stub_transactions(booked: [], pending: [ statement ])
+    stub_balances(balance("ITAV", "60.00"))
+
+    sync_balance
+
+    assert_equal BigDecimal("60.00"), @enable_banking_account.reload.current_balance
+  end
+
   test "a pending row that settles in the same sync is not added back" do
     settled = pending_tx("card_1", "36.01").merge(status: "BOOK")
     stub_transactions(booked: [ settled ], pending: [ pending_tx("card_1", "36.01") ])

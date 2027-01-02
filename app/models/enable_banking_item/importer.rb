@@ -86,9 +86,11 @@ class EnableBankingItem::Importer
   # balance becomes the current anchor (see pending_balance_adjustment). An
   # interim available balance deducts authorised card payments and other holds,
   # but not pending incoming money: Revolut reports only ITAV, and it counts its
-  # pending card payments. Expected balances count pending items in both
-  # directions. A closing available balance (CLAV) is left out: it can be as of
-  # the previous close, before today's authorisations.
+  # pending card payments. Nor does it deduct a debit announced for a later
+  # day, which ISO 20022 leaves to the forward available balance (FWAV).
+  # Expected balances count pending items in both directions. A closing
+  # available balance (CLAV) is left out: it can be as of the previous close,
+  # before today's authorisations.
   # Pre-normalized like FRESHNESS_BALANCE_TYPES.
   AVAILABLE_BALANCE_TYPES = %w[itav interimavailable].freeze
   EXPECTED_BALANCE_TYPES = %w[xpcd expected].freeze
@@ -520,15 +522,42 @@ class EnableBankingItem::Importer
       # The currency the balance is stored in, and each row's entry is recorded
       # in (see EnableBankingEntry::Processor#currency).
       currency = balance_currency(balance) || enable_banking_account.currency
+      available = AVAILABLE_BALANCE_TYPES.include?(normalize_balance_type(balance[:balance_type]))
+      family = enable_banking_item.family
+      today = family ? family.local_date : Date.current
+      zone = family&.resolved_time_zone
       flows = pending_rows_by_account[enable_banking_account.id].to_a.filter_map do |tx|
         tx_currency = parse_currency(tx.dig(:transaction_amount, :currency)) || parse_currency(tx[:currency])
         next unless currency.nil? || tx_currency.nil? || tx_currency == currency
+        # An interim available balance is what can be spent today, so a debit the
+        # bank has only announced for a later day (a card statement settlement,
+        # say) is not deducted from it yet and must not be added back.
+        next if counted_only && available && announced_for_later?(tx, today, zone)
 
         pending_flow_amount(tx)
       end
-      return flows unless counted_only && AVAILABLE_BALANCE_TYPES.include?(normalize_balance_type(balance[:balance_type]))
+      return flows unless counted_only && available
 
       flows.select(&:positive?)
+    end
+
+    # True when every date the pending row carries lies after today. A card hold
+    # carries its past purchase date, and one Sure recognises from its masked card
+    # descriptor is always treated as already deducted, whatever its dates. A row
+    # with no readable date is not treated as announced either. Plain dates are
+    # compared as the bank sends them; timestamps are read in the family's zone,
+    # as EnableBankingEntry::Processor dates the entry.
+    def announced_for_later?(tx, today, timezone)
+      return false if EnableBankingEntry::Processor.unidentified_hold?(tx)
+
+      values = tx.values_at(:booking_date, :value_date, :transaction_date).select(&:present?)
+      dates = values.map do |value|
+        EnableBankingEntry::Processor.transaction_date({ booking_date: value }, timezone)
+      rescue ArgumentError, TypeError
+        return false
+      end
+
+      dates.any? && dates.all? { |date| date > today }
     end
 
     # True when the balance would be adjusted but this sync has no pending rows

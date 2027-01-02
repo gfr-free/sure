@@ -11,6 +11,7 @@ class Family::FinancialDataReset
     import_source_mappings
     import_rows
     import_mappings
+    import_profiles
     accounts
     counterparties
     account_shares
@@ -125,6 +126,7 @@ class Family::FinancialDataReset
       scope(:imports).destroy_all
       scope(:account_statements).destroy_all
       scope(:import_sessions).destroy_all
+      scope(:import_profiles).destroy_all
       scope(:entries).destroy_all
       scope(:holdings).destroy_all
       scope(:balances).destroy_all
@@ -247,6 +249,7 @@ class Family::FinancialDataReset
           import_source_mappings: ImportSourceMapping.where(family_id: family.id),
           import_rows: Import::Row.where(import_id: import_ids),
           import_mappings: Import::Mapping.where(import_id: import_ids),
+          import_profiles: ImportProfile.where(family_id: family.id),
           accounts: account_scope,
           account_shares: AccountShare.where(account_id: account_ids),
           account_providers: AccountProvider.where(account_id: account_ids),

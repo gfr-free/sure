@@ -80,8 +80,8 @@ class Transactions::CounterpartiesControllerTest < ActionDispatch::IntegrationTe
 
     get transactions_path(q: { search: "Concert" })
 
-    assert_select "a[href=?]", transfer_path(transfer), count: 0
-    assert_select "a[href=?]", entry_path(@entry)
+    assert_select "a[href^=?]", transfer_path(transfer), count: 0
+    assert_select "a[data-clickable-row-target=link][href=?]", entry_path(@entry, view_ctx: "global", is_filtered: true)
 
     get transaction_path(@entry)
     assert_select "input[name=?]", "transaction_counterparty[counterparty_id]"

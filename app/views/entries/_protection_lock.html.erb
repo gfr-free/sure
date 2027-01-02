@@ -1,7 +1,7 @@
-<%# locals: (entry:) %>
+<%# locals: (entry:, drawer_params: {}) %>
 <%# Shown on row hover when the entry is protected from sync overwrites %>
 <% if entry.protected_from_sync? && !entry.excluded? %>
-  <%= link_to entry_path(entry),
+  <%= link_to entry_path(entry, drawer_params),
         data: { turbo_frame: "drawer", turbo_prefetch: false },
         class: "invisible group-hover:visible transition-opacity",
         title: t("entries.protection.tooltip") do %>

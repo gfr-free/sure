@@ -395,7 +395,14 @@ class EnableBankingItem < ApplicationRecord
   def revoke_session
     return unless session_id.present?
 
-    provider = enable_banking_provider
+    begin
+      provider = enable_banking_provider
+    rescue Provider::EnableBanking::EnableBankingError => e
+      # The stored key cannot be read here, so the session cannot be revoked
+      # remotely; the local one is still cleared so the connection can go.
+      Rails.logger.warn "EnableBankingItem #{id} - Failed to revoke session: #{e.message}"
+      return clear_session!
+    end
     return unless provider
 
     begin
@@ -403,6 +410,12 @@ class EnableBankingItem < ApplicationRecord
     rescue Provider::EnableBanking::EnableBankingError => e
       Rails.logger.warn "EnableBankingItem #{id} - Failed to revoke session: #{e.message}"
     ensure
+      clear_session!
+    end
+  end
+
+  private
+    def clear_session!
       update!(
         session_id: nil,
         session_expires_at: nil,
@@ -410,9 +423,6 @@ class EnableBankingItem < ApplicationRecord
         last_psu_ip: nil
       )
     end
-  end
-
-  private
 
     # Authentication approach preference, lowest number wins.
     # REDIRECT is the smoothest (PSU authenticates entirely on the ASPSP page).

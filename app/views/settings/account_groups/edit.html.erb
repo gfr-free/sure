@@ -1,0 +1,23 @@
+<%= render DS::Dialog.new do |dialog| %>
+  <% dialog.with_header(title: t(".title")) %>
+  <% dialog.with_body do %>
+    <%= styled_form_with url: settings_account_group_path(@group), method: :patch, scope: :account_group,
+          class: "space-y-4" do |form| %>
+      <% if @group.errors.any? %>
+        <%= render DS::Alert.new(variant: "error", message: @group.errors.full_messages.to_sentence) %>
+      <% end %>
+      <%= form.text_field :name,
+            label: Current.user.custom_account_group_label,
+            value: params.dig(:account_group, :name) || @group.name,
+            maxlength: AccountGrouping::CUSTOM_GROUP_MAX_LENGTH,
+            required: true,
+            autofocus: true,
+            autocomplete: "off" %>
+      <p class="text-xs text-secondary"><%= t(".hint", count: @group.editable_accounts.size) %></p>
+      <% if @group.locked_accounts.any? %>
+        <p class="text-xs text-secondary"><%= t(".locked_hint", count: @group.locked_accounts.size) %></p>
+      <% end %>
+      <%= form.submit t(".submit") %>
+    <% end %>
+  <% end %>
+<% end %>

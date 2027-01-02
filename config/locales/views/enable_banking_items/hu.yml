@@ -105,7 +105,7 @@ hu:
       choose_account_type: "Válaszd ki az egyes Enable Banking-számlák megfelelő számlatípusát:"
       historical_data_range: "Historikus adatok tartománya:"
       sync_start_date_label: "Tranzakciók szinkronizálásának kezdete:"
-      sync_start_date_help: Válaszd meg, milyen messzire nyúljon vissza a tranzakciótörténet szinkronizálása. Legfeljebb 2 év előzmény érhető el.
+      sync_start_date_help: "Nem kötelező. Hagyd üresen, ha annyi előzményt szeretnél importálni, amennyit a bankod biztosít; hogy ez meddig nyúlik vissza, a banktól függ. Ha választasz egy dátumot, az annál korábbi tranzakciók nem kerülnek importálásra."
       account_type_label: "Számlatípus:"
       balance: Egyenleg
       create_accounts: Számlák létrehozása

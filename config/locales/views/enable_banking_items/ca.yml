@@ -122,8 +122,7 @@ ca:
       psd2_savings_notice: 'Nota: alguns comptes d''estalvi regulats francesos (Livret
         A, PEL, LEP, LDDS) tenen accés limitat o nul a través de l''Open Banking (PSD2).
         Si manca un compte d''estalvi, pots afegir-lo manualment.'
-      sync_start_date_help: Selecciona fins on vols sincronitzar l'historial de transaccions.
-        Hi ha un màxim de 2 anys d'historial disponible.
+      sync_start_date_help: "Opcional. Deixa-ho en blanc per importar tot l'historial que ofereixi el teu banc; fins on arriba depèn del banc. Si tries una data, no s'importaran les transaccions anteriors."
       sync_start_date_label: 'Comença a sincronitzar transaccions des de:'
       title: Configura els teus comptes d'Enable Banking
     update:

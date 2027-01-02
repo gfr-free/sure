@@ -96,6 +96,10 @@ class Family::DataImporter
     "Rule" => "rules"
   }.freeze
 
+  # Summary entry for account identifiers the import left out, with a
+  # "discarded" count. It never holds the identifiers themselves.
+  DISCARDED_IDENTIFIERS_KEY = "account_identifiers"
+
   # account_targets maps source account IDs to existing accounts that the
   # import's records go into instead of accounts it creates.
   def initialize(family, ndjson_content, import_session: nil, import: nil, account_targets: {})
@@ -123,6 +127,7 @@ class Family::DataImporter
     @created_entry_ids = []
     @rollover_user_ids = Set.new
     @summary = Hash.new { |hash, key| hash[key] = empty_summary_bucket }
+    @discarded_identifiers = 0
   end
 
   def import!
@@ -176,7 +181,8 @@ class Family::DataImporter
     # account's own. One that fails validation (a mistyped IBAN in a
     # hand-edited file) is dropped rather than failing the whole import.
     # Types without a bank account drop it on save
-    # (Account#clear_unsupported_account_identification).
+    # (Account#clear_unsupported_account_identification). Either drop is
+    # counted in the summary, so the user learns something was left out.
     def assign_bank_account_identification(account, data)
       attributes = BankAccountIdentifiable::IDENTIFICATION_ATTRIBUTES.map(&:to_s)
       return unless data.key?("account_identifier")
@@ -186,9 +192,12 @@ class Family::DataImporter
       # cleared, so a new number never keeps the old scheme or issuer.
       account.assign_attributes(attributes.index_with { |attribute| data[attribute] })
       account.valid?
-      return if (account.errors.attribute_names.map(&:to_s) & attributes).empty?
 
-      account.assign_attributes(previous)
+      invalid = (account.errors.attribute_names.map(&:to_s) & attributes).any?
+      account.assign_attributes(previous) if invalid
+      # Validation clears an identifier that normalizes to nothing ("---")
+      # or that the account type can't hold, without an error.
+      @discarded_identifiers += 1 if invalid || (data["account_identifier"].present? && account.account_identifier.blank?)
     end
 
 
@@ -217,7 +226,9 @@ class Family::DataImporter
     end
 
     def compact_summary
-      @summary.select { |_entity_type, counts| counts.values.any?(&:positive?) }
+      summary = @summary.select { |_entity_type, counts| counts.values.any?(&:positive?) }
+      summary[DISCARDED_IDENTIFIERS_KEY] = { "discarded" => @discarded_identifiers } if @discarded_identifiers.positive?
+      summary
     end
 
     def increment_summary(record_type, status)

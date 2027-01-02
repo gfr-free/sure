@@ -254,6 +254,9 @@ vi:
       description: Vui lòng kiểm tra định dạng tệp, các lỗi và đảm bảo tất cả trường bắt buộc được điền, rồi thử lại.
       try_again: Thử lại
     success:
+      discarded_identifiers:
+        one: "%{count} số tài khoản không được nhập vì không hợp lệ hoặc loại tài khoản không có số tài khoản."
+        other: "%{count} số tài khoản không được nhập vì không hợp lệ hoặc loại tài khoản không có số tài khoản."
       title: Nhập thành công
       description: Dữ liệu đã được thêm thành công vào ứng dụng và sẵn sàng sử dụng.
       back_to_dashboard: Quay lại bảng điều khiển

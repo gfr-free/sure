@@ -12,6 +12,10 @@
     </div>
 
     <% if import.is_a?(SureImport) %>
+      <% if (discarded_identifiers = import.discarded_account_identifiers_count).positive? %>
+        <%= render DS::Alert.new(variant: :warning, message: t(".discarded_identifiers", count: discarded_identifiers)) %>
+      <% end %>
+
       <% verification = import_verification_view(import) %>
 
       <div class="bg-container border border-primary rounded-lg p-4 space-y-3 text-left">

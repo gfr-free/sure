@@ -379,6 +379,9 @@ id:
       description: Harap periksa format file Anda, apakah ada kesalahan, dan pastikan semua kolom wajib telah diisi, lalu kembali dan coba lagi.
       try_again: Coba lagi
     success:
+      discarded_identifiers:
+        one: "%{count} nomor rekening tidak diimpor karena tidak valid atau jenis akunnya tidak memiliki nomor rekening."
+        other: "%{count} nomor rekening tidak diimpor karena tidak valid atau jenis akunnya tidak memiliki nomor rekening."
       title: Impor berhasil
       description: Data impor Anda telah berhasil ditambahkan ke aplikasi dan kini siap digunakan.
       back_to_dashboard: Kembali ke dasbor

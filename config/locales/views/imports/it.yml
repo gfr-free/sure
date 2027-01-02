@@ -273,6 +273,9 @@ it:
       description: Verifica il formato del tuo file, eventuali errori e che tutti i campi obbligatori siano compilati, poi torna e riprova.
       try_again: Riprova
     success:
+      discarded_identifiers:
+        one: "%{count} numero di conto non è stato importato perché non era valido o il tipo di conto non lo prevede."
+        other: "%{count} numeri di conto non sono stati importati perché non erano validi o il tipo di conto non li prevede."
       title: Importazione riuscita
       description: I dati importati sono stati aggiunti con successo all'app e sono ora pronti per l'uso.
       back_to_dashboard: Torna al dashboard

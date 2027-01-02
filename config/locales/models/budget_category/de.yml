@@ -1,0 +1,10 @@
+---
+de:
+  activerecord:
+    errors:
+      models:
+        budget_category:
+          attributes:
+            budgeted_spending:
+              below_save_up_share: darf nicht kleiner sein als die %{amount}, die
+                in dieser Kategorie für Rechnungen angespart werden

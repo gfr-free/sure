@@ -1,5 +1,8 @@
 de:
   recurring_transactions:
+    save_up_field:
+      label: Bis zur Fälligkeit ansparen
+      hint: "Für Rechnungen, die seltener als monatlich kommen. Sure trägt jeden Monat einen Teil des Betrags ins Budget der Kategorie ein und überträgt Ungenutztes in den nächsten Monat. Eine eigene Kategorie hält das Angesparte getrennt."
     title: Wiederkehrende Transaktionen
     upcoming: Anstehende wiederkehrende Transaktionen
     projected: Prognostiziert

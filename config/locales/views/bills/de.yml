@@ -1,6 +1,17 @@
 ---
 de:
   bills:
+    save_up:
+      title: Ansparen
+      due: "Fällig am %{date}: %{amount}"
+      share:
+        one: "%{amount} in diesem Monat, noch %{count} Monat"
+        other: "%{amount} in diesem Monat, noch %{count} Monate"
+      overdue: "Überfällig seit %{date}: %{amount}"
+      not_in_budget: Diese Rechnung läuft über ein Konto außerhalb dieses Budgets
+      share_kept: Dieser Monat behält seinen bisherigen Anteil, weil für eine Rechnung dieser Kategorie kein Wechselkurs in die Budgetwährung vorliegt
+      funded: Für diesen Termin voll angespart
+      budget_link: Budget öffnen
     due_label:
       overdue:
         one: Seit 1 Tag überfällig · fällig am %{date}

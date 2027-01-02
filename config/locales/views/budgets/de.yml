@@ -92,6 +92,7 @@ de:
       rollover_title: Nicht ausgegebenes Geld dieser Kategorie in den nächsten Monat übertragen
       shared_placeholder: Geteilt
       shared_title: Leer lassen, um das Budget der Oberkategorie zu teilen
+      save_up_title: "%{amount} davon sind für Rechnungen angespart und lassen sich hier nicht senken oder verschieben"
     confirm_button:
       confirm: Bestätigen
     move:
@@ -110,6 +111,7 @@ de:
         insufficient_funds: Das ist mehr, als dieser Kategorie zugewiesen ist.
         non_positive_amount: Gib einen Betrag größer als null ein.
         parent_child: Zwischen einer Kategorie und ihrer eigenen Unterkategorie lässt sich kein Geld verschieben – pass die Unterkategorie direkt an.
+        save_up_share: "Damit würde Geld für eine Rechnung wegfallen, das angespart wird. Verschieben lässt sich nur, was du zusätzlich eingeplant hast."
         same_category: Wähl eine andere Kategorie als Ziel für das Geld.
         uncategorized: „Nicht kategorisiert“ ist kein echter Umschlag, daher lässt sich dort kein Geld hinein- oder herausschieben.
     index:

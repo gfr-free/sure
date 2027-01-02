@@ -196,6 +196,8 @@ class BillsController < ApplicationController
                                      .order(due_on: :desc)
                                      .first
 
+    @save_up_status = RecurringTransaction::SaveUp.new(@series).status_for(Current.user) if @series.save_up?
+
     render :drawer, layout: false
   end
 

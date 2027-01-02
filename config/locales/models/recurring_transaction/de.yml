@@ -12,6 +12,9 @@ de:
               invalid_scheme: "muss eine gültige http://- oder https://-Adresse sein"
             anchor_date:
               required_for_intervals: "ist erforderlich, wenn sich eine Regel alle 2 oder mehr Zeiträume wiederholt"
+            save_up:
+              needs_category: "braucht eine Kategorie, weil das Geld im Budget dieser Kategorie angespart wird"
+              needs_rare_bill: "geht nur bei einer aktiven Ausgabe, die seltener als monatlich kommt"
             bill_type:
               transfer_shape_mismatch: "kann nur Überweisung sein, wenn ein Zielkonto gesetzt ist"
             expected_amount_min:
@@ -28,6 +31,7 @@ de:
         payment_url: "Zahlungslink"
         bank_reference: "Verwendungszweck"
         frequency_interval: "Wiederholungsintervall"
+        save_up: "Ansparen"
         anchor_date: "Startdatum"
         bill_type: "Rechnungsart"
         expected_amount_min: "Erwarteter Mindestbetrag"

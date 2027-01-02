@@ -1,6 +1,9 @@
 ---
 en:
   recurring_transactions:
+    save_up_field:
+      label: Save up until it is due
+      hint: "For bills that come less often than every month. Each month Sure puts a share of the amount into the budget of the bill's category and carries what is left into the next month. A category of its own keeps the saved money apart."
     title: Recurring Transactions
     upcoming: Upcoming Recurring Transactions
     projected: Projected

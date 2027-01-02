@@ -340,6 +340,38 @@ class BudgetCategoriesControllerTest < ActionDispatch::IntegrationTest
     assert_equal 0, destination.reload.budgeted_spending.to_i
   end
 
+  test "an edit below the save-up share is refused with a notice" do
+    # A share no save-up bill backs; the allocator would take it back out.
+    Budget::SaveUpAllocator.any_instance.stubs(:apply!).returns(false)
+    line = BudgetCategory.create!(budget: @budget, category: Category.create!(name: "Insurance controller test", family: @family, color: "#aaaaaa"), budgeted_spending: 0, currency: "USD")
+    line.update_budgeted_spending!(170, save_up_amount: 120)
+
+    patch budget_budget_category_path(@budget, line),
+          params: { budget_category: { budgeted_spending: 100 } },
+          as: :turbo_stream
+
+    assert_response :unprocessable_entity
+    assert_equal 170, line.reload.budgeted_spending
+    assert_includes response.body, dom_id(line, :form)
+  end
+
+  test "the move button offers only what was planned on top of the save-up share" do
+    # A share no save-up bill backs; the allocator would take it back out.
+    Budget::SaveUpAllocator.any_instance.stubs(:apply!).returns(false)
+    line = BudgetCategory.create!(budget: @budget, category: Category.create!(name: "Insurance controller test", family: @family, color: "#aaaaaa"), budgeted_spending: 0, currency: "USD")
+    line.update_budgeted_spending!(170, save_up_amount: 120)
+
+    get budget_budget_categories_path(@budget)
+
+    assert_response :success
+    assert_select "button[data-budget-move-from-id-param='#{line.id}'][data-budget-move-available-param='$50.00']"
+    assert_select "##{dom_id(line, :budgeted_spending)}[min='120.0']"
+
+    line.update_budgeted_spending!(120)
+    get budget_budget_categories_path(@budget)
+    assert_select "button[data-budget-move-from-id-param='#{line.id}']", count: 0
+  end
+
   test "move refuses a parent to subcategory transfer" do
     parent = @budget.budget_categories.find_by(category: @parent_category)
     child = @budget.budget_categories.find_by(category: @electric_category)

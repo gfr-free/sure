@@ -15,6 +15,7 @@ en:
         payment_url: "Payment link"
         bank_reference: "Bank reference"
         frequency_interval: "Repeat interval"
+        save_up: "Save up"
     errors:
       models:
         recurring_transaction:
@@ -26,6 +27,9 @@ en:
               invalid_scheme: "must be a valid http:// or https:// address"
             anchor_date:
               required_for_intervals: "is required when a rule repeats every 2 or more periods"
+            save_up:
+              needs_category: "needs a category, because the money is saved in that category's budget"
+              needs_rare_bill: "only works for an active expense bill that comes less often than every month"
             bill_type:
               transfer_shape_mismatch: "can only be transfer when a destination account is set"
             expected_amount_min:

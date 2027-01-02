@@ -565,6 +565,28 @@ class Api::V1::RecurringTransactionsControllerTest < ActionDispatch::Integration
     assert_response :ok
   end
 
+  test "updating a save-up bill refreshes the budgets" do
+    @recurring_transaction.update_column(:save_up, true)
+
+    assert_enqueued_with(job: SaveUpRefreshJob, args: [ @family ]) do
+      patch api_v1_recurring_transaction_url(@recurring_transaction),
+            params: { recurring_transaction: { expected_day_of_month: 16 } },
+            headers: api_headers(@api_key)
+    end
+
+    assert_response :success
+  end
+
+  test "deleting a save-up bill refreshes the budgets" do
+    @recurring_transaction.update_column(:save_up, true)
+
+    assert_enqueued_with(job: SaveUpRefreshJob, args: [ @family ]) do
+      delete api_v1_recurring_transaction_url(@recurring_transaction), headers: api_headers(@api_key)
+    end
+
+    assert_response :ok
+  end
+
   test "should require authentication when destroying recurring transaction" do
     delete api_v1_recurring_transaction_url(@recurring_transaction)
 

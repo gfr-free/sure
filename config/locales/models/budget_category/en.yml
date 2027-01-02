@@ -1,0 +1,10 @@
+---
+en:
+  activerecord:
+    errors:
+      models:
+        budget_category:
+          attributes:
+            budgeted_spending:
+              below_save_up_share: cannot be less than the %{amount} saved up for
+                bills in this category

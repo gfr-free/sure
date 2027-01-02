@@ -55,19 +55,22 @@ class Rack::Attack
   # documented format for api/v1/auth/login and .../sso_link) would otherwise
   # bypass the email throttle entirely. Peek at the JSON body without
   # consuming it, so the controller still gets a fresh, unread input stream.
-  json_request_email = ->(request) do
+  json_request_payload = ->(request) do
     # Rack 3 no longer requires rack.input to be rewindable — bail out
     # without reading if the server's input stream can't be rewound, rather
     # than consuming a body the controller can never get back.
-    next nil unless request.media_type == "application/json" && request.body.respond_to?(:rewind)
+    # Rails also parses the JSON synonyms text/x-json and application/jsonrequest.
+    next nil unless Mime::Type.lookup(request.media_type.to_s).symbol == :json && request.body.respond_to?(:rewind)
 
     body = request.body.read
     request.body.rewind
     payload = JSON.parse(body)
-    payload["email"] if payload.is_a?(Hash)
+    payload if payload.is_a?(Hash)
   rescue JSON::ParserError, TypeError
     nil
   end
+
+  json_request_email = ->(request) { json_request_payload.call(request)&.[]("email") }
 
   credential_guess_email = ->(request) {
     email = request.params["email"].presence || json_request_email.call(request)
@@ -192,6 +195,102 @@ class Rack::Attack
 
   throttle("mfa/manage/user", limit: 10, period: 1.minute) do |request|
     signed_in_user_key.call(request) if mfa_management_request.call(request)
+  end
+
+  # Trade Republic web login. Creating a connection, or updating its phone
+  # number or PIN, sends the submitted PIN to Trade Republic with the phone
+  # number and asks that phone for a confirmation; complete_login checks the
+  # submitted authenticator code there. Unlike the endpoints above, the check
+  # happens at Trade Republic rather than against a stored value, but it has
+  # the same guessing shape. Unbounded, a signed-in attacker could guess a PIN
+  # or code, or flood the phone's owner with confirmations. Besides ip and
+  # signed-in user, these are keyed by the target phone number: signup creates
+  # a family admin, so several accounts could otherwise each spend their own
+  # budget against one phone. Starting a login again (initiate_login,
+  # initiate_qr_login) sends no credential, so it is only keyed by ip and
+  # user. Requests without a valid session are redirected before reaching
+  # Trade Republic and spend no budget.
+  trade_republic_path = %r{\A/trade_republic_items(?:/(?<id>[^/.?]+)(?:/(?<action>[a-z_]+))?)?(?:\.[^./?]+)?\z}
+
+  # Rails routes "/trade_republic_items/" and "//trade_republic_items" to the
+  # same actions, so the path is matched without repeated or trailing slashes.
+  trade_republic_match = ->(request) do
+    request.path.squeeze("/").sub(%r{/+\z}, "").match(trade_republic_path)
+  end
+
+  # :credential for requests that send a PIN or code, :restart for starting a
+  # login again, :poll for the login polls, nil for anything else.
+  trade_republic_login_kind = ->(request) do
+    next unless (match = trade_republic_match.call(request))
+
+    if match[:id].nil?
+      :credential if request.post?
+    elsif match[:action].nil?
+      :credential if request.patch? || request.put?
+    elsif request.post?
+      case match[:action]
+      when "complete_login" then :credential
+      when "initiate_login", "initiate_qr_login" then :restart
+      when "poll_login", "poll_qr_login" then :poll
+      end
+    end
+  end
+
+  trade_republic_login_attempt = ->(request) do
+    trade_republic_login_kind.call(request).in?(%i[credential restart])
+  end
+
+  # The browser polls once a second, faster just before a QR code rotates,
+  # for up to two minutes; Settings and Accounts can each poll the same login,
+  # and a family may run several. Polls carry no credential, so the budget
+  # only bounds the Trade Republic round trip each one makes.
+  trade_republic_login_poll = ->(request) do
+    trade_republic_login_kind.call(request) == :poll
+  end
+
+  trade_republic_login_phone = ->(request) do
+    next unless trade_republic_login_kind.call(request) == :credential
+    next unless (user_id = signed_in_user_id.call(request))
+
+    # Rails lets query parameters override body parameters (Rack's #params
+    # does the opposite) and reads a JSON body that Rack::Attack has not
+    # parsed. Read them in Rails' order, so the number that is checked is the
+    # one the controller gets.
+    item_params = request.GET.fetch("trade_republic_item") do
+      (json_request_payload.call(request) || request.POST)["trade_republic_item"]
+    end
+    phone = item_params["phone_number"] if item_params.is_a?(Hash)
+    # The update form leaves the phone number blank to keep the stored one,
+    # and complete_login always uses the stored one. Only the signed-in
+    # user's family is looked at, as in the controller.
+    item_id = trade_republic_match.call(request)[:id]
+    if phone.blank? && item_id
+      phone = TradeRepublicItem.where(id: item_id, family_id: User.where(id: user_id).select(:family_id))
+        .pick(:phone_number)
+    end
+    digits = phone.to_s.gsub(/\D/, "").sub(/\A0+/, "")
+    # The cache only ever sees a digest of the number.
+    "phone:#{Digest::SHA256.hexdigest(digits)}" if digits.present?
+  end
+
+  throttle("trade_republic_login/ip", limit: 10, period: 1.minute) do |request|
+    request.ip if trade_republic_login_attempt.call(request) && signed_in_user_key.call(request)
+  end
+
+  throttle("trade_republic_login/user", limit: 10, period: 1.minute) do |request|
+    signed_in_user_key.call(request) if trade_republic_login_attempt.call(request)
+  end
+
+  throttle("trade_republic_login/phone", limit: 10, period: 1.minute) do |request|
+    trade_republic_login_phone.call(request)
+  end
+
+  throttle("trade_republic_login_poll/ip", limit: 300, period: 1.minute) do |request|
+    request.ip if trade_republic_login_poll.call(request) && signed_in_user_key.call(request)
+  end
+
+  throttle("trade_republic_login_poll/user", limit: 300, period: 1.minute) do |request|
+    signed_in_user_key.call(request) if trade_republic_login_poll.call(request)
   end
 
   # FinanceKit publisher endpoints belong to this section: both the upload and

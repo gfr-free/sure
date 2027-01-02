@@ -32,7 +32,7 @@ class Settings::ProfilesControllerTest < ActionDispatch::IntegrationTest
       get settings_profile_path
 
       assert_response :success
-      assert_select "input[readonly][value=?]", accept_invitation_url(invitations(:two).token)
+      assert_select "input[readonly][value=?]", invitation_acceptance_url(token: invitations(:two).token)
       assert_not_includes response.body, invitations(:other_family).token
     end
   end

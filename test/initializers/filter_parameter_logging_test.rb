@@ -23,6 +23,22 @@ class FilterParameterLoggingTest < ActiveSupport::TestCase
     assert_equal "[FILTERED]", filtered.dig(:simplefin_item, :access_url)
   end
 
+  test "filters invitation tokens and prefilled invite codes" do
+    filtered = @filter.filter(
+      invitation: "token-123",
+      invite: "deadbeef",
+      token: "token-123",
+      user: { invitation: "token-123" },
+      invitation_id: "42"
+    )
+
+    assert_equal "[FILTERED]", filtered[:invitation]
+    assert_equal "[FILTERED]", filtered[:invite]
+    assert_equal "[FILTERED]", filtered[:token]
+    assert_equal "[FILTERED]", filtered.dig(:user, :invitation)
+    assert_equal "42", filtered[:invitation_id]
+  end
+
   test "keeps descriptive codes readable" do
     filtered = @filter.filter(currency_code: "EUR", country_code: "DE", postal_code: "10115")
 

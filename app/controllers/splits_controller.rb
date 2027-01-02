@@ -14,7 +14,7 @@ class SplitsController < ApplicationController
 
     # A rule run, an API request or a double submit can split it between the check above and
     # here; split_once! re-checks under a lock.
-    unless @entry.split_once!(build_splits)
+    unless @entry.split_once!(build_splits) { |parts| Entry.finish_user_created!(parts) }
       redirect_back_or_to transactions_path, alert: t("splits.create.not_splittable")
       return
     end
@@ -48,7 +48,7 @@ class SplitsController < ApplicationController
     splits = build_splits
 
     # A concurrent unsplit or edit can land between the check above and here.
-    unless @entry.resplit!(splits)
+    unless @entry.resplit!(splits) { |parts| Entry.finish_user_created!(parts) }
       redirect_to transactions_path, alert: t("splits.edit.not_split")
       return
     end
@@ -96,7 +96,7 @@ class SplitsController < ApplicationController
     end
 
     def split_params
-      params.require(:split).permit(splits: [ :name, :amount, :category_id, :merchant_id, :excluded, tag_ids: [] ])
+      params.require(:split).permit(splits: [ :part_id, :name, :amount, :category_id, :merchant_id, :excluded, tag_ids: [] ])
     end
 
     def set_form_options
@@ -116,6 +116,9 @@ class SplitsController < ApplicationController
 
       raw_splits.map do |s|
         {
+          # The edit dialog names the part each row came from; resplit! only matches it against
+          # the parent's own parts, so it decides nothing but that part's merchant lock.
+          part_id: s[:part_id].presence,
           name: s[:name],
           amount: s[:amount].to_d * -1,
           excluded: s[:excluded],

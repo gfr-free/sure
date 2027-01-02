@@ -1,5 +1,6 @@
 import { Controller } from "@hotwired/stimulus";
 import { createCategory } from "utils/category_create";
+import { updateChildRowNames } from "utils/child_row_names";
 import {
   displaySortKey,
   enterFallback,
@@ -93,6 +94,11 @@ export default class extends Controller {
       // exists, so creating it again is not offered.
       if (namesExactly(option, rawQuery)) nameExists = true;
     });
+
+    updateChildRowNames(
+      this.optionTargets,
+      (option) => !option.classList.contains("hidden"),
+    );
 
     const canCreate = !this.lockedValue && rawQuery.length > 0 && !nameExists;
 
@@ -201,7 +207,9 @@ export default class extends Controller {
     this.selectionContainerTarget.innerHTML = "";
 
     if (badge) {
-      this.selectionContainerTarget.appendChild(badge.cloneNode(true));
+      const selection = badge.cloneNode(true);
+      selection.classList.remove("hidden");
+      this.selectionContainerTarget.appendChild(selection);
     } else {
       this.selectionContainerTarget.textContent =
         option.dataset.categoryDisplayLabel;

@@ -52,7 +52,7 @@ export default class extends Controller {
   }
 
   filter() {
-    const rawFilterValue = this.inputTarget.value;
+    const rawFilterValue = this.inputTarget.value.trim();
     const items = this.listTarget.querySelectorAll(".filterable-item");
     let noMatchFound = true;
 

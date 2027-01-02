@@ -6,7 +6,7 @@
         aria_label: t(".filter_category"),
         data: {
           list_filter_target: "input",
-          action: "input->list-filter#filter"
+          action: "input->list-filter#filter input->category-filter#updateRowNames"
         }
       ) %>
   <div class="my-2" id="list" data-list-filter-target="list">
@@ -27,11 +27,8 @@
                            },
                            category.filter_value,
                            nil %>
-        <%= form.label :categories, category.display_name, value: category.filter_value, class: "text-sm text-primary cursor-pointer flex items-center gap-1" do %>
-          <% if is_child %>
-            <%= icon("corner-down-right", size: "sm") %>
-          <% end %>
-          <%= render partial: "categories/badge", locals: { category: category } %>
+        <%= form.label :categories, category.display_name, value: category.filter_value, class: "min-w-0 text-sm text-primary cursor-pointer flex items-center gap-1" do %>
+          <%= render "categories/filter_label", category: category %>
         <% end %>
       </div>
     <% end %>

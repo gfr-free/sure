@@ -48,6 +48,10 @@ module DS
       options.dig(:html_options, :aria, :label)
     end
 
+    def listbox_id
+      form.field_id(method, :listbox)
+    end
+
     def selected_item
       items.find { |item| !item[:value].nil? && item[:value] == selected_value }
     end
@@ -121,6 +125,17 @@ module DS
       end
 
       { filter_name: item[:label] }
+    end
+
+    # A child item carries both its own name and its full label; utils/child_row_names.js
+    # shows the one that fits the rows around it.
+    def row_name(item)
+      return item[:label] unless child?(item)
+
+      safe_join([
+        tag.span(item[:label], data: { full_name: true }),
+        tag.span(item[:object].display_name, class: "hidden", data: { own_name: true })
+      ])
     end
 
     private

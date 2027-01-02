@@ -9,7 +9,7 @@
                      sync_start_date || RedbarkAccount::DEFAULT_INITIAL_HISTORY_DAYS.days.ago.to_date,
                      id: "sync_start_date_#{field_key}",
                      min: [ sync_start_date, RedbarkAccount::MAX_SYNC_START_DATE_LOOKBACK_DAYS.days.ago.to_date ].compact.min,
-                     max: Date.current,
+                     max: past_date_max(sync_start_date),
                      autocomplete: "off",
                      class: "bg-container border border-primary rounded px-2 py-1 text-sm text-primary w-full" %>
   <p class="text-xs text-secondary mt-1"><%= t("redbark_items.setup_accounts.sync_start_date_help") %></p>

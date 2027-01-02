@@ -25,7 +25,7 @@
               class: "space-y-2",
               data: { controller: "auto-submit-form" } do |f| %>
           <%= compact_row_context_fields %>
-          <%= f.date_field :date,
+          <%= f.entry_date_field :date,
                 label: t(".date_label"),
                 disabled: @entry.linked?,
                 "data-auto-submit-form-target": "auto" %>

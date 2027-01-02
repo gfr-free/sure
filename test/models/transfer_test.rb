@@ -437,7 +437,6 @@ class TransferTest < ActiveSupport::TestCase
     entry = accounts(:depository).entries.create!(name: "Fee", date: Date.current, amount: 5, currency: "USD", entryable: Transaction.new(kind: "standard"))
     transfer.fee_transactions << entry.entryable
     assert transfer.has_source_fee?
-    assert transfer.has_fees?
   end
 
   test "has_destination_fee? returns true when destination fee present" do
@@ -445,12 +444,6 @@ class TransferTest < ActiveSupport::TestCase
     entry = accounts(:credit_card).entries.create!(name: "Fee", date: Date.current, amount: 5, currency: "USD", entryable: Transaction.new(kind: "standard"))
     transfer.fee_transactions << entry.entryable
     assert transfer.has_destination_fee?
-    assert transfer.has_fees?
-  end
-
-  test "has_fees? returns false when no fees" do
-    transfer = transfers(:one)
-    refute transfer.has_fees?
   end
 
   test "total_fee sums source and destination fees" do

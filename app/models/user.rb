@@ -1147,10 +1147,6 @@ class User < ApplicationRecord
   TRANSACTIONS_PER_PAGE_OPTIONS = [ 10, 20, 30, 50, 100 ].freeze
 
   # Reports preferences management
-  def reports_section_collapsed?(section_key)
-    section_collapsed?("reports", section_key)
-  end
-
   def reports_section_order
     section_order("reports")
   end

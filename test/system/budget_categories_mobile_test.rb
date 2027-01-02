@@ -57,10 +57,10 @@ class BudgetCategoriesMobileTest < ApplicationSystemTestCase
             const rowBox = row.getBoundingClientRect();
             const name = row.querySelector("p");
             const nameBox = name.getBoundingClientRect();
-            // The leftmost control: the move button, before the form.
-            const button = row.querySelector("button");
-            const controlsLeft = button.getBoundingClientRect().left;
-            const controlsBoxLeft = button.parentElement.getBoundingClientRect().left;
+            // Rows with no movable allocation start with the form itself.
+            const firstControl = row.querySelector("button[data-action='budget-move#open']") || input.closest("form");
+            const controlsLeft = firstControl.getBoundingClientRect().left;
+            const controlsBoxLeft = firstControl.parentElement.getBoundingClientRect().left;
             return {
               name: name.textContent, right: box.right, width: box.width, nameWidth: nameBox.width,
               textRight: nameBox.left + name.scrollWidth,

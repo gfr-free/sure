@@ -335,6 +335,14 @@ class InvestmentValueRulesTest < ActionDispatch::IntegrationTest
     assert_equal "OnchainWalletAccount::Processor#write_trade", DebugLogEntry.order(:created_at).last.source
   end
 
+  test "wallet quotes are positive and fit the price column after rounding" do
+    processor = OnchainWalletAccount::Processor.allocate
+    %w[-1 0 0.00001 invalid 999999999999999.99999 1000000000000000].each do |raw|
+      assert_nil processor.send(:storable_price, raw), raw
+    end
+    assert_equal BigDecimal("0.0001"), processor.send(:storable_price, "0.0001")
+  end
+
   # --- Every writer is known ---
 
   # Files that build or bulk-write trades or security prices, and how the
@@ -352,6 +360,7 @@ class InvestmentValueRulesTest < ActionDispatch::IntegrationTest
     "app/models/import/row.rb" => "builds a Trade only to check a CSV row; case above",
     "app/models/kraken_account/ledger_processor.rb" => "model validations; the row's rescue skips it",
     "app/models/kraken_account/processor.rb" => "model validations; the row's rescue skips it",
+    "app/models/onchain_wallet_account/processor.rb" => "storable_price checks quotes before bulk writes; trades use the adapter; cases above",
     "app/models/qif_import.rb" => "Trade.import! validates",
     "app/models/security/manual_price_import.rb" => "own row checks (price > 0) and database constraint",
     "app/models/security/price/importer.rb" => "drops prices <= 0 or too large before upsert_all; database constraint; case above",

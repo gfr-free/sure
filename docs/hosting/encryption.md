@@ -17,7 +17,9 @@ commands are in the [Docker guide](docker.md#upgrading-an-install-that-is-alread
 
 You need the `SECRET_KEY_BASE` your data was encrypted with, and the three
 Active Record encryption keys if you set them. They are in your `.env`
-(`SECRET_KEY_BASE`, `ACTIVE_RECORD_ENCRYPTION_*`), in your Rails
+(`SECRET_KEY_BASE`, `ACTIVE_RECORD_ENCRYPTION_*`), in the files that
+`SECRET_KEY_BASE_FILE` and `ACTIVE_RECORD_ENCRYPTION_*_FILE` point to
+([Docker secrets](docker.md#keeping-the-keys-out-of-env-docker-secrets)), in your Rails
 credentials if you configured them there (Rails uses the top-level
 `secret_key_base` when the environment variable is not set, and the keys
 in the `active_record_encryption` block), or, for an install that never

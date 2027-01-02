@@ -369,9 +369,13 @@ resolve_bundle() {
   echo "$dir"
 }
 
+# Prints nothing when the file sets no SECRET_KEY_BASE, for example because it
+# comes from SECRET_KEY_BASE_FILE; such files are not compared.
 env_secret_hash() {
   [ -f "$1" ] || return 0
-  sed -n 's/^SECRET_KEY_BASE=//p' "$1" | tail -n 1 | sha256sum | cut -c1-16
+  env_secret_value=$(sed -n 's/^SECRET_KEY_BASE=//p' "$1" | tail -n 1)
+  [ -n "$env_secret_value" ] || return 0
+  printf '%s\n' "$env_secret_value" | sha256sum | cut -c1-16
 }
 
 sql_literal() {
@@ -558,8 +562,10 @@ cmd_restore() {
     warn "backup has no storage.tar.gz; file storage left untouched"
   fi
 
-  if [ -f "${dir}/config/.env" ] && [ -f "${CONFIG_DIR}/.env" ] \
-    && [ "$(env_secret_hash "${dir}/config/.env")" != "$(env_secret_hash "${CONFIG_DIR}/.env")" ]; then
+  backup_secret_hash=$(env_secret_hash "${dir}/config/.env")
+  current_secret_hash=$(env_secret_hash "${CONFIG_DIR}/.env")
+  if [ -n "$backup_secret_hash" ] && [ -n "$current_secret_hash" ] \
+    && [ "$backup_secret_hash" != "$current_secret_hash" ]; then
     warn "SECRET_KEY_BASE in this backup differs from the current .env."
     warn "Encrypted data will not decrypt until you use the backup's value (see ${dir#"${BACKUP_DIR}"/}/config/.env)."
   fi
@@ -813,9 +819,10 @@ EOF
     die "restoring here could overwrite another instance's data. Make these local to ${target} in its compose files, then run there: docker compose up -d db redis && ${restore_cmd}"
   fi
 
-  # Local files the compose files mount (e.g. "- ./certs/ca.pem:/...") are not
-  # part of the backup. Docker would create empty directories in their place
-  # and the containers using them would fail to start.
+  # Local files the compose files mount (e.g. "- ./certs/ca.pem:/...") or use
+  # as secrets ("file: ./secrets/...", any relative path; see "Keeping the keys out of .env" in
+  # docs/hosting/docker.md) are not part of the backup. Docker would create
+  # empty directories in their place or refuse to start the containers.
   missing_mounts=""
   for f in $(echo "$compose_files" | tr ':' ' '); do
     # The pattern stops at whitespace, so word splitting is safe here.
@@ -825,6 +832,14 @@ EOF
       [ -e "${target}/${src}" ] || missing_mounts="${missing_mounts} ${src}"
     done
   done
+  # Secret and config files from the resolved configuration, so paths with
+  # variables (file: ${KEY_DIR}/...) are checked where Compose looks for them.
+  while IFS= read -r src; do
+    case "$src" in "${target}"/*) ;; *) continue ;; esac
+    [ -e "$src" ] || missing_mounts="${missing_mounts} ./${src#"${target}"/}"
+  done <<EOF_FILES
+$(printf '%s\n' "$resolved" | sed -n 's/^[[:space:]]*file:[[:space:]]*//p')
+EOF_FILES
   if [ -n "$missing_mounts" ]; then
     warn "the compose files mount local paths that are not in the backup:${missing_mounts}"
     warn "copy them into ${target} from the original install before starting."

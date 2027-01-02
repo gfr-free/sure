@@ -22,7 +22,7 @@ class Portfolios::BenchmarksControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "a blank choice changes nothing" do
-    @family.update!(benchmark_security: @security)
+    @family.benchmarks.create!(security: @security, primary: true)
 
     assert_no_enqueued_jobs do
       patch portfolio_benchmark_path, params: { benchmark: { ticker: "" } }
@@ -55,7 +55,7 @@ class Portfolios::BenchmarksControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "an admin stops comparing" do
-    @family.update!(benchmark_security: @security)
+    @family.benchmarks.create!(security: @security, primary: true)
 
     delete portfolio_benchmark_path
 
@@ -68,7 +68,7 @@ class Portfolios::BenchmarksControllerTest < ActionDispatch::IntegrationTest
     member = users(:family_member)
     enable_preview(member)
     sign_in member
-    @family.update!(benchmark_security: @security)
+    @family.benchmarks.create!(security: @security, primary: true)
 
     patch portfolio_benchmark_path, params: { benchmark: { ticker: "MSFT|XNAS" } }
     assert_equal @security, @family.reload.benchmark_security
@@ -90,7 +90,7 @@ class Portfolios::BenchmarksControllerTest < ActionDispatch::IntegrationTest
   # The choice is the family's: another family's benchmark never changes.
   test "writes only the signed-in user's family" do
     other = families(:empty)
-    other.update!(benchmark_security: securities(:msft))
+    other.benchmarks.create!(security: securities(:msft), primary: true)
 
     patch portfolio_benchmark_path, params: { benchmark: { ticker: "AAPL|XNAS" } }
 

@@ -10,16 +10,21 @@ class Portfolios::BenchmarksController < ApplicationController
 
     if security.nil?
       redirect_back_or_to portfolio_path, alert: t(".invalid")
-    elsif Current.family.update(benchmark_security: security)
+    else
+      Current.family.with_lock do
+        Current.family.benchmarks.find_or_create_by!(security: security).make_primary!
+      end
       BenchmarkPricesImportJob.perform_later(Current.family)
       redirect_back_or_to portfolio_path, notice: t(".success", name: security.name.presence || security.ticker)
-    else
-      redirect_back_or_to portfolio_path, alert: t(".invalid")
     end
+  rescue ActiveRecord::RecordInvalid
+    redirect_back_or_to portfolio_path, alert: t(".invalid")
   end
 
   def destroy
-    Current.family.update!(benchmark_security: nil)
+    Current.family.with_lock do
+      Current.family.benchmarks.where(primary: true).update_all(primary: false, updated_at: Time.current)
+    end
     redirect_back_or_to portfolio_path, notice: t(".success")
   end
 

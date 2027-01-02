@@ -96,7 +96,7 @@ class Portfolio::BenchmarkTest < ActiveSupport::TestCase
 
   test "import fetches the benchmark's prices and the rate into the family's currency" do
     family = families(:dylan_family)
-    family.update!(benchmark_security: @security, currency: "USD")
+    family.benchmarks.create!(security: @security, primary: true)
     today = Date.new(2026, 12, 17)
     window = Portfolio::Benchmark.price_window(family, today: today)
 
@@ -112,7 +112,7 @@ class Portfolio::BenchmarkTest < ActiveSupport::TestCase
   test "import skips an offline security" do
     family = families(:dylan_family)
     @security.update!(offline: true)
-    family.update!(benchmark_security: @security)
+    family.benchmarks.create!(security: @security, primary: true)
     Security.any_instance.expects(:import_provider_prices).never
 
     Portfolio::Benchmark.import_prices!(family)

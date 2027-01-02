@@ -1,14 +1,6 @@
 ---
 pt-BR:
   credit_cards:
-    due:
-      in_days:
-        zero: Vence hoje
-        one: Vence amanhã
-        other: Vence em %{count} dias
-      overdue:
-        one: Venceu ontem
-        other: "%{count} dias em atraso"
     edit:
       edit: Editar %{account}
     form:

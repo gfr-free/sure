@@ -1,5 +1,4 @@
 class Security::Price::Importer
-  MissingSecurityPriceError = Class.new(StandardError)
   MissingStartPriceError    = Class.new(StandardError)
 
   PROVISIONAL_LOOKBACK_DAYS = 7

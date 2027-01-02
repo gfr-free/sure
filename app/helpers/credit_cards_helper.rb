@@ -24,11 +24,4 @@ module CreditCardsHelper
     key = due_date < today ? "interest_not_paid_by" : "interest_if_not_paid_by"
     t("credit_cards.tabs.overview.#{key}", amount: amount, date: l(due_date, format: :short_with_year))
   end
-
-  def credit_card_due_countdown(days)
-    return nil if days.nil?
-    return t("credit_cards.due.overdue", count: days.abs) if days.negative?
-
-    t("credit_cards.due.in_days", count: days)
-  end
 end

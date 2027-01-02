@@ -39,7 +39,6 @@ vi:
     virtual:
       transfer: Chuyển khoản
       payment: Thanh toán
-      trade: Giao dịch chứng khoán
   category:
     dropdowns:
       show:

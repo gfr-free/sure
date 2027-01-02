@@ -39,7 +39,6 @@ ca:
       success: Categoria actualitzada correctament
     virtual:
       payment: Pagament
-      trade: Operació
       transfer: Transferència
     merge:
       title: Fusiona categories

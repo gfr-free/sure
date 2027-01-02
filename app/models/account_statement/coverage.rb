@@ -58,10 +58,6 @@ class AccountStatement::Coverage
       years_between(expected_start_month, expected_end_month)
     end
 
-    def resolve_year(account, year)
-      resolve_year_value(year, years_for(account))
-    end
-
     def default_expected_end_month
       Date.current.prev_month.beginning_of_month
     end

@@ -12,8 +12,6 @@
 module Enrichable
   extend ActiveSupport::Concern
 
-  InvalidAttributeError = Class.new(StandardError)
-
   included do
     has_many :data_enrichments, as: :enrichable, dependent: :destroy
 

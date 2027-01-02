@@ -57,7 +57,6 @@ tr:
       success: Kategori başarıyla güncellendi
     virtual:
       payment: Ödeme
-      trade: Alım/Satım
       transfer: Transfer
   category:
     dropdowns:

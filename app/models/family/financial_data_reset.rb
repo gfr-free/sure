@@ -1,8 +1,6 @@
 class Family::FinancialDataReset
   ConfirmationRequiredError = Class.new(StandardError)
 
-  CONFIRMATION_PHRASE = "RESET FINANCIAL DATA"
-
   COUNT_KEYS = %i[
     account_statements
     family_exports

@@ -1,8 +1,6 @@
 module Security::Provided
   extend ActiveSupport::Concern
 
-  SecurityInfoMissingError = Class.new(StandardError)
-
   # Needs no API key, so it can stand in for an enabled provider that can't be built
   KEYLESS_FALLBACK_PROVIDER = "yahoo_finance"
 

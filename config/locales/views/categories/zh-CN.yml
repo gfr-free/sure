@@ -63,7 +63,6 @@ zh-CN:
     virtual:
       transfer: 转账
       payment: 付款
-      trade: 交易
   category:
     dropdowns:
       show:

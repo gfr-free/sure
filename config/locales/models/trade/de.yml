@@ -1,0 +1,9 @@
+---
+de:
+  activerecord:
+    errors:
+      models:
+        trade:
+          attributes:
+            qty:
+              whole_pieces: muss bei Münzen und Barren eine ganze Stückzahl sein

@@ -322,6 +322,27 @@ class TransactionsTest < ApplicationSystemTestCase
     end
   end
 
+  test "a suggested transfer names both transactions in its row and is confirmed from its drawer on a tablet" do
+    @user.update!(show_ai_sidebar: false)
+    page.current_window.resize_to(820, 1180)
+    outflow = create_transaction("Cash withdrawal", Date.current, 100)
+    inflow = create_transaction("Cash in", Date.current, -100, account: accounts(:credit_card))
+    transfer = Transfer.create!(outflow_transaction: outflow.entryable, inflow_transaction: inflow.entryable)
+    visit transactions_url(per_page: @page_size)
+
+    within("##{dom_id(outflow)}") do
+      assert_text "Cash withdrawal ↔ Cash in"
+      assert_text "#{accounts(:depository).name} → #{accounts(:credit_card).name}"
+    end
+
+    find("##{dom_id(outflow.entryable, :transfer_match)} [data-testid='transfer-match-pill']", visible: true).click
+    within("dialog[open]") { click_button I18n.t("transfers.show.confirm_match") }
+
+    assert_no_selector "dialog[open]"
+    assert_no_selector "##{dom_id(outflow.entryable, :transfer_match)} [data-testid='transfer-match-pill']"
+    assert transfer.reload.confirmed?
+  end
+
   test "a long transaction name wraps inside the transfer drawer instead of being cut off" do
     @user.update!(show_ai_sidebar: false)
     page.current_window.resize_to(390, 900)

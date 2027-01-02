@@ -252,33 +252,24 @@ namespace :security do
     end
   end
 
-  # Hashes legacy session IP addresses into ip_address_digest. The encrypted
-  # Session columns go through backfill_model like every other model.
+  # Clears legacy session IP digests: an unkeyed SHA-256 of an IPv4 address is
+  # reversible by hashing the whole address space. Older releases wrote them,
+  # including during a rolling deploy. The IP itself is encrypted by the
+  # sessions backfill above.
   def backfill_session_ip_digests(batch_size, dry_run)
-    processed = 0
+    scope = Session.where("ip_address_digest IS NOT NULL")
+    processed = scope.count
     updated = 0
     failed = []
 
-    Session.where.not(ip_address: [ nil, "" ]).where(ip_address_digest: [ nil, "" ])
-      .select(:id, :ip_address, :ip_address_digest).order(:id).in_batches(of: batch_size) do |batch|
-      batch.each do |session|
-        processed += 1
-        next if dry_run
-
-        begin
-          session.update_columns(ip_address_digest: Digest::SHA256.hexdigest(session.ip_address.to_s))
-          updated += 1
-        rescue => e
-          failed << { id: session.id, error: e.class.name, message: e.message }
-        end
+    unless dry_run
+      begin
+        scope.in_batches(of: batch_size) { |batch| updated += batch.update_all("ip_address_digest = NULL") }
+      rescue => e
+        failed << { error: e.class.name, message: e.message }
       end
     end
 
-    {
-      processed: processed,
-      updated: updated,
-      failed_count: failed.size,
-      failed_samples: failed.take(3)
-    }
+    { processed: processed, updated: updated, failed_count: failed.size, failed_samples: failed }
   end
 end

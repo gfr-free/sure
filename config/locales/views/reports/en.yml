@@ -154,6 +154,16 @@ en:
         excel: Excel
         pdf: PDF
         google_sheets: Open in Google Sheets
+      workbook:
+        sheet_name: Breakdown
+        title: Activity Breakdown
+        period: "%{start_date} to %{end_date}"
+        category: Category
+        total: Total
+        income: Income
+        expenses: Expenses
+        total_income: Total income
+        total_expenses: Total expenses
       table:
         category: Category
         amount: Amount
@@ -315,6 +325,12 @@ en:
         amount: Amount
         percent: "%"
         more_categories: "+ %{count} more categories"
+      monthly_breakdown:
+        title: Activity Breakdown by Month
+        income: Income
+        expenses: Expenses
+        category: Category
+        total: Total
       biggest_expenses:
         title: Biggest Expenses
         date: Date

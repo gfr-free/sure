@@ -113,6 +113,7 @@ class CategoryPickersSearchTest < ActionDispatch::IntegrationTest
   # list in a file that already uses the helper is caught only by the
   # rendering tests above and the line scan.
   NOT_CATEGORY_ROWS = {
+    "app/views/pages/dashboard/_filter_popover.html.erb" => "shared layout; its callers render the rows",
     "app/views/transactions/searches/filters/_tag_filter.html.erb" => "tag rows",
     "app/views/reports/index.html.erb" => "tag popover",
     "app/views/pages/dashboard/_cashflow_donut.html.erb" => "account popover",

@@ -219,11 +219,15 @@ class PortfoliosComparisonTest < ActionDispatch::IntegrationTest
 
   private
     # `opening` held into the period, and a market gain on one day of it. The
-    # buy puts the account's flows on record.
+    # buy or withdrawal puts the account's flows on record.
     def broker(name, opening:, gain:)
       create_portfolio_account(family: @user.family, name: name, balance: opening + gain).tap do |account|
         account.update!(owner: @user)
-        buy_trade account: account, date: Date.new(2026, 8, 1), qty: 1, price: opening
+        if opening.negative?
+          deposit account: account, date: Date.new(2026, 8, 1), amount: opening
+        else
+          buy_trade account: account, date: Date.new(2026, 8, 1), qty: 1, price: opening
+        end
         lay_balance account: account, date: Date.new(2026, 8, 1), opening: opening, closing: opening
         lay_balance account: account, date: Date.new(2026, 9, 1), opening: opening, closing: opening
         lay_balance account: account, date: Date.new(2026, 9, 10), opening: opening, closing: opening + gain, market_flow: gain

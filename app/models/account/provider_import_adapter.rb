@@ -570,6 +570,21 @@ class Account::ProviderImportAdapter
       # live on the earlier day's row. Carry them forward from that row.
       carried = holding.new_record? ? previous_holding_for(security: security, currency: currency, date: date, account_provider_id: account_provider_id) : nil
 
+      # A cost basis the holding rules refuse is dropped and logged: the
+      # holding itself is still imported, keeping its last valid cost basis.
+      if cost_basis.present? && !(0...Holding::MAX_MONEY).cover?(cost_basis.to_d)
+        DebugLogEntry.capture(
+          category: "provider_sync",
+          level: "warn",
+          message: "Ignored a provider cost basis outside 0 to #{Holding::MAX_MONEY.to_i}",
+          source: "Account::ProviderImportAdapter#import_holding",
+          metadata: { external_id: external_id, security_id: security.id, cost_basis: cost_basis.to_s },
+          account: account,
+          provider_key: source
+        )
+        cost_basis = nil
+      end
+
       # Reconcile cost_basis to respect priority hierarchy
       reconciled = Holding::CostBasisReconciler.reconcile(
         existing_holding: holding.persisted? ? holding : nil,
@@ -725,7 +740,9 @@ class Account::ProviderImportAdapter
   # @param activity_label [String, nil] Investment activity label (e.g., "Buy", "Sell", "Reinvestment")
   # @param exchange_rate [BigDecimal, Numeric, nil] Optional provider-supplied FX rate into the account currency
   # @param fee [BigDecimal, Numeric, nil] Optional provider-reported transaction fee, already included in `amount`
-  # @return [Entry] The created entry with trade
+  # @return [Entry, nil] The created or updated entry with trade, or nil when
+  #   the trade rules refuse the row (skipped and logged; a stored trade keeps
+  #   its last valid values)
   def import_trade(security:, quantity:, price:, amount:, currency:, date:, name: nil, external_id: nil, source:, activity_label: nil, exchange_rate: nil, fee: nil)
     raise ArgumentError, "security is required" if security.nil?
     raise ArgumentError, "source is required" if source.blank?
@@ -760,7 +777,8 @@ class Account::ProviderImportAdapter
 
       # Always update Trade attributes (works for both new and existing records),
       # except a label the user set by editing the trade.
-      label = activity_label || (quantity > 0 ? "Buy" : "Sell")
+      # An unlabelled row with no units is neither a buy nor a sell.
+      label = activity_label || (quantity.zero? ? nil : (quantity > 0 ? "Buy" : "Sell"))
       label = entry.entryable.investment_activity_label if entry.user_modified? && entry.entryable.investment_activity_label.present?
       trade_attributes = {
         security: security,
@@ -780,6 +798,18 @@ class Account::ProviderImportAdapter
         currency: currency,
         name: trade_name
       )
+
+      # A provider row the trade rules refuse (a negative price or fee, no
+      # units on a buy or sell, a value the columns cannot hold) is skipped and
+      # logged, so one bad row does not fail the account's sync. A stored
+      # trade keeps its last valid values.
+      refused = refused_trade_values(entry)
+      if refused.any?
+        # A refused new entry would stay in account.entries and fail the
+        # next save of this account (update_balance validates it).
+        account.entries.delete(entry) if entry.new_record?
+        return log_refused_trade(entry, refused, source: source, external_id: external_id)
+      end
 
       entry.save!
 
@@ -1187,6 +1217,38 @@ class Account::ProviderImportAdapter
   end
 
   private
+    # The trade values the model refuses, by attribute. Other errors (a
+    # duplicate external_id, say) are left to save! to raise as before.
+    def refused_trade_values(entry)
+      trade = entry.entryable
+      trade.valid?
+      entry.valid?
+
+      fields = trade.errors.attribute_names & %i[qty price fee]
+      fields << :amount if entry.errors.include?(:amount)
+      fields
+    end
+
+    def log_refused_trade(entry, fields, source:, external_id:)
+      trade = entry.entryable
+      DebugLogEntry.capture(
+        category: "provider_sync",
+        level: "warn",
+        message: "Skipped a provider trade with invalid #{fields.to_sentence}",
+        source: "Account::ProviderImportAdapter#import_trade",
+        metadata: {
+          external_id: external_id,
+          qty: trade.qty_before_type_cast.to_s,
+          price: trade.price_before_type_cast.to_s,
+          fee: trade.fee_before_type_cast.to_s,
+          amount: entry.amount_before_type_cast.to_s,
+          errors: trade.errors.full_messages + entry.errors.full_messages_for(:amount)
+        },
+        account: account,
+        provider_key: source
+      )
+      nil
+    end
     # Folds `holding` into `existing`, a row of another security on the same
     # date and currency, with the arithmetic of Holding#remap_security!'s
     # collision merge: quantities and amounts add, cost basis is the weighted
@@ -1195,7 +1257,10 @@ class Account::ProviderImportAdapter
     def merge_holding_into!(holding, existing)
       merged_qty = existing.qty + holding.qty
       merged_amount = existing.amount + holding.amount
-      merged_cost_basis = if existing.cost_basis.present? && holding.cost_basis.present? && merged_qty.positive?
+      # Like remap_security!, a negative cost basis stored before the rules
+      # is not averaged in.
+      merged_cost_basis = if existing.cost_basis.present? && holding.cost_basis.present? && merged_qty.positive? &&
+                             !existing.cost_basis.negative? && !holding.cost_basis.negative?
         ((existing.cost_basis * existing.qty) + (holding.cost_basis * holding.qty)) / merged_qty
       else
         existing.cost_basis

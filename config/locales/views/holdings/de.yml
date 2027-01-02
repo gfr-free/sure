@@ -52,6 +52,7 @@ de:
       description: Bei dieser Position fehlen Werte, deshalb ließen sich Rendite und Wert nicht berechnen
       missing_data: Fehlende Daten
     show:
+      splits: Aktiensplits
       avg_cost_label: Durchschnittlicher Einstandspreis
       current_market_price_label: Aktueller Marktpreis
       delete: Löschen
@@ -101,6 +102,24 @@ de:
       provider_error: Die aktuellen Kurse ließen sich nicht abrufen. Versuch es in ein paar Minuten noch einmal.
       success: Marktdaten aktualisiert.
       unavailable: Für Offline-Wertpapiere gibt es keinen Marktdaten-Abgleich.
+    splits:
+      description: Ein Split ändert die Anzahl der Aktien ohne Kauf oder Verkauf, zum Beispiel 2 neue Aktien für jede alte. Positionen, Einstandspreis und Rendite werden ab dem Ex-Tag danach berechnet.
+      empty: Für dieses Wertpapier sind keine Splits erfasst.
+      add: Split hinzufügen
+      save: Speichern
+      delete: Split löschen
+      delete_confirm_title: Diesen Split löschen?
+      delete_confirm_body: Die Positionen dieses Wertpapiers werden in allen Konten, die es halten, ohne ihn neu berechnet. Hat er einen Split eines Datenanbieters ersetzt, fehlt auch dieser, bis der Anbieter ihn wieder meldet.
+      ex_date_label: Ex-Tag
+      numerator_label: Neue Aktien
+      denominator_label: Alte Aktien
+      ratio_hint: Zum Beispiel 2 und 1 für einen Split 2 für 1 oder 1 und 10 für eine Zusammenlegung 1 für 10. Nur ganze Zahlen, 1,5 für 1 also als 3 und 2.
+      applies_everywhere: Dieses Wertpapier teilen sich alle auf diesem Server. Ein hier gespeicherter Split ändert die Positionen aller Konten, die es halten.
+      forward: "%{new} für %{old}"
+      reverse: "%{new} für %{old} (Zusammenlegung)"
+      sources:
+        manual: Von Hand erfasst
+        provider: "Von %{provider}"
     lots:
       title: "Tranchen"
       opening: "Vor dem ersten Trade gehalten"

@@ -1,0 +1,11 @@
+---
+de:
+  holding_splits:
+    create:
+      success: Split gespeichert. Die Positionen werden neu berechnet.
+    update:
+      success: Split geändert. Die Positionen werden neu berechnet.
+    destroy:
+      success: Split gelöscht. Die Positionen werden neu berechnet.
+    not_permitted: Nur ein Administrator dieses Servers kann Aktiensplits ändern.
+    provider_split: Ein von einem Datenanbieter gemeldeter Split kann hier nicht geändert werden. Lege am selben Ex-Tag einen eigenen Split an, um ihn zu ersetzen.

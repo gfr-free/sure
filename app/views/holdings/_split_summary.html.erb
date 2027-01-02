@@ -1,0 +1,13 @@
+<%# locals: (split:, editable:) %>
+
+<span class="text-secondary">
+  <%= l(split.ex_date, format: :long) %>
+  &middot;
+  <%= split.manual? ? t("holdings.splits.sources.manual") : t("holdings.splits.sources.provider", provider: split.source.titleize) %>
+</span>
+<span class="text-primary flex items-center gap-1">
+  <%= t(split.ratio > 1 ? "holdings.splits.forward" : "holdings.splits.reverse", new: number_with_delimiter(split.numerator), old: number_with_delimiter(split.denominator)) %>
+  <% if editable %>
+    <%= icon "pencil", size: "xs", class: "text-secondary [details[open]>summary_&]:text-primary" %>
+  <% end %>
+</span>

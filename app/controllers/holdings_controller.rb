@@ -21,6 +21,10 @@ class HoldingsController < ApplicationController
     # cleared.
     @lots_provider_cost = @lots.any? && @holding.provider_cost_position?
     @can_write_lots = Account.writable_by(Current.user).exists?(id: @holding.account_id)
+    # A split changes the security for every family, so only a super admin
+    # edits the list; everyone sees it.
+    @splits = @holding.security.splits.order(ex_date: :desc).to_a
+    @can_manage_splits = Current.user.super_admin?
   end
 
   def update

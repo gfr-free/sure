@@ -1,0 +1,18 @@
+<%# locals: (holding:, entry:, url:, method:, namespace:, submit_text:) %>
+
+<%= styled_form_with model: entry,
+      scope: :security_split,
+      url: url,
+      method: method,
+      namespace: namespace,
+      class: "space-y-3",
+      data: { turbo_frame: "_top" } do |f| %>
+  <%= f.date_field :ex_date, label: t("holdings.splits.ex_date_label"), max: Date.current, required: true %>
+  <div class="grid grid-cols-2 gap-2">
+    <%= f.number_field :numerator, label: t("holdings.splits.numerator_label"), min: 1, step: 1, required: true %>
+    <%= f.number_field :denominator, label: t("holdings.splits.denominator_label"), min: 1, step: 1, required: true %>
+  </div>
+  <p class="text-xs text-secondary"><%= t("holdings.splits.ratio_hint") %></p>
+  <%= render DS::Alert.new(message: t("holdings.splits.applies_everywhere"), variant: :warning) %>
+  <%= f.submit submit_text %>
+<% end %>

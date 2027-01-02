@@ -1,0 +1,11 @@
+---
+en:
+  holding_splits:
+    create:
+      success: Split saved. Holdings are being recalculated.
+    update:
+      success: Split updated. Holdings are being recalculated.
+    destroy:
+      success: Split deleted. Holdings are being recalculated.
+    not_permitted: Only an administrator of this server can change stock splits.
+    provider_split: A split reported by a data provider can't be changed here. Enter your own split on the same ex-date to replace it.

@@ -1,8 +1,8 @@
 <%# app/views/invite_codes/_invite_code.html.erb %>
 <div class="invite_code pt-2">
-  <div class="flex items-center justify-between p-2 w-1/2 bg-inverse rounded-md" data-controller="clipboard">
-    <div>
-      <span data-clipboard-target="source" class="text-inverse text-sm font-medium"><%= invite_code.token %></span>
+  <div class="flex items-center justify-between gap-2 p-2 w-full lg:w-1/2 bg-inverse rounded-md" data-controller="clipboard">
+    <div class="min-w-0">
+      <span data-clipboard-target="source" class="text-inverse text-sm font-medium font-mono break-words"><%= invite_code.display_token %></span>
     </div>
     <div class="flex items-center gap-2">
       <button data-action="clipboard#copy" class="shrink-0 z-10 inline-flex items-center px-1 text-sm text-secondary font-sm text-center" type="button">
@@ -18,4 +18,5 @@
       <% end %>
     </div>
   </div>
+  <p class="pt-1 text-xs text-secondary"><%= t(".expires_at", date: l(invite_code.expires_at, format: :long)) %></p>
 </div>

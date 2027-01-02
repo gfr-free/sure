@@ -246,4 +246,36 @@ class FamilyMerchantsControllerTest < ActionDispatch::IntegrationTest
     get family_merchants_path
     assert_not_includes response.body, enhance_family_merchants_path
   end
+
+  # Another family's website-less merchants must not count for this family.
+  test "the Enhance button ignores other families' merchants" do
+    use_ai_routes
+    family = @user.family
+    due = family.assigned_merchants_for(@user).where(type: "ProviderMerchant", website_url: [ nil, "" ]).pluck(:id)
+    MerchantWebsiteLookup.record!(family: family, merchant_ids: due, status: :not_found)
+    foreign = ProviderMerchant.create!(name: "Foreign Person", source: "plaid")
+    other_account = families(:empty).accounts.create!(name: "Other", balance: 100, currency: "USD", accountable: Depository.new)
+    other_account.entries.create!(name: "Foreign", date: Date.current, amount: 5, currency: "USD", entryable: Transaction.new(merchant: foreign))
+
+    get family_merchants_path
+    assert_not_includes response.body, enhance_family_merchants_path
+  end
+
+  # The button would otherwise offer a run that sends nothing, because the
+  # enhancer skips merchants this family's lookup found no website for.
+  test "the Enhance button ignores merchants the LLM found no website for" do
+    use_ai_routes
+    merchant = ProviderMerchant.create!(name: "Jane Doe", source: "plaid")
+    transactions(:one).update_columns(merchant_id: merchant.id)
+    family = @user.family
+    due = family.assigned_merchants_for(@user).where(type: "ProviderMerchant", website_url: [ nil, "" ]).pluck(:id)
+    MerchantWebsiteLookup.record!(family: family, merchant_ids: due, status: :not_found)
+
+    get family_merchants_path
+    assert_not_includes response.body, enhance_family_merchants_path
+
+    MerchantWebsiteLookup.record!(family: family, merchant_ids: [ merchant.id ], status: :failed)
+    get family_merchants_path
+    assert_includes response.body, enhance_family_merchants_path
+  end
 end

@@ -1,6 +1,7 @@
 require "test_helper"
 
 class Family::FinancialDataResetTest < ActiveSupport::TestCase
+  include ActiveJob::TestHelper
   setup do
     @user = users(:family_admin)
     @family = @user.family
@@ -50,6 +51,36 @@ class Family::FinancialDataResetTest < ActiveSupport::TestCase
     result = Family::FinancialDataReset.new(user: @user).call
 
     assert_equal Sync.for_family(@family).count, result.before_counts[:syncs]
+  end
+
+  test "reset forgets the family's merchant website lookups only" do
+    merchant = ProviderMerchant.create!(name: "Reset Lookup Merchant", source: "plaid")
+    MerchantWebsiteLookup.record!(family: @family, merchant_ids: [ merchant.id ], status: :not_found)
+    MerchantWebsiteLookup.record!(family: @other_family, merchant_ids: [ merchant.id ], status: :not_found)
+
+    Family::FinancialDataReset.new(user: @user, dry_run: false, confirmed: true).call
+
+    assert_not MerchantWebsiteLookup.exists?(family: @family)
+    assert MerchantWebsiteLookup.exists?(family: @other_family, merchant: merchant)
+  end
+
+  # An enhancement run still waiting for the AI must not record lookups after the reset.
+  test "reset stops a pending merchant enhancement from recording lookups" do
+    merchant = ProviderMerchant.create!(name: "Pending Lookup Merchant", source: "plaid")
+    Entry.create!(account: @family.accounts.first, name: "Pending Lookup", date: Date.current, currency: "USD", amount: 5,
+                  entryable: Transaction.new(merchant: merchant))
+    use_ai_routes
+    # The reset commits while the job waits for the AI's answer.
+    stub_ai(:enhance_merchants) do |request|
+      Family::FinancialDataReset.new(user: @user, dry_run: false, confirmed: true).call
+      ids = request.schema.dig(:properties, :merchants, :items, :properties, :merchant_id, :enum)
+      { merchants: ids.map { |id| { merchant_id: id, business_url: nil } } }
+    end
+
+    perform_enqueued_jobs { assert ProviderMerchant::Enhancer.enhance_later(@family) }
+
+    assert_not Ai::GenerationRun.exists?(family: @family, feature: "enhance_merchants")
+    assert_not MerchantWebsiteLookup.exists?(family: @family, merchant: merchant)
   end
 
   test "destructive reset requires explicit confirmation" do

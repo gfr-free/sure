@@ -74,6 +74,43 @@ class Transactions::FiltersControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "preserves the reconciliation filter checked state and offers clear filters" do
+    @user.family.update!(manual_reconciliation: true)
+
+    get filters_transactions_url(q: { reconcile_status: [ "reconciled" ] }),
+        headers: { "Turbo-Frame" => "transaction-filters" }
+
+    assert_response :success
+    assert_select "input[name='q[reconcile_status][]'][value='reconciled'][checked]"
+    assert_select "input[name='q[reconcile_status][]'][value='unreconciled'][checked]", count: 0
+    assert_select "input[name='q[reconcile_status][]'][value='cleared'][checked]", count: 0
+    assert_select "turbo-frame#transaction-filters" do
+      assert_select "a[href=?][data-turbo-frame='_top']", transactions_path(clear_filters: true)
+    end
+  end
+
+  test "checks no reconciliation box for an unknown or absent status" do
+    @user.family.update!(manual_reconciliation: true)
+
+    [ { reconcile_status: [ "bogus" ] }, {} ].each do |q|
+      get filters_transactions_url(q: q), headers: { "Turbo-Frame" => "transaction-filters" }
+
+      assert_response :success
+      assert_select "input[name='q[reconcile_status][]']", count: Entry.reconciled_statuses.size
+      assert_select "input[name='q[reconcile_status][]'][checked]", count: 0
+    end
+  end
+
+  test "omits the reconciliation filter when manual reconciliation is off" do
+    @user.family.update!(manual_reconciliation: false)
+
+    get filters_transactions_url(q: { reconcile_status: [ "reconciled" ] }),
+        headers: { "Turbo-Frame" => "transaction-filters" }
+
+    assert_response :success
+    assert_select "input[name='q[reconcile_status][]']", count: 0
+  end
+
   test "filter menu loads the merchant list on demand and keeps selected merchants in the form" do
     get filters_transactions_url(q: { merchants: [ "Amazon" ] }),
         headers: { "Turbo-Frame" => "transaction-filters" }
@@ -83,6 +120,45 @@ class Transactions::FiltersControllerTest < ActionDispatch::IntegrationTest
       assert_select "input[type=hidden][name='q[merchants][]'][value=?]", "Amazon"
     end
     assert_select "input[type=checkbox][name='q[merchants][]']", count: 0
+  end
+
+  test "carries every account_ids filter through the menu as hidden fields" do
+    depository = accounts(:depository)
+    credit_card = accounts(:credit_card)
+
+    get filters_transactions_url(q: { account_ids: [ depository.id, credit_card.id ] }),
+        headers: { "Turbo-Frame" => "transaction-filters" }
+
+    assert_response :success
+    values = css_select("turbo-frame#transaction-filters input[type=hidden][name='q[account_ids][]']").map { |input| input["value"] }
+    assert_equal [ depository.id, credit_card.id ], values
+  end
+
+  test "including disabled accounts checks the box without a hidden field that would keep it on" do
+    get filters_transactions_url(q: { active_accounts_only: "false" }),
+        headers: { "Turbo-Frame" => "transaction-filters" }
+
+    assert_response :success
+    assert_select "turbo-frame#transaction-filters input[type=checkbox][name='q[active_accounts_only]'][value='false'][checked]", count: 1
+    assert_select "input[type=hidden][name='q[active_accounts_only]']", count: 0
+  end
+
+  test "an explicit active-only filter leaves the include-disabled box unchecked" do
+    get filters_transactions_url(q: { active_accounts_only: "true" }),
+        headers: { "Turbo-Frame" => "transaction-filters" }
+
+    assert_response :success
+    assert_select "turbo-frame#transaction-filters input[type=checkbox][name='q[active_accounts_only]'][value='false']:not([checked])", count: 1
+    assert_select "input[type=hidden][name='q[active_accounts_only]']", count: 0
+  end
+
+  test "without filters there are no account ids and disabled accounts remain unchecked" do
+    get filters_transactions_url, headers: { "Turbo-Frame" => "transaction-filters" }
+
+    assert_response :success
+    assert_select "input[name='q[account_ids][]']", count: 0
+    assert_select "input[type=checkbox][name='q[active_accounts_only]']:not([checked])", count: 1
+    assert_select "input[type=hidden][name='q[active_accounts_only]']", count: 0
   end
 
   test "requires authentication" do

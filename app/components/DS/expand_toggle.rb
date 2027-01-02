@@ -49,6 +49,7 @@ class DS::ExpandToggle < DesignSystemComponent
   attr_reader :expand_label, :collapse_label, :data, :variant, :hidden, :extra_classes
 
   def initialize(expand_label:, collapse_label:, data:, variant: :outline, hidden: false, class_name: nil)
+    variant = (variant.presence || :outline).to_sym
     raise ArgumentError, "Invalid variant: #{variant.inspect}. Must be one of #{VARIANTS.keys.inspect}" unless VARIANTS.key?(variant)
 
     @expand_label = expand_label

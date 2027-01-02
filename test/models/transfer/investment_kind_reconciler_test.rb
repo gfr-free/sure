@@ -127,10 +127,109 @@ class Transfer::InvestmentKindReconcilerTest < ActiveSupport::TestCase
 
     result = Transfer::InvestmentKindReconciler.new.run
 
-    assert_equal({ "funds_movement->investment_contribution" => 2 }, result.changed)
+    assert_equal({ "funds_movement->investment_contribution" => 2, "category->investment_contributions" => 1 }, result.changed)
     assert_equal "investment_contribution", transfer.outflow_transaction.reload.kind
     assert_equal @family.investment_contributions_category, transfer.outflow_transaction.category
     assert_equal categories(:food_and_drink), categorized.outflow_transaction.reload.category
+  end
+
+  test "repairing a plain transfer honors a locked empty category and reports the same changes as a dry run" do
+    transfer = create_transfer(from: accounts(:depository), to: accounts(:investment), outflow_kind: "funds_movement")
+    transfer.outflow_transaction.lock_attr!(:category_id)
+
+    preview = Transfer::InvestmentKindReconciler.new(dry_run: true).run
+    assert_equal({ "funds_movement->investment_contribution" => 1 }, preview.changed)
+    assert_equal "funds_movement", transfer.outflow_transaction.reload.kind
+
+    assert_equal preview.changed, Transfer::InvestmentKindReconciler.new.run.changed
+    assert_equal "investment_contribution", transfer.outflow_transaction.reload.kind
+    assert_nil transfer.outflow_transaction.category_id
+  end
+
+  test "gives a legacy contribution stored as a plain transfer the Investment Contributions category" do
+    transfer = create_transfer(from: accounts(:depository), to: accounts(:investment), outflow_kind: "funds_movement")
+
+    result = Transfer::InvestmentKindReconciler.new.run
+
+    outflow = transfer.outflow_transaction.reload
+    assert_equal "investment_contribution", outflow.kind
+    assert_equal @family.investment_contributions_category, outflow.category
+    assert_equal({ "funds_movement->investment_contribution" => 1, "category->investment_contributions" => 1 }, result.changed)
+    assert_empty Transfer::InvestmentKindReconciler.new.run.changed
+  end
+
+  test "categorizes a contribution whose kind is already right but has no category" do
+    transfer = create_transfer(from: accounts(:depository), to: accounts(:investment), outflow_kind: "investment_contribution")
+
+    result = Transfer::InvestmentKindReconciler.new.run
+
+    assert_equal @family.investment_contributions_category, transfer.outflow_transaction.reload.category
+    assert_equal({ "category->investment_contributions" => 1 }, result.changed)
+  end
+
+  test "keeps a category the user set or locked" do
+    chosen = create_transfer(from: accounts(:depository), to: accounts(:investment), outflow_kind: "funds_movement")
+    chosen.outflow_transaction.update_columns(category_id: categories(:income).id)
+    locked = create_transfer(from: accounts(:depository), to: accounts(:investment), outflow_kind: "investment_contribution")
+    locked.outflow_transaction.lock_attr!(:category_id)
+
+    Transfer::InvestmentKindReconciler.new.run
+
+    assert_equal categories(:income), chosen.outflow_transaction.reload.category
+    assert_nil locked.outflow_transaction.reload.category_id
+  end
+
+  test "leaves a pending match uncategorized" do
+    transfer = create_transfer(from: accounts(:depository), to: accounts(:investment), outflow_kind: "investment_contribution")
+    transfer.update_columns(status: "pending")
+
+    result = Transfer::InvestmentKindReconciler.new.run
+
+    assert_nil transfer.outflow_transaction.reload.category_id
+    assert_not_includes result.changed.keys, "category->investment_contributions"
+  end
+
+  test "keeps a category set after the batch was read" do
+    transfer = create_transfer(from: accounts(:depository), to: accounts(:investment), outflow_kind: "investment_contribution")
+    stale = Transfer.includes(outflow_transaction: :entry).find(transfer.id)
+    Transaction.where(id: transfer.outflow_transaction_id).update_all(category_id: categories(:food_and_drink).id)
+
+    assigned = Transfer::InvestmentKindReconciler.new.send(:assign_contribution_category!, stale)
+
+    assert_not assigned
+    assert_equal categories(:food_and_drink), transfer.outflow_transaction.reload.category
+  end
+
+  test "does not categorize a transfer the user made plain after the batch was read" do
+    transfer = create_transfer(from: accounts(:depository), to: accounts(:investment), outflow_kind: "investment_contribution")
+    stale = Transfer.includes(outflow_transaction: :entry).find(transfer.id)
+    Transfer.find(transfer.id).update_investment_contribution!(false)
+
+    assigned = Transfer::InvestmentKindReconciler.new.send(:assign_contribution_category!, stale)
+
+    assert_not assigned
+    outflow = transfer.outflow_transaction.reload
+    assert_equal "funds_movement", outflow.kind
+    assert_nil outflow.category_id
+  end
+
+  test "does not categorize an investment-to-investment transfer" do
+    transfer = create_transfer(from: accounts(:crypto), to: accounts(:investment), outflow_kind: "investment_contribution")
+
+    Transfer::InvestmentKindReconciler.new.run
+
+    assert_nil transfer.outflow_transaction.reload.category_id
+  end
+
+  test "dry run reports a missing category without creating or assigning one" do
+    @family.categories.where(name: Category.all_investment_contributions_names).destroy_all
+    transfer = create_transfer(from: accounts(:depository), to: accounts(:investment), outflow_kind: "investment_contribution")
+
+    assert_no_difference -> { @family.categories.count } do
+      result = Transfer::InvestmentKindReconciler.new(dry_run: true).run
+      assert_equal({ "category->investment_contributions" => 1 }, result.changed)
+    end
+    assert_nil transfer.outflow_transaction.reload.category_id
   end
 
   private

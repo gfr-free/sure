@@ -47,6 +47,8 @@ de:
       notes_placeholder: Zusätzliche Informationen wie Kontonummern, Sort codes, IBAN, Routing-Nummern usw.
       enable_category_matcher_hint: Ist die Option an, wird die vom Anbieter vorgeschlagene Kategorie auf importierte Transaktionen angewendet. Schalte sie aus, damit neue Transaktionen ohne Kategorie bleiben.
       enable_category_matcher_label: Kategoriezuordnung aktivieren
+      transfers_count_as_contribution_label: Überweisungen auf dieses Konto als Anlagebeitrag zählen
+      transfers_count_as_contribution_hint: Überweisungen auf dieses Konto und Einzahlungen, die dein Anbieter als Beitrag meldet, zählen in Budgets und Berichten als Anlagebeitrag. Schalte die Option bei einem Konto aus, auf dem du Geld nur parkst, damit sie normale Umbuchungen bleiben. Einzelne Überweisungen kannst du weiterhin umstellen.
       exclude_from_reports: Aus allen Berichten ausschließen
       institution_domain_hint: "Wird verwendet, um das Symbol der Institution zu finden."
       institution_domain_missing_logo_key_hint: "Wird verwendet, um das Symbol der Institution zu finden. Brandfetch-Logos sind nicht verfügbar, weil keine Brandfetch-Client-ID eingerichtet ist."

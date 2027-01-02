@@ -188,6 +188,15 @@ class Assistant::Function::ImportBankStatementTest < ActiveSupport::TestCase
     assert result[:message].present?, "the refusal carries the reason worded for the user"
   end
 
+  test "does not find a PDF import into an account the user cannot see" do
+    member = users(:family_member)
+    pdf_import = PdfImport.create!(family: member.family, document_type: "bank_statement", account: accounts(:investment))
+
+    result = Assistant::Function::ImportBankStatement.new(member).call("pdf_import_id" => pdf_import.id)
+
+    assert_equal "PDF import not found", result[:error]
+  end
+
   test "a provider error never puts its message in the log or the model's answer" do
     Ai::PdfReading.any_instance.stubs(:extract)
                   .raises(Ai::Error::Upstream, "503: account 12345678 could not be read")

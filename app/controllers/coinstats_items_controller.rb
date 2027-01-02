@@ -1,12 +1,9 @@
 class CoinstatsItemsController < ApplicationController
-  before_action :set_coinstats_item, only: [ :show, :edit, :update, :destroy, :sync ]
-  before_action :require_admin!, only: [ :new, :create, :edit, :update, :destroy, :sync, :link_wallet, :link_exchange ]
+  before_action :set_coinstats_item, only: [ :update, :destroy, :sync ]
+  before_action :require_admin!, only: [ :new, :create, :update, :destroy, :sync, :link_wallet, :link_exchange ]
 
   def index
     @coinstats_items = Current.family.coinstats_items.ordered
-  end
-
-  def show
   end
 
   def new
@@ -30,9 +27,6 @@ class CoinstatsItemsController < ApplicationController
     else
       render_provider_panel("coinstats", alert: @coinstats_item.errors.full_messages.join(", "))
     end
-  end
-
-  def edit
   end
 
   def update

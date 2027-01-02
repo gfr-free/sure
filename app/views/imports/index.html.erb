@@ -41,7 +41,7 @@
                 <%= render DS::Link.new(
                   variant: :subtle,
                   wrap: true,
-                  text: [ import.account&.name, import.type.titleize.delete_suffix(" Import") ].compact.join(" "),
+                  text: [ import.account&.name, t("imports.table.row.type_labels.#{import.type.underscore}") ].compact.join(" "),
                   href: import_path(import)
                 ) %>
               </td>

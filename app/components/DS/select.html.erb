@@ -75,8 +75,7 @@
               data-select-target="option"
               data-action="click->select#select"
               data-value="<%= item[:value] %>"
-              <%= tag.attributes(data: { parent_value: item[:object].parent_id }) if is_child %>
-              data-filter-name="<%= item[:label] %>">
+              <%= tag.attributes(data: search_data(item).merge(parent_value: (item[:object].parent_id if is_child))) %>>
 
           <span class="check-icon w-5 shrink-0 <%= "invisible" unless is_selected %>">
             <%= helpers.icon("check") %>

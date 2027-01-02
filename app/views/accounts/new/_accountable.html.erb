@@ -1,0 +1,9 @@
+<%# locals: (accountable_type:, path:, title:, form:, url:) %>
+<% if params[:step] == "method_select" %>
+  <%= render "accounts/new/method_selector",
+             path: path,
+             provider_configs: @provider_configs,
+             accountable_type: accountable_type %>
+<% else %>
+  <%= render "accounts/form_dialog", title: title, form: form, url: url %>
+<% end %>

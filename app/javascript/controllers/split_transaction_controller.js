@@ -29,6 +29,8 @@ export default class extends Controller {
     this.rowsContainerTarget.insertAdjacentHTML("beforeend", html)
     this.updateRemaining()
     this.updateNamePlaceholders()
+    const nameInput = this.nameInputTargets.at(-1)
+    requestAnimationFrame(() => nameInput.focus())
   }
 
   removeRow(event) {

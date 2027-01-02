@@ -68,6 +68,7 @@
               url: transaction_path(@entry),
               data: { controller: "auto-submit-form", action: "formdata->category-suggestion#syncName turbo:submit-start->category-suggestion#nameSubmitting turbo:submit-end->category-suggestion#nameSaved" } do |f| %>
           <%= hidden_field_tag :grouped, "true" if params[:grouped] == "true" %>
+          <%= compact_row_context_fields %>
           <%# "change", not "blur": leaving the field untouched must not send its stale value. %>
           <% if @entry.split_child? || edit_locked %>
             <%= f.text_field :name, label: t(".name_label"), disabled: true %>
@@ -89,6 +90,7 @@
               class: "space-y-2",
               data: { controller: "auto-submit-form" } do |f| %>
           <%= hidden_field_tag :grouped, "true" if params[:grouped] == "true" %>
+          <%= compact_row_context_fields %>
           <%= f.date_field :date,
                 label: t(".date_label"),
                 disabled: @entry.linked? || split_locked || edit_locked,
@@ -115,6 +117,7 @@
                 data: { controller: "auto-submit-form" } do |f| %>
             <%= hidden_field_tag :grouped, "true" if params[:grouped] == "true" %>
             <%= hidden_field_tag :fill_empty_category, "", id: nil, data: { category_suggestion_target: "fillOnly" } %>
+            <%= compact_row_context_fields %>
             <% if @entry.transaction.category_editable? %>
               <%= render "transactions/category_field", entry: @entry, annotate_locked: annotate_locked %>
             <% elsif @entry.transaction.category_set_on_transfer_outflow? %>
@@ -145,6 +148,7 @@
               class: "space-y-2",
               data: { controller: "auto-submit-form" } do |f| %>
           <%= hidden_field_tag :grouped, "true" if params[:grouped] == "true" %>
+          <%= compact_row_context_fields %>
           <% unless @entry.transaction.transfer? %>
             <%= f.select :account,
                 options_for_select(
@@ -172,6 +176,7 @@
                 url: transaction_path(@entry),
                 data: { controller: "auto-submit-form" } do |f| %>
             <%= hidden_field_tag :grouped, "true" if params[:grouped] == "true" %>
+            <%= compact_row_context_fields %>
             <%= f.fields_for :entryable do |ef| %>
               <%= render DS::TagSelect.new(
                     form: ef,
@@ -326,6 +331,7 @@
                   class: "p-3",
                   data: { controller: "auto-submit-form" } do |f| %>
               <%= hidden_field_tag :grouped, "true" if params[:grouped] == "true" %>
+              <%= compact_row_context_fields %>
               <div class="flex cursor-pointer items-center gap-4 justify-between">
                 <div class="text-sm space-y-1">
                   <h4 class="text-primary"><%= t(".exclude") %></h4>
@@ -343,6 +349,7 @@
                   class: "p-3",
                   data: { controller: "auto-submit-form" } do |f| %>
               <%= hidden_field_tag :grouped, "true" if params[:grouped] == "true" %>
+              <%= compact_row_context_fields %>
               <%= f.fields_for :entryable do |ef| %>
                 <div class="flex cursor-pointer items-center gap-4 justify-between">
                   <div class="text-sm space-y-1">
@@ -369,6 +376,7 @@
                   class: "p-3",
                   data: { controller: "auto-submit-form" } do |f| %>
               <%= hidden_field_tag :grouped, "true" if params[:grouped] == "true" %>
+              <%= compact_row_context_fields %>
               <%= f.fields_for :entryable do |ef| %>
                 <div class="flex cursor-pointer items-center gap-4 justify-between">
                   <div class="text-sm space-y-1">
@@ -478,6 +486,11 @@
 
           <!-- Mark as Recurring Form -->
           <%= render "transactions/mark_recurring", entry: @entry %>
+
+          <% if offer_create_rule? %>
+            <!-- Create Rule -->
+            <%= render "transactions/create_rule", entry: @entry %>
+          <% end %>
         <% end %>
         <%# Delete Transaction Form - hidden for split children %>
         <% unless @entry.split_child? %>
@@ -491,7 +504,7 @@
               variant: "outline-destructive",
               href: entry_path(@entry),
               method: :delete,
-              confirm: CustomConfirm.for_resource_deletion("transaction"),
+              confirm: CustomConfirm.for_noun_deletion("transaction"),
               frame: "_top"
             ) %>
           </div>

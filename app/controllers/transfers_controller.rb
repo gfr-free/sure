@@ -17,7 +17,9 @@ class TransfersController < ApplicationController
   end
 
   def show
-    @categories = Current.family.categories.alphabetically_by_hierarchy
+    # In the order the translated labels read, like every other picker.
+    @categories = Category::Group.ordered(Current.family.categories)
+    @category_labels = Category.option_labels(@categories, with_parent: true)
     @tags = Current.family.tags.alphabetically
     assign_compact_row_context
 

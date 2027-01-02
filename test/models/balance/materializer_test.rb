@@ -82,6 +82,41 @@ class Balance::MaterializerTest < ActiveSupport::TestCase
     assert_equal expected, parity.call, "re-materializing another security keeps the mark"
   end
 
+  # The same, with a EUR rate stored a month back: the price converts at it,
+  # and the holding rows and balances are marked approximate, not 1:1, through
+  # a partial sync of another security too.
+  test "a holding priced at the nearest stored rate marks its balances approximate" do
+    ExchangeRate.stubs(:find_or_fetch_rate).returns(nil)
+    ExchangeRate.create!(from_currency: "EUR", to_currency: "USD", date: 30.days.ago.to_date, rate: 1.2)
+    @account.entries.create!(name: "Opening", date: 4.days.ago.to_date, amount: 10_000, currency: "USD",
+                             entryable: Valuation.new(kind: "opening_anchor"))
+    euro = Security.create!(ticker: "EURY", name: "Euro listed")
+    dollar = Security.create!(ticker: "USDY", name: "Dollar listed")
+    [ euro, dollar ].each do |security|
+      @account.entries.create!(name: "Buy", date: 3.days.ago.to_date, amount: 1_000, currency: "USD",
+                               entryable: Trade.new(security: security, qty: 10, price: 100, currency: "USD", investment_activity_label: "Buy"))
+    end
+    euro.prices.create!(date: 2.days.ago.to_date, price: 110, currency: "EUR")
+    dollar.prices.create!(date: 2.days.ago.to_date, price: 105, currency: "USD")
+    marks = -> { @account.balances.order(:date).pluck(:date, :holdings_valued_at_approximate_rate).to_h }
+    expected = { 4.days.ago.to_date => false, 3.days.ago.to_date => false,
+                 2.days.ago.to_date => true, 1.day.ago.to_date => true, Date.current => true }
+
+    Balance::Materializer.new(@account, strategy: :forward).materialize_balances
+
+    assert_equal expected, marks.call
+    assert_equal [], @account.balances.where(holdings_valued_at_parity: true).pluck(:date)
+    euro_row = @account.holdings.find_by!(security: euro, date: 1.day.ago.to_date)
+    assert euro_row.price_at_approximate_rate, "carried over a day with no price"
+    refute euro_row.price_at_parity
+    assert_equal 132, euro_row.price, "110 EUR at the stored 1.2"
+    refute @account.holdings.find_by!(security: dollar, date: 1.day.ago.to_date).price_at_approximate_rate
+
+    Balance::Materializer.new(@account, strategy: :forward, security_ids: [ dollar.id ]).materialize_balances
+
+    assert_equal expected, marks.call, "re-materializing another security keeps the mark"
+  end
+
   # A sold-out security stays in the calculator's portfolio at qty 0, so a
   # later EUR price with no rate is still kept at 1:1. Nothing is valued at
   # that price, so no balance is wrong and none is marked.

@@ -19,8 +19,9 @@ class Balance::SyncCache
     @unconvertible_entry_count
   end
 
-  # How many holdings were counted at a 1:1 rate for the same reason, overstating or
-  # understating the holdings total by the FX gap. Populated once `holdings_value_by_date`
+  # How many holdings were counted at a 1:1 rate because no exchange rate was stored at
+  # all, overstating or understating the holdings total by the FX gap. A holding
+  # converted at the nearest stored rate is not counted here. Populated once `holdings_value_by_date`
   # has run; zero on a healthy sync.
   def unconvertible_holding_count
     holdings_value_by_date
@@ -51,6 +52,15 @@ class Balance::SyncCache
     holdings_valuation.parity_dates.include?(date)
   end
 
+  # True when that date's holdings value counted a holding at the nearest
+  # stored rate because none was stored close to the day: converted so here,
+  # or priced so by the holdings calculator
+  # (Holding::PortfolioCache#price_at_approximate_rate?). Closer than 1:1,
+  # but still not the day's own rate.
+  def holdings_valued_at_approximate_rate?(date)
+    holdings_valuation.approximate_rate_dates.include?(date)
+  end
+
   def get_entries(date)
     entries_by_date[date]&.select { |e| e.transaction? || e.trade? } || []
   end
@@ -74,7 +84,7 @@ class Balance::SyncCache
       @entries_by_date ||= converted_entries.group_by(&:date)
     end
 
-    HoldingsValuation = Data.define(:totals, :parity_dates)
+    HoldingsValuation = Data.define(:totals, :parity_dates, :approximate_rate_dates)
 
     def holdings_value_by_date
       holdings_valuation.totals
@@ -84,24 +94,45 @@ class Balance::SyncCache
       @holdings_valuation ||= begin
         missing_rate_pairs = []
         parity_dates = Set.new
+        approximate_rate_dates = Set.new
+        approximate_rate_pairs = []
         priced_at_parity_count = 0
+        approximate_rate_count = 0
+        priced_at_approximate_rate_count = 0
 
         totals = account.holdings.each_with_object(Hash.new(0)) do |h, acc|
           begin
             converted = Money.new(h.amount, h.currency).exchange_to(account.currency, date: h.date).amount
           rescue Money::ConversionError => error
-            # Fall back to a 1:1 rate, which misstates the holding by the FX gap. Excluding it
-            # instead would be worse here: `BaseCalculator#derive_cash_balance_on_date_from_total`
-            # derives cash as `total_balance - holdings_value`, so a dropped holding reappears
+            # No rate close by: take the nearest stored one, however far, as
+            # ExchangeRate.rate_sql does, and mark the date as valued at an
+            # approximate rate; ExchangeRate::BalanceRefresh resyncs the account
+            # once the day's rate arrives. Only with no stored rate at all fall
+            # back to 1:1, which misstates the holding by the FX gap. Excluding
+            # it instead would be worse here:
+            # `BaseCalculator#derive_cash_balance_on_date_from_total` derives cash
+            # as `total_balance - holdings_value`, so a dropped holding reappears
             # as phantom cash. Report it rather than silently accepting the wrong number.
-            converted = h.amount
-            @unconvertible_holding_count += 1
-            parity_dates << h.date unless h.amount.zero?
-            missing_rate_pairs |= [ [ error.from_currency, error.to_currency ] ]
+            rate = nearest_stored_rate(error.from_currency, error.to_currency, h.date)
+            if rate
+              converted = h.amount * rate
+              approximate_rate_count += 1
+              approximate_rate_dates << h.date unless h.amount.zero?
+              approximate_rate_pairs |= [ [ error.from_currency, error.to_currency ] ]
+            else
+              converted = h.amount
+              @unconvertible_holding_count += 1
+              parity_dates << h.date unless h.amount.zero?
+              missing_rate_pairs |= [ [ error.from_currency, error.to_currency ] ]
+            end
           end
           if h.price_at_parity
             priced_at_parity_count += 1
             parity_dates << h.date unless h.amount.zero?
+          end
+          if h.price_at_approximate_rate
+            priced_at_approximate_rate_count += 1
+            approximate_rate_dates << h.date unless h.amount.zero?
           end
           acc[h.date] += converted
         end
@@ -117,7 +148,26 @@ class Balance::SyncCache
           )
         end
 
-        HoldingsValuation.new(totals: totals, parity_dates: parity_dates)
+        # Not a missing rate, but the provider still had none for these days,
+        # which support may need to see; logged below the warning level.
+        if (approximate_rate_count + priced_at_approximate_rate_count).positive?
+          total = approximate_rate_count + priced_at_approximate_rate_count
+          report_missing_rates(
+            level: "info",
+            message: "Valued #{total} #{"holding".pluralize(total)} at the nearest stored exchange rate: none stored for their date",
+            counts: { approximate_rate_holding_count: approximate_rate_count, priced_at_approximate_rate_holding_count: priced_at_approximate_rate_count },
+            missing_rate_pairs: approximate_rate_pairs
+          )
+        end
+
+        HoldingsValuation.new(totals: totals, parity_dates: parity_dates, approximate_rate_dates: approximate_rate_dates)
+      end
+    end
+
+    def nearest_stored_rate(from, to, date)
+      @nearest_stored_rates ||= {}
+      @nearest_stored_rates.fetch([ from, to, date ]) do |key|
+        @nearest_stored_rates[key] = ExchangeRate.find_stored_rate(from: from, to: to, date: date)&.rate
       end
     end
 
@@ -175,12 +225,12 @@ class Balance::SyncCache
       @start_date ? scope.where(date: @start_date..) : scope
     end
 
-    def report_missing_rates(message:, counts:, missing_rate_pairs:)
+    def report_missing_rates(message:, counts:, missing_rate_pairs:, level: "warn")
       return unless @report_missing_rates
 
       DebugLogEntry.capture(
         category: "sync",
-        level: "warn",
+        level: level,
         source: "Balance::SyncCache",
         message: message,
         account: account,

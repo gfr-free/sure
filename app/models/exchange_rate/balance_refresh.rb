@@ -3,8 +3,10 @@
 # Balance::SyncCache converts each foreign-currency entry into its account's
 # currency when the balances are materialized, at the rate stored then: the
 # latest usable one up to NEAREST_RATE_LOOKBACK_DAYS before the date. With
-# none, the entry is dropped. Holding::PortfolioCache converts a security's
-# price the same way and falls back to 1:1. Nothing rebuilt those balances
+# none, the entry is dropped. Holding::PortfolioCache and the holdings value in
+# Balance::SyncCache convert a security's price the same way, then fall back to
+# the nearest stored rate, however far, and mark the value approximate; only
+# with no stored rate at all to 1:1, marked at parity. Nothing rebuilt those balances
 # when the rate arrived or was corrected later, so a balance stayed wrong until
 # something else happened to sync the account.
 #

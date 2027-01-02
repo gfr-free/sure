@@ -876,6 +876,19 @@ class Account::ProviderImportAdapterTest < ActiveSupport::TestCase
     assert_equal false, calculated.reload.price_at_parity
   end
 
+  test "a provider price clears the approximate-rate mark on a calculated holding it replaces" do
+    investment_account = accounts(:investment)
+    adapter = Account::ProviderImportAdapter.new(investment_account)
+    security = securities(:aapl)
+    date = Date.today - 10.days
+    calculated = investment_account.holdings.create!(security: security, date: date, qty: 10, price: 140, amount: 1400, currency: "USD", price_at_approximate_rate: true)
+
+    holding = adapter.import_holding(security: security, quantity: 10, amount: 1500, currency: "USD", date: date, price: 150, source: "plaid")
+
+    assert_equal calculated.id, holding.id
+    assert_equal false, calculated.reload.price_at_approximate_rate
+  end
+
   test "a provider adopting a calculated holding on collision clears its parity mark" do
     investment_account = accounts(:investment)
     adapter = Account::ProviderImportAdapter.new(investment_account)

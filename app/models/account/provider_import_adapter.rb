@@ -586,8 +586,10 @@ class Account::ProviderImportAdapter
         amount: amount,
         account_provider_id: account_provider_id,
         external_id: external_id,
-        # The provider's own price replaces any calculated one priced at 1:1.
-        price_at_parity: false
+        # The provider's own price replaces any calculated one priced at 1:1
+        # or at an approximate rate.
+        price_at_parity: false,
+        price_at_approximate_rate: false
       }
 
       corrections = corrections_from(carried, provider_security_id: security.id)
@@ -642,7 +644,8 @@ class Account::ProviderImportAdapter
               qty: quantity,
               price: price,
               amount: amount,
-              price_at_parity: false
+              price_at_parity: false,
+              price_at_approximate_rate: false
             }
 
             # Reconcile cost_basis to respect priority hierarchy

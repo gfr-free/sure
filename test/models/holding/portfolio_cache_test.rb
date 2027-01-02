@@ -61,6 +61,49 @@ class Holding::PortfolioCacheTest < ActiveSupport::TestCase
     assert_equal false, Holding::HoldingData.new(security_id: @security.id, date: date).price_at_parity
   end
 
+  # The marks are the last conversion's, so a day's rate found later clears
+  # an approximate one, and no stored rate at all is 1:1, not approximate.
+  test "a price converted at the day's rate after an approximate one is no longer marked" do
+    date = 1.day.ago.to_date
+    Security::Price.create!(security: @security, date: date, price: 100, currency: "EUR")
+    ExchangeRate.create!(from_currency: "EUR", to_currency: "USD", date: date - 30.days, rate: 1.2)
+    cache = Holding::PortfolioCache.new(@account)
+
+    ExchangeRate.stubs(:find_or_fetch_rate).returns(nil)
+    assert_equal 120, cache.get_price(@security.id, date).price
+    assert cache.price_at_approximate_rate?(@security.id, date)
+    refute cache.price_at_parity?(@security.id, date)
+
+    ExchangeRate.stubs(:find_or_fetch_rate).returns(OpenStruct.new(rate: 1.1))
+    assert_equal 110, cache.get_price(@security.id, date).price
+    refute cache.price_at_approximate_rate?(@security.id, date)
+
+    assert_equal false, Holding::HoldingData.new(security_id: @security.id, date: date).price_at_approximate_rate
+  end
+
+  test "a price with no stored rate at all is kept at 1:1, not marked approximate" do
+    date = 1.day.ago.to_date
+    Security::Price.create!(security: @security, date: date, price: 100, currency: "EUR")
+    ExchangeRate.stubs(:find_or_fetch_rate).returns(nil)
+    cache = Holding::PortfolioCache.new(@account)
+
+    assert_equal 100, cache.get_price(@security.id, date).price
+    assert cache.price_at_parity?(@security.id, date)
+    refute cache.price_at_approximate_rate?(@security.id, date)
+  end
+
+  # A calculated row is stored in the account's currency, so reusing it needs
+  # no rate; the row's own mark is what says its price was approximate.
+  test "a reused calculated price keeps its approximate-rate mark" do
+    date = 1.day.ago.to_date
+    @account.holdings.create!(security: @security, date: date, qty: 1, price: 120, amount: 120, currency: "USD", price_at_approximate_rate: true)
+    cache = Holding::PortfolioCache.new(@account, use_holdings: true)
+
+    assert_equal 120, cache.get_price(@security.id, date, source: "holding").price
+    assert cache.price_at_approximate_rate?(@security.id, date, source: "holding")
+    refute cache.price_at_parity?(@security.id, date, source: "holding")
+  end
+
   test "gets price from DB if available" do
     db_price = 210
 
@@ -606,7 +649,43 @@ class Holding::PortfolioCacheTest < ActiveSupport::TestCase
     assert_equal "CHF", converted_price.currency
   end
 
+  # A price in another currency on a day with no rate close by converts at the
+  # nearest stored rate, not 1:1, and stays marked as not at the day's rate.
+  test "converts a price at the nearest stored rate when none is close to its date" do
+    account = chf_brokerage
+    price_date = 2.days.ago.to_date
+    ExchangeRate.stubs(:provider).returns(nil)
+    ExchangeRate.create!(from_currency: "USD", to_currency: "CHF", date: price_date - 30.days, rate: 0.80)
+    Security::Price.create!(security: @security, date: price_date, price: 100, currency: "USD")
+
+    cache = Holding::PortfolioCache.new(account)
+    price = cache.get_price(@security.id, price_date)
+
+    assert_equal BigDecimal("80.0"), price.price
+    assert_equal "CHF", price.currency
+    assert cache.price_at_approximate_rate?(@security.id, price_date), "a price at a stale rate stays marked until the day's rate arrives"
+    assert_not cache.price_at_parity?(@security.id, price_date)
+  end
+
+  test "converts a price dated before every stored rate at the earliest one" do
+    account = chf_brokerage
+    price_date = 2.days.ago.to_date
+    ExchangeRate.stubs(:provider).returns(nil)
+    ExchangeRate.create!(from_currency: "USD", to_currency: "CHF", date: Date.current, rate: 0.90)
+    Security::Price.create!(security: @security, date: price_date, price: 100, currency: "USD")
+
+    price = Holding::PortfolioCache.new(account).get_price(@security.id, price_date)
+
+    assert_equal BigDecimal("90.0"), price.price
+  end
+
   private
+    def chf_brokerage
+      account = families(:empty).accounts.create!(name: "CHF Brokerage", balance: 0, currency: "CHF", accountable: Investment.new)
+      create_trade(@security, account: account, qty: 1, date: 3.days.ago.to_date, price: 75, currency: "CHF")
+      account
+    end
+
     # A holding the provider reported, not one a sync calculated
     def provider_holding(security, date:, price:, currency: "USD")
       @provider_link ||= begin

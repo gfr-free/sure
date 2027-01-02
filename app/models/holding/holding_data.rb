@@ -5,11 +5,12 @@
 Holding::HoldingData = Struct.new(
   :account_id, :security_id, :date,
   :qty, :price, :currency, :amount, :cost_basis, :cost_basis_unknown,
-  :price_at_parity,
+  :price_at_parity, :price_at_approximate_rate,
   keyword_init: true
 ) do
-  # False unless the calculator priced the holding at 1:1 for want of a rate.
-  def initialize(price_at_parity: false, **attributes)
+  # False unless the calculator priced the holding at 1:1 for want of a rate,
+  # or at the nearest stored rate for want of the day's own.
+  def initialize(price_at_parity: false, price_at_approximate_rate: false, **attributes)
     super
   end
 end

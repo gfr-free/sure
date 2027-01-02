@@ -1235,6 +1235,44 @@ class Portfolio::DailyReturnsTest < ActiveSupport::TestCase
                  "the stored value is still the 1:1 one"
   end
 
+  # A balance valued at the nearest stored rate is approximate, not missing:
+  # its day keeps its return and says so, and a 1:1 day is still missing.
+  test "a balance valued at an approximate rate is reported on its own day without withholding it" do
+    day_three = @day_two + 1.day
+    lay_balance account: @account, date: @day_one, opening: 1_000, closing: 1_000
+    lay_balance account: @account, date: @day_two, opening: 1_000, closing: 1_100, market_flow: 100, holdings_valued_at_approximate_rate: true
+    lay_balance account: @account, date: day_three, opening: 1_100, closing: 1_100
+
+    series = daily_returns(end_date: day_three)
+
+    assert_equal [ false, true, false ], series.rows.map(&:rate_approximate)
+    assert_equal [ false, false, false ], series.rows.map(&:rate_missing)
+    assert series.rate_approximate?
+    assert_not series.rate_missing?
+  end
+
+  test "a first day opening and a departure from an approximate balance are reported" do
+    lay_balance account: @account, date: @day_one - 1.day, opening: 1_000, closing: 1_000, holdings_valued_at_approximate_rate: true
+    lay_balance account: @account, date: @day_one, opening: 1_000, closing: 1_000
+    lay_balance account: @account, date: @day_two, opening: 1_000, closing: 1_000
+
+    assert_equal [ true, false ], daily_returns.rows.map(&:rate_approximate)
+
+    staying = create_portfolio_account(family: @family)
+    leaving = create_portfolio_account(family: @family)
+    [ @day_one - 1.day, @day_one, @day_two, @day_two + 1.day ].each { |date| lay_balance account: staying, date: date, opening: 1_000, closing: 1_000 }
+    lay_balance account: leaving, date: @day_one - 1.day, opening: 500, closing: 500, holdings_valued_at_approximate_rate: true
+
+    returns = Portfolio::DailyReturns.new(
+      account_ids: [ staying.id, leaving.id ], currency: @family.currency,
+      period: Period.custom(start_date: @day_one + 1.day, end_date: @day_two + 1.day),
+      active_until_dates: { leaving.id => @day_two }
+    )
+
+    assert_equal [ true, true ], returns.rows.map(&:rate_approximate), "in scope on the first day, departing on the second"
+    assert_equal [ false, false ], returns.rows.map(&:rate_missing)
+  end
+
   # The period's first day opens at the previous day's close, from a row
   # before the period; later days open at the previous row's close, which
   # flagged its own day already.

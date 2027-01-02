@@ -169,6 +169,7 @@ de:
       mwr: Geldgewichtete Rendite (Zeitraum)
       mwr_ambiguous_hint: Ein- und Auszahlungen wechseln mehr als einmal die Richtung, daher können mehrere Renditen zu diesen Zahlungen passen. Dies ist eine davon.
       mwr_hint: 'Geldgewichtet, über den Zeitraum. Sie berücksichtigt, wann Geld angelegt wurde: Mittel, die erst im Verlauf hinzukamen, werden auf den gesamten Zeitraum bezogen — deshalb kann diese Zahl von der Haltedauer-Rendite deines Brokers abweichen.'
+      rate_approximate: Für einen Teil dieses Zeitraums wurde eine Position zum nächstgelegenen gespeicherten Wechselkurs bewertet, weil für den Tag selbst keiner gespeichert war. Diese Kennzahlen sind Näherungswerte, bis der Tageskurs vorliegt.
       rate_missing: Für einen Teil dieses Zeitraums fehlte ein Wechselkurs. Betroffene Kennzahlen werden zurückgehalten statt zum Kurs 1 umgerechnet.
       risk_adjusted_flows_unknown: Nicht angezeigt, solange ein Konto keine Aufzeichnung der ein- und ausgezahlten Beträge hat. Seine Renditen enthalten diese Beträge und messen daher keine Rendite im Verhältnis zum Risiko.
       risk_free_rate_link: Risikofreien Zinssatz festlegen

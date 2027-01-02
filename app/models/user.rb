@@ -27,6 +27,7 @@ class User < ApplicationRecord
   belongs_to :default_account, class_name: "Account", optional: true
   has_many :sessions, dependent: :destroy
   has_many :chats, dependent: :destroy
+  has_many :saved_filters, dependent: :destroy
   has_many :api_keys, dependent: :destroy
   has_many :push_subscriptions, dependent: :destroy
   has_many :web_push_subscriptions, dependent: :destroy

@@ -1,0 +1,41 @@
+---
+de:
+  saved_filters:
+    menu:
+      button: Gespeichert
+      save_current: Aktuellen Filter speichern
+      manage: Gespeicherte Filter verwalten
+    date_ranges:
+      none: Kein Zeitraum
+      fixed: Feste Daten
+      current_month: Dieser Monat
+      last_month: Letzter Monat
+      last_30_days: Letzte 30 Tage
+      last_90_days: Letzte 90 Tage
+      current_year: Dieses Jahr
+    form:
+      name: Name
+      name_placeholder: z. B. Lebensmittel
+      date_range: Zeitraum
+      filters: Filter
+      no_filters: Keine Filter ausgewählt.
+      replace_filters: Durch die Filter ersetzen, die gerade auf der Seite gelten
+      save: Filter speichern
+      update: Änderungen speichern
+    new:
+      title: Filter speichern
+    edit:
+      title: Gespeicherten Filter bearbeiten
+    index:
+      title: Gespeicherte Filter
+      edit: Bearbeiten
+      delete: Löschen
+      empty: Du hast noch keine Filter gespeichert.
+    create:
+      created: Filter „%{name}“ gespeichert.
+    update:
+      updated: Filter „%{name}“ aktualisiert.
+    destroy:
+      deleted: Filter „%{name}“ gelöscht.
+    apply:
+      ignored: "„%{name}“ angewendet. Diese Seite hat keinen Filter für %{filters}, dieser Teil wurde weggelassen."

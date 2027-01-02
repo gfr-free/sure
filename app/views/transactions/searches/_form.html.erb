@@ -43,6 +43,8 @@
       <% end %>
     <% end %>
 
+    <%= render "saved_filters/menu", q: @q, return_to: transactions_path(q: @q) %>
+
     <%= button_tag type: "button",
         id: "toggle-checkboxes-button",
         aria: { label: t(".toggle_selection_checkboxes") },

@@ -2528,6 +2528,17 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_26_130000) do
     t.index ["rule_group_id"], name: "index_rules_on_rule_group_id"
   end
 
+  create_table "saved_filters", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.string "date_range", default: "none", null: false
+    t.jsonb "filters", default: {}, null: false
+    t.string "name", null: false
+    t.datetime "updated_at", null: false
+    t.uuid "user_id", null: false
+    t.index "user_id, lower((name)::text)", name: "index_saved_filters_on_user_id_and_lower_name", unique: true
+    t.index ["user_id"], name: "index_saved_filters_on_user_id"
+  end
+
   create_table "securities", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
     t.string "asset_class"
     t.string "asset_sub_class"
@@ -3568,6 +3579,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_26_130000) do
   add_foreign_key "rule_runs", "rules"
   add_foreign_key "rules", "families"
   add_foreign_key "rules", "rule_groups", on_delete: :nullify
+  add_foreign_key "saved_filters", "users", on_delete: :cascade
   add_foreign_key "security_audit_logs", "users", on_delete: :nullify
   add_foreign_key "security_classification_proposals", "families"
   add_foreign_key "security_classification_proposals", "securities"

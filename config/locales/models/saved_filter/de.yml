@@ -1,0 +1,17 @@
+---
+de:
+  activerecord:
+    attributes:
+      saved_filter:
+        name: Name
+        date_range: Zeitraum
+        filters: Filter
+    errors:
+      models:
+        saved_filter:
+          attributes:
+            base:
+              limit_reached: Du kannst bis zu %{count} Filter speichern. Lösche einen, um einen neuen zu speichern.
+            filters:
+              blank: sind leer. Wähle mindestens einen Filter oder einen Zeitraum.
+              too_long: sind zu lang zum Speichern.

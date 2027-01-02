@@ -72,6 +72,11 @@
                   clear_filters_path: merchant_path(@merchant, per_page: params[:per_page]) %>
           <% end %>
         <% end %>
+
+        <%= render "saved_filters/menu",
+              q: @q,
+              return_to: merchant_path(@merchant, q: @q),
+              apply_params: { merchant_id: @merchant.id } %>
       </div>
     <% end %>
 

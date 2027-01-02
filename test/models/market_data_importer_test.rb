@@ -490,6 +490,19 @@ class MarketDataImporterTest < ActiveSupport::TestCase
     MarketDataImporter.new(mode: :full).import_security_prices
   end
 
+  test "syncs the rate from a benchmark's price currency into the family's" do
+    benchmark = Security.create!(ticker: "WRLD", exchange_operating_mic: "XAMS")
+    Security::Price.create!(security: benchmark, date: Date.current, price: 100, currency: "EUR")
+    family = Family.create!(name: "Benchmarked", currency: "USD")
+    family.benchmarks.create!(security: benchmark, primary: true)
+
+    pairs = MarketDataImporter.new(mode: :full).send(:required_exchange_rate_pairs)
+
+    pair = pairs.find { |p| p[:source] == "EUR" && p[:target] == "USD" }
+    assert pair, "the benchmark's rate pair should be required"
+    assert_equal Portfolio::Benchmark.price_window(family, today: Date.current.in_time_zone("America/New_York").to_date).start_date, pair[:start_date]
+  end
+
   test "a held security that is also followed keeps its classification and constituents request" do
     held = Security.create!(ticker: "HELD", exchange_operating_mic: "XNAS")
     family = Family.create!(name: "Smith", currency: "USD")

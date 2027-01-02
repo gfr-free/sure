@@ -80,6 +80,10 @@ class Family < ApplicationRecord
     "%Y.%m.%d" => %w[HU]
   }.freeze
 
+  def benchmark_security
+    benchmarks.find_by(primary: true)&.security
+  end
+
   # The format belongs to the whole family, so someone joining one keeps its
   # choice. So does a country not listed.
   def default_date_format_for_country

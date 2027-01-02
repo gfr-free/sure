@@ -1,4 +1,4 @@
-<%# locals: (statement:, period:, as_of:, series:, flows_known:) %>
+<%# locals: (statement:, period:, as_of:, series:, flows_known:, benchmark: nil, comparison: nil, benchmark_summary: nil, benchmark_editable: false) %>
 
 <%# The portfolio's return as a line, with the effect of deposits removed.
     Rebased on 100 at the start of the period, so the shape is comparable
@@ -10,7 +10,11 @@
 
     The numbers are index LEVELS, not money. 121.34 means the portfolio
     returned 21.34% over the period. That is why this sits beside the value
-    chart rather than replacing it -- the two answer different questions. %>
+    chart rather than replacing it -- the two answer different questions.
+
+    With a benchmark the family picked, its price is rebased on the same day
+    and drawn dashed beside the line (Portfolio::Benchmark), so the gap between
+    the two is the difference of the returns in percentage points. %>
 <div id="portfolio-index-chart">
   <div class="space-y-2 px-4">
     <p class="text-sm text-secondary"><%= flows_known ? t("portfolios.index_chart.explainer") : t("portfolios.index_chart.explainer_value_return") %></p>
@@ -20,5 +24,52 @@
     id="portfolioIndexChart"
     class="w-full h-52 privacy-sensitive"
     data-controller="time-series-chart"
+    <% if comparison %>
+    data-time-series-chart-comparison-value="<%= comparison.to_json %>"
+    <% end %>
     data-time-series-chart-data-value="<%= series.to_json %>"></div>
+
+  <div id="portfolio-benchmark" class="px-4 pt-2 space-y-2">
+    <% if comparison %>
+      <ul class="flex flex-wrap gap-x-4 gap-y-1 text-xs text-secondary" aria-label="<%= t("portfolios.index_chart.benchmark.legend") %>">
+        <li class="flex items-center gap-1.5">
+          <%= tag.span class: "inline-block w-4 h-0 border-t-2 border-solid", style: "border-color: #{series.trend&.color};", aria: { hidden: true } %>
+          <%= t("portfolios.index_chart.benchmark.portfolio") %>
+        </li>
+        <li class="flex items-center gap-1.5">
+          <%= tag.span class: "inline-block w-4 h-0 border-t-2 border-dashed border-current text-secondary", aria: { hidden: true } %>
+          <%= comparison[:label] %>
+        </li>
+      </ul>
+    <% end %>
+
+    <% if benchmark_summary %>
+      <% difference = benchmark_summary[:difference_points] %>
+      <p class="text-sm text-primary privacy-sensitive" data-benchmark-summary>
+        <%= t("portfolios.index_chart.benchmark.summary",
+              portfolio: number_to_percentage(benchmark_summary[:portfolio_return] * 100, precision: 2),
+              benchmark: number_to_percentage(benchmark_summary[:benchmark_return] * 100, precision: 2)) %>
+        <span class="<%= difference.negative? ? "text-destructive" : "text-success" %> font-medium">
+          <%= t("portfolios.index_chart.benchmark.points", points: "#{"+" if difference.positive?}#{number_with_precision(difference, precision: 2)}") %>
+        </span>
+      </p>
+    <% end %>
+
+    <% if benchmark %>
+      <% unless benchmark.ok? %>
+        <p class="text-xs text-secondary" data-benchmark-status="<%= benchmark.status %>">
+          <%= t("portfolios.index_chart.benchmark.status.#{benchmark.status}", name: benchmark.security.name.presence || benchmark.security.ticker) %>
+        </p>
+      <% end %>
+      <% if benchmark.price_index? %>
+        <p class="text-xs text-secondary" data-benchmark-price-index><%= t("portfolios.index_chart.benchmark.price_index_hint") %></p>
+      <% end %>
+    <% end %>
+
+    <% if benchmark_editable %>
+      <%= render "portfolios/benchmark_form", security: statement.family.benchmark_security %>
+    <% elsif statement.family.benchmark_security.nil? %>
+      <p class="text-xs text-secondary"><%= t("portfolios.index_chart.benchmark.admin_only") %></p>
+    <% end %>
+  </div>
 </div>

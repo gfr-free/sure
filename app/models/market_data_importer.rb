@@ -169,7 +169,21 @@ class MarketDataImporter
         pair_dates[key] = [ pair_dates[key], chosen_date ].compact.min
       end
 
-      # 3. LOT COST PAIRS – a cost the user saved for a lot keeps its currency when
+      # 3. BENCHMARK PAIRS – a family's benchmark is drawn in the family's
+      # currency, from its price window's start. The price currency is the
+      # one the latest stored price is in, as Portfolio::Benchmark reads it.
+      FamilyBenchmark.where(primary: true).includes(:family).find_each do |benchmark|
+        family = benchmark.family
+        source = Security::Price.where(security_id: benchmark.security_id).order(date: :desc).pick(:currency)
+        target = Family.normalize_currency_code(family.currency) || "USD"
+        next if source.blank? || source == target
+
+        key = [ source, target ]
+        start = Portfolio::Benchmark.price_window(family, today: end_date).start_date
+        pair_dates[key] = [ pair_dates[key], start ].compact.min
+      end
+
+      # 4. LOT COST PAIRS – a cost the user saved for a lot keeps its currency when
       # the account changes its own, and converts at the day the lot was acquired.
       HoldingLot.where.not(manual_total_cost: nil).joins(:account, :source_entry)
                 .where("holding_lots.manual_total_cost_currency <> accounts.currency")

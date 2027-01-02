@@ -49,6 +49,8 @@ de:
         sharing_subtitle: Lege fest, wie Konten in deiner %{moniker} geteilt werden
         sharing_title: Freigaben der %{moniker}
         translations_notice: 'Bitte beachte: Wir arbeiten noch an den Übersetzungen für verschiedene Sprachen.'
+        portfolio_title: Depot
+        portfolio_subtitle: Wähle einen Marktindex, mit dem die Rendite deines Depots verglichen wird
         transactions_title: Transaktionen
         transactions_subtitle: Lege fest, wie sich Transaktionen verhalten
         rule_suggestions: Regelvorschläge

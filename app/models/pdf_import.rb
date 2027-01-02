@@ -310,7 +310,14 @@ class PdfImport < Import
     outcome = pdf_reading.read(read_as: requested_way, cancelled:)
     analysis = Analysis.new(summary: outcome.value[:summary], document_type: outcome.value[:document_type] || "other",
                             extracted_data: outcome.value[:extracted_data])
-    return unless with_claim(reread_token) { update!(ai_summary: analysis.summary, document_type: analysis.document_type) }
+    return unless with_claim(reread_token) do
+      attributes = { ai_summary: analysis.summary, document_type: analysis.document_type }
+      terms = analysis.extracted_data.to_h.with_indifferent_access[:contract]
+      if analysis.document_type == "contract" && terms.is_a?(Hash) && terms.compact.any?
+        attributes[:extracted_data] = extracted_data.to_h.merge("contract" => terms.stringify_keys)
+      end
+      update!(attributes)
+    end
     return unless with_claim(reread_token) { sync_statement_metadata_from_process_result(analysis); true }
 
     analysis

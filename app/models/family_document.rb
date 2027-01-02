@@ -41,8 +41,14 @@ class FamilyDocument < ApplicationRecord
     unlinked = where(account_id: nil).where.not(UNKNOWN_STATEMENT)
     unlinked = unlinked.where("metadata->>'account_statement_id' IS NULL") unless AccountStatement.statement_manager?(user)
 
-    unlinked.or(where(account_id: Account.accessible_by(user).select(:id)))
-            .where(status: "ready")
+    # A contract is private to its owner and shares. An unlinked search copy
+    # must stay hidden while deletion or an opt-out is being processed.
+    linked = ContractDocument.where.not(family_document_id: nil)
+    allowed = linked.ai_searchable.where(contract_id: Contract.accessible_by(user).select(:id))
+    regular = unlinked.or(where(account_id: Account.accessible_by(user).select(:id)))
+                      .where.not(id: linked.select(:family_document_id))
+                      .where("metadata->>'type' IS DISTINCT FROM 'contract'")
+    regular.or(where(id: allowed.select(:family_document_id))).where(status: "ready")
   }
   scope :failed_uploads_by, ->(user) { where(uploader: user, status: "error", updated_at: 7.days.ago..) }
 

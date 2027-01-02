@@ -44,6 +44,16 @@ Respond with ONLY valid JSON in this exact format (no markdown code blocks, no o
     "opening_balance": number or null,
     "closing_balance": number or null,
     "currency": "USD/EUR/etc or null",
-    "account_holder": "Name or null"
+    "account_holder": "Name or null",
+    "contract": null
   }
 }
+
+For an ongoing consumer contract, replace the null in extracted_data.contract with its terms.
+Use a short generic name and the provider company. Never include personal names, addresses,
+contract numbers, policy numbers or account identifiers in the terms. Use ISO dates (YYYY-MM-DD),
+whole numbers for periods, and null for anything not clearly stated. Use these values when applicable:
+- kind: insurance, mobile, internet, energy, streaming, software, fitness, membership, rent or other
+- notice_period_unit: days, weeks or months
+- notice_anchor: end_of_term, end_of_month or any_day
+- premium_frequency: monthly, quarterly, semiannual or annual

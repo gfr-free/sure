@@ -34,6 +34,13 @@ module Assistant
     Function::CreateBill,
     Function::UpdateBill,
     Function::RecordBillPayment,
+    # Contracts live under Bills and share its gates. None of these tools ever
+    # returns a contract or customer number.
+    Function::GetContracts,
+    Function::GetContractDetails,
+    Function::GetContractAudit,
+    Function::CreateContract,
+    Function::UpdateContract,
     # Prepares a broker trade CSV with the manual import's own steps and
     # leaves it pending; nothing is imported until the user publishes it.
     Function::PrepareTradeImport,

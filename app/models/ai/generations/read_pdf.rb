@@ -7,6 +7,14 @@ class Ai::Generations::ReadPdf < Ai::Generation
   prompt "read_pdf"
   schema_name "document_analysis"
 
+  CONTRACT_FIELDS = {
+    name: NULLABLE_STRING, provider: NULLABLE_STRING, kind: NULLABLE_STRING, started_on: NULLABLE_STRING,
+    minimum_term_months: { type: %w[integer null] }, notice_period_value: { type: %w[integer null] },
+    notice_period_unit: NULLABLE_STRING, notice_anchor: NULLABLE_STRING, renewal_period_months: { type: %w[integer null] },
+    renewal_anchor_on: NULLABLE_STRING, ends_on: NULLABLE_STRING, premium_amount: NULLABLE_NUMBER,
+    premium_frequency: NULLABLE_STRING
+  }.freeze
+
   schema({
     type: "object",
     properties: {
@@ -17,10 +25,12 @@ class Ai::Generations::ReadPdf < Ai::Generation
         properties: {
           institution_name: NULLABLE_STRING, statement_period_start: NULLABLE_STRING, statement_period_end: NULLABLE_STRING,
           transaction_count: { type: %w[integer null] }, opening_balance: NULLABLE_NUMBER, closing_balance: NULLABLE_NUMBER,
-          currency: NULLABLE_STRING, account_holder: NULLABLE_STRING
+          currency: NULLABLE_STRING, account_holder: NULLABLE_STRING,
+          contract: { type: %w[object null], properties: CONTRACT_FIELDS, required: CONTRACT_FIELDS.keys.map(&:to_s),
+                      additionalProperties: false }
         },
         required: %w[institution_name statement_period_start statement_period_end transaction_count opening_balance
-                     closing_balance currency account_holder],
+                     closing_balance currency account_holder contract],
         additionalProperties: false
       }
     },

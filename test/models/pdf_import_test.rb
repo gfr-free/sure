@@ -97,6 +97,21 @@ class PdfImportTest < ActiveSupport::TestCase
     assert @import.valid?
   end
 
+  test "process_with_ai keeps the terms of a contract document" do
+    reading = mock("pdf reading")
+    @import.stubs(:pdf_reading).returns(reading)
+    reading.expects(:read).returns(stub(value: {
+      summary: "Home contents insurance policy",
+      document_type: "contract",
+      extracted_data: { contract: { name: "Home contents", provider: "Allianz", kind: "insurance" } }
+    }))
+
+    @import.process_with_ai
+
+    assert_equal "contract", @import.reload.document_type
+    assert_equal "Allianz", @import.extracted_data.dig("contract", "provider")
+  end
+
   test "process_with_ai_later enqueues ProcessPdfJob" do
     import = PdfImport.create_from_statement!(statement: create_pdf_statement)
 

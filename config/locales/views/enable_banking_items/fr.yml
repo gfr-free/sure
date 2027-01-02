@@ -11,6 +11,7 @@ fr:
       unexpected_error: Une erreur inattendue s'est produite. Veuillez réessayer.
     callback:
       authorization_error: Échec de l'autorisation
+      authorization_error_with_reason: "Échec de l'autorisation : %{reason}"
       invalid_callback: Paramètres de rappel invalides.
       item_not_found: Connexion introuvable.
       session_failed: Impossible de terminer l'autorisation

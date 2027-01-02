@@ -9,6 +9,7 @@ de:
       unexpected_error: Ein unerwarteter Fehler ist aufgetreten. Versuch es noch einmal.
     callback:
       authorization_error: Autorisierung fehlgeschlagen
+      authorization_error_with_reason: "Autorisierung fehlgeschlagen: %{reason}"
       invalid_callback: Ungültige Callback-Parameter.
       item_not_found: Verbindung nicht gefunden.
       session_failed: Autorisierung konnte nicht abgeschlossen werden

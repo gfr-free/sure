@@ -11,6 +11,7 @@ pl:
       unexpected_error: Wystąpił nieoczekiwany błąd. Spróbuj ponownie.
     callback:
       authorization_error: Autoryzacja nie powiodła się
+      authorization_error_with_reason: "Autoryzacja nie powiodła się: %{reason}"
       invalid_callback: Nieprawidłowe parametry callback.
       item_not_found: Nie znaleziono połączenia.
       session_failed: Nie udało się zakończyć autoryzacji

@@ -14,6 +14,7 @@ zh-CN:
       unexpected_error: 发生意外错误。请重试。
     callback:
       authorization_error: 授权失败
+      authorization_error_with_reason: "授权失败：%{reason}"
       invalid_callback: 回调参数无效。
       item_not_found: 未找到连接。
       session_failed: 无法完成授权

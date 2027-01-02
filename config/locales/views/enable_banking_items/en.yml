@@ -14,6 +14,7 @@ en:
       unexpected_error: An unexpected error occurred. Please try again.
     callback:
       authorization_error: Authorization failed
+      authorization_error_with_reason: "Authorization failed: %{reason}"
       invalid_callback: Invalid callback parameters.
       item_not_found: Connection not found.
       session_failed: Unable to complete authorization

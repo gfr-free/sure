@@ -171,15 +171,23 @@ class Budget < ApplicationRecord
     # Create missing categories
     inherited_rollover = inherited_rollover_flags(categories_to_add)
 
-    categories_to_add.each do |category_id|
-      rollover_enabled, rollover_opted_out = inherited_rollover.fetch(category_id, [ false, false ])
-      budget_categories.create!(
-        category: current_categories_by_id.fetch(category_id),
-        budgeted_spending: 0,
-        currency: family.currency,
-        rollover_enabled: rollover_enabled,
-        rollover_opted_out: rollover_opted_out
-      )
+    if categories_to_add.any?
+      rows = categories_to_add.map do |category_id|
+        enabled, opted_out = inherited_rollover.fetch(category_id, [ false, false ])
+        {
+          budget_id: id,
+          category_id: category_id,
+          budgeted_spending: 0,
+          currency: family.currency,
+          rollover_enabled: enabled,
+          rollover_opted_out: opted_out
+        }
+      end
+
+      # One statement instead of a validation query plus INSERT per category.
+      # The unique index guards against a concurrent bootstrap of the same budget.
+      BudgetCategory.insert_all(rows, unique_by: :index_budget_categories_on_budget_id_and_category_id)
+      budget_categories.reset
     end
 
     # Remove old categories
@@ -327,6 +335,12 @@ class Budget < ApplicationRecord
 
   def initialized?
     budgeted_spending.present?
+  end
+
+  # Expected income is optional. A stored zero is no target either: the
+  # assistant used to write one for a budget without.
+  def expects_income?
+    !expected_income.to_d.zero?
   end
 
   # The household budget (user_id nil) is visible/editable by every family

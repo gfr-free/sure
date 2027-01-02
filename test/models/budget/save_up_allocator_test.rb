@@ -8,6 +8,8 @@ class Budget::SaveUpAllocatorTest < ActiveSupport::TestCase
     travel_to Date.new(2026, 12, 10)
     @user = users(:family_admin)
     @family = @user.family
+    # The current-month fixture can overlap the fixed rollover periods.
+    budgets(:one).destroy!
     @category = Category.create!(name: "Car insurance", family: @family, color: "#aaaaaa")
   end
 

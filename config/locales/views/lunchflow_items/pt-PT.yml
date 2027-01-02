@@ -39,9 +39,6 @@ pt-PT:
       success: Ligação Lunch Flow removida
     index:
       title: Ligações Lunch Flow
-    loading:
-      loading_message: A carregar contas Lunch Flow...
-      loading_title: A carregar
     link_accounts:
       all_already_linked:
         one: "A conta selecionada (%{names}) já está associada"

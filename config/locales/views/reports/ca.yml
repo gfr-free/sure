@@ -3,7 +3,6 @@ ca:
   reports:
     budget_performance:
       budgeted: Pressupostat
-      no_budgets: No s'ha configurat cap categoria de pressupost per aquest mes
       over_by: Superat per
       remaining: Restant
       shared: compartit
@@ -13,7 +12,6 @@ ca:
         over: Pressupost superat
         warning: Proper al límit
       suggested_daily: "%{amount} suggerits al dia per a %{days} dies restants"
-      title: Rendiment del pressupost
     empty_state:
       add_account: Afegeix compte
       add_transaction: Afegeix transacció

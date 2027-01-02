@@ -75,9 +75,6 @@ ru:
       provider_account_already_linked: Этот счёт Lunch Flow уже связан с другим счётом
       provider_account_not_found: Счёт Lunch Flow не найден
       success: Успешно связан %{account_name} с Lunch Flow
-    loading:
-      loading_message: Загрузка счетов Lunch Flow...
-      loading_title: Загрузка
     lunchflow_item:
       accounts_need_setup: Требуется настройка счетов
       delete: Удалить подключение

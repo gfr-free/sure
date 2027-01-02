@@ -37,9 +37,6 @@ nl:
         help_text: "De toegangssleutel moet een lange tekenreeks zijn die begint met letters en cijfers"
     index:
       title: Sophtron-koppelingen
-    loading:
-      loading_message: Sophtron-accounts laden...
-      loading_title: Laden
     link_accounts:
       all_already_linked:
         one: "Het geselecteerde account (%{names}) is al gekoppeld"

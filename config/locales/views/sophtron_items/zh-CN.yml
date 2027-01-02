@@ -37,9 +37,6 @@ zh-CN:
         help_text: "Access Key 应该是以字母和数字开头的长字符串"
     index:
       title: Sophtron 连接
-    loading:
-      loading_message: 正在加载 Sophtron 账户...
-      loading_title: 正在加载
     link_accounts:
       all_already_linked:
         one: 选定账户（%{names}）已关联

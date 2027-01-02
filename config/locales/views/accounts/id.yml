@@ -114,21 +114,16 @@ id:
         extra_repayments: "Pembayaran ekstra"
       activity:
         amount: Jumlah
-        balance: Saldo
         date: Tanggal
-        entries: entri
-        entry: entri
         filter: Filter
         new: Baru
         new_activity: Aktivitas baru
         new_balance: Saldo baru
-        new_trade: Transaksi efek baru
         new_transaction: Transaksi baru
         new_transfer: Transfer baru
         no_entries: Tidak ada entri ditemukan
         search:
           placeholder: Cari entri berdasarkan nama
-        search_placeholder: Cari entri berdasarkan nama
         title: Aktivitas
       chart:
         balance: Saldo

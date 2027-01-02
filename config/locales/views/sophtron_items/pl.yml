@@ -118,9 +118,6 @@ pl:
       sophtron_account_not_found: Nie znaleziono konta Sophtron
       success: Połączono %{account_name} z Sophtron
       unexpected_error: Wystąpił nieoczekiwany błąd
-    loading:
-      loading_message: Ładowanie kont Sophtron...
-      loading_title: Ładowanie
     manual_sync_complete:
       close: Zamknij
       description: Salda kont zostaną zaktualizowane w tle.

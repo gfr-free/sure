@@ -37,9 +37,6 @@ id:
         help_text: "Kunci Akses harus berupa string panjang yang dimulai dengan huruf dan angka"
     index:
       title: Koneksi Sophtron
-    loading:
-      loading_message: Memuat rekening Sophtron...
-      loading_title: Memuat
     link_accounts:
       all_already_linked:
         one: "Rekening yang dipilih (%{names}) sudah tertaut"

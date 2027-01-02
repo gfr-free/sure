@@ -43,9 +43,6 @@ uk:
       success: З'єднання Lunch Flow видалено
     index:
       title: З'єднання Lunch Flow
-    loading:
-      loading_message: Завантаження рахунків Lunch Flow...
-      loading_title: Завантаження
     link_accounts:
       all_already_linked:
         one: "Вибраний рахунок (%{names}) вже пов'язано"

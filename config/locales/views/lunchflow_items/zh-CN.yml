@@ -64,9 +64,6 @@ zh-CN:
       success: Lunch Flow 连接已移除
     index:
       title: Lunch Flow 连接
-    loading:
-      loading_message: 正在加载 Lunch Flow 账户...
-      loading_title: 正在加载
     link_accounts:
       all_already_linked:
         one: 所选账户（%{names}）已经连接

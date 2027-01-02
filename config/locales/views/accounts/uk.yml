@@ -99,23 +99,18 @@ uk:
         schedule: Графік
       activity:
         amount: "Сума"
-        balance: "Баланс"
         confirmed: "Підтверджено"
         date: "Дата"
-        entries: "записи"
-        entry: "запис"
         filter: "Фільтр"
         new: "Новий"
         new_activity: "Нова активність"
         new_balance: "Новий баланс"
-        new_trade: "Нова угода"
         new_transaction: "Нова транзакція"
         new_transfer: "Новий переказ"
         no_entries: "Записів не знайдено"
         pending: "Очікується"
         search:
           placeholder: "Шукати записи за назвою"
-        search_placeholder: "Шукати записи за назвою"
         status: "Статус"
         title: "Активність"
       chart:

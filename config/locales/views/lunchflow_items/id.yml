@@ -59,9 +59,6 @@ id:
       success: Koneksi Lunch Flow dihapus
     index:
       title: Koneksi Lunch Flow
-    loading:
-      loading_message: Memuat rekening Lunch Flow...
-      loading_title: Memuat
     link_accounts:
       all_already_linked:
         one: "Rekening yang dipilih (%{names}) sudah tertaut"

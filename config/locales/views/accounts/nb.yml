@@ -96,10 +96,7 @@ nb:
     show:
       activity:
         amount: Beløp
-        balance: Saldo
         date: Dato
-        entries: oppføringer
-        entry: oppføring
         new: Ny
         new_balance: Ny saldo
         new_transaction: Ny transaksjon
@@ -107,11 +104,9 @@ nb:
         title: Aktivitet
         filter: Filtrer
         new_activity: Ny aktivitet
-        new_trade: Ny handel
         new_transfer: Ny overføring
         search:
           placeholder: Søk i oppføringer etter navn
-        search_placeholder: Søk i oppføringer etter navn
       chart:
         balance: Saldo
         owed: Skyldig beløp

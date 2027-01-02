@@ -37,9 +37,6 @@ en:
         help_text: "The Access Key should be a long string starting with letters and numbers"
     index:
       title: Sophtron Connections
-    loading:
-      loading_message: Loading Sophtron accounts...
-      loading_title: Loading
     link_accounts:
       all_already_linked:
         one: "The selected account (%{names}) is already linked"

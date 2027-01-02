@@ -28,6 +28,8 @@ export default class extends Controller {
     const html = this.rowTemplateTarget.innerHTML.replaceAll("ROW_IDX_PLACEHOLDER", this.nextRowIndex++)
     this.rowsContainerTarget.insertAdjacentHTML("beforeend", html)
     this.updateRemaining()
+    const nameInput = this.nameInputTargets.at(-1)
+    requestAnimationFrame(() => nameInput.focus())
   }
 
   // Name suggestions load asynchronously and can update a row's hidden name field after the

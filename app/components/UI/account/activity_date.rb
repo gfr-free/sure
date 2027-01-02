@@ -1,7 +1,7 @@
 class UI::Account::ActivityDate < ApplicationComponent
   attr_reader :account, :data, :compact, :group_by_date, :filtered
 
-  delegate :date, :entries, :balance, :projected_balance_money, :transfers, :split_parents, to: :data
+  delegate :date, :entries, :balance, :projected_balance_money, :transfers, :split_parents, :rates, to: :data
 
   def initialize(account:, data:, compact: false, group_by_date: true, filtered: false)
     @account = account
@@ -42,6 +42,10 @@ class UI::Account::ActivityDate < ApplicationComponent
 
   def projected?
     balance.nil? && projected_balance_money.present?
+  end
+
+  def family_currency_balance_money
+    rates&.convert(end_balance_money, date: date)
   end
 
   def broadcast_refresh!

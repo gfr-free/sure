@@ -1919,6 +1919,8 @@ class Family::DataImporter
         )
       end
 
+      condition.imported = true
+
       # Handle nested sub_conditions for compound conditions
       (condition_data["sub_conditions"] || []).each do |sub_condition_data|
         build_rule_condition(rule, sub_condition_data, parent: condition)

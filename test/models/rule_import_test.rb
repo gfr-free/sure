@@ -137,6 +137,21 @@ class RuleImportTest < ActiveSupport::TestCase
     assert_equal "target", sub_condition_2.value
   end
 
+  test "imports an amount condition with a negative value as it was exported" do
+    csv = <<~CSV
+      name,resource_type,active,effective_date,conditions,actions
+      "Legacy amount rule","transaction",true,,"[{\"condition_type\":\"compound\",\"operator\":\"and\",\"sub_conditions\":[{\"condition_type\":\"transaction_amount\",\"operator\":\">\",\"value\":\"-50\"}]},{\"condition_type\":\"transaction_amount\",\"operator\":\"<\",\"value\":\"-10\"}]","[{\"action_type\":\"set_transaction_category\",\"value\":\"Groceries\"}]"
+    CSV
+
+    import = @family.imports.create!(type: "RuleImport", raw_file_str: csv, col_sep: ",")
+    import.generate_rows_from_csv
+    import.send(:import!)
+
+    rule = Rule.find_by!(family: @family, name: "Legacy amount rule")
+    assert_equal "-10", rule.conditions.find_by!(condition_type: "transaction_amount").value
+    assert_equal "-50", rule.conditions.find_by!(condition_type: "compound").sub_conditions.first.value
+  end
+
   test "creates missing categories when importing actions" do
     csv = <<~CSV
       name,resource_type,active,effective_date,conditions,actions

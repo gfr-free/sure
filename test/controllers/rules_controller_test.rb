@@ -125,6 +125,25 @@ class RulesControllerTest < ActionDispatch::IntegrationTest
     assert_redirected_to confirm_rule_url(rule, reload_on_close: true)
   end
 
+  test "rejects a negative amount condition and shows why" do
+    assert_no_difference -> { Rule.count } do
+      post rules_url, params: {
+        rule: {
+          resource_type: "transaction",
+          conditions_attributes: {
+            "0" => { condition_type: "transaction_amount", operator: ">", value: "-50" }
+          },
+          actions_attributes: {
+            "0" => { action_type: "set_transaction_category", value: categories(:food_and_drink).id }
+          }
+        }
+      }
+    end
+
+    assert_response :unprocessable_entity
+    assert_includes response.body, "must be zero or more"
+  end
+
   test "creating an email rule through the form records its current matches as the baseline" do
     account = @user.family.accounts.create!(name: "Baseline", balance: 1000, currency: "USD", accountable: Depository.new)
     match = account.entries.create!(

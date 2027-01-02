@@ -36,6 +36,7 @@ es:
               regex_too_complex: es demasiado compleja para ejecutarla con seguridad
               regex_too_long: es demasiado larga (el máximo es de %{count} caracteres)
               regex_backreference: no puede usar referencias inversas (\1 a \9)
+              negative_amount: "debe ser cero o mayor, porque las condiciones de importe comparan los importes sin su signo. Usa la condición «%{type_label}» para distinguir ingresos de gastos"
   rule:
     actions:
       set_transaction_merchant:

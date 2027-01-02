@@ -33,6 +33,7 @@ fr:
           attributes:
             value:
               regex_backreference: ne peut pas utiliser de références arrière (\1 à \9)
+              negative_amount: "doit être supérieur ou égal à zéro, car les conditions de montant comparent les montants sans leur signe. Utilisez la condition « %{type_label} » pour distinguer revenus et dépenses"
               regex_invalid: n'est pas une expression régulière valide
               regex_too_complex: est trop complexe pour être exécutée en toute sécurité
               regex_too_long: est trop longue (%{count} caractères maximum)

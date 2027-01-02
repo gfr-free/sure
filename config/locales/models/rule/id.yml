@@ -37,6 +37,7 @@ id:
               regex_too_complex: "terlalu rumit untuk dijalankan dengan aman"
               regex_too_long: "terlalu panjang (maksimum %{count} karakter)"
               regex_backreference: "tidak boleh menggunakan referensi balik (\\1 hingga \\9)"
+              negative_amount: "harus nol atau lebih, karena kondisi jumlah membandingkan jumlah tanpa tandanya. Gunakan kondisi \"%{type_label}\" untuk membedakan pemasukan dari pengeluaran"
   rule:
     actions:
       set_transaction_merchant:

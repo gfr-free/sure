@@ -31,6 +31,7 @@ nl:
               regex_too_complex: "is te complex om veilig uit te voeren"
               regex_too_long: "is te lang (maximaal %{count} tekens)"
               regex_backreference: "kan geen terugverwijzingen gebruiken (\\1 t/m \\9)"
+              negative_amount: "moet nul of meer zijn, omdat bedragvoorwaarden bedragen zonder teken vergelijken. Gebruik de voorwaarde \"%{type_label}\" om inkomsten van uitgaven te onderscheiden"
   rule:
     conditions:
       unsupported_label: "Niet ondersteund (%{type})"

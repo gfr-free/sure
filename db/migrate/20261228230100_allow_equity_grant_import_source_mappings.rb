@@ -13,6 +13,8 @@ class AllowEquityGrantImportSourceMappings < ActiveRecord::Migration[8.1]
 
   private
     def allow_types(types)
+      # An earlier migration may already have enabled custom subtypes.
+      types = types + %w[CustomAccountSubtype] if table_exists?(:custom_account_subtypes)
       %w[source_type target_type].each do |column|
         name = "chk_import_source_mappings_#{column}"
         remove_check_constraint :import_source_mappings, name: name

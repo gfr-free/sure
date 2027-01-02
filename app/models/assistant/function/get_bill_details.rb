@@ -19,8 +19,8 @@ class Assistant::Function::GetBillDetails < Assistant::Function
         average_paid, lowest_paid and highest_paid use confirmed payment totals per paid
         occurrence. annualized_cost projects that average over a year, while
         annualized_declared uses the bill's declared amount and cadence.
-        paid_this_year sums all confirmed payments dated on or after January 1 of the
-        current year, including partial payments on open occurrences.
+        paid_this_year sums all confirmed payments dated on or after paid_this_year_since,
+        the start of the family’s fiscal year, including partial payments on open occurrences.
 
         history is capped at the last #{HISTORY_LIMIT} settled cycles and price_changes at
         #{PRICE_CHANGE_LOOKBACK_MONTHS} months. history_window and price_change_window report
@@ -104,11 +104,7 @@ class Assistant::Function::GetBillDetails < Assistant::Function
 
       return nil if paid_amounts.empty?
 
-      ytd = RecurringAllocation.confirmed
-                               .joins(:recurring_occurrence)
-                               .where(recurring_occurrences: { recurring_transaction_id: series.id })
-                               .where("recurring_allocations.paid_on >= ?", Date.current.beginning_of_year)
-                               .sum(:allocated_amount)
+      ytd = series.paid_this_year_amount
 
       average = paid_amounts.sum / paid_amounts.size
 
@@ -126,7 +122,8 @@ class Assistant::Function::GetBillDetails < Assistant::Function
         # keeps its name and starts meaning what the block always promised.
         annualized_cost: Money.new(average * series.schedule.occurrences_per_year, series.currency).format,
         annualized_declared: (series.monthly_equivalent_amount * 12).abs.format,
-        paid_this_year: Money.new(ytd, series.currency).format
+        paid_this_year: Money.new(ytd, series.currency).format,
+        paid_this_year_since: family.fiscal_year_start_for(Date.current).iso8601
       }
     end
 

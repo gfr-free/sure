@@ -45,9 +45,9 @@ module ProdWarmup
   end
 
   def self.run
-    user = User.order(last_login_at: :desc, created_at: :asc).first
+    user = User.where(active: true).order(User.arel_table[:last_login_at].desc.nulls_last, :created_at, :id).first
     unless user
-      Rails.logger.info("prod-warmup: no user yet, nothing to warm")
+      Rails.logger.info("prod-warmup: no active user, nothing to warm")
       return
     end
 
@@ -85,5 +85,6 @@ Rails.application.config.to_prepare do
 end
 
 Rails.application.config.after_initialize do
-  ProdWarmup.start if ProdWarmup.enabled?
+  # Clustered Puma preloads the application in the master before forking.
+  ProdWarmup.start if ProdWarmup.enabled? && ENV.fetch("WEB_CONCURRENCY", "0").to_i.zero?
 end

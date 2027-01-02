@@ -14,7 +14,6 @@ ro:
       date_range:
         from: De la
         to: Până la
-      showing_period: "Se afișează date de la %{start} până la %{end}"
     summary:
       total_income: Venit total
       total_expenses: Cheltuieli totale
@@ -63,17 +62,8 @@ ro:
       avg_monthly_expenses: Cheltuieli medii lunare
       avg_monthly_savings: Economii medii lunare
       no_data: Nu există date de tendință disponibile
-      spending_patterns: Modele de cheltuieli
-      weekday_spending: Cheltuieli în timpul săptămânii
-      weekend_spending: Cheltuieli în weekend
       total: Total
-      avg_per_transaction: Medie per tranzacție
       transactions: Tranzacții
-      insight_title: Perspectivă
-      insight_higher_weekend: "Cheltuiți cu %{percent}% mai mult per tranzacție în weekend decât în timpul săptămânii"
-      insight_higher_weekday: "Cheltuiți cu %{percent}% mai mult per tranzacție în timpul săptămânii decât în weekend"
-      insight_similar: "Cheltuielile dumneavoastră per tranzacție sunt similare în timpul săptămânii și în weekend"
-      no_spending_data: Nu există date de cheltuieli disponibile pentru această perioadă
     empty_state:
       title: Nu există date disponibile
       description: Începeți să vă urmăriți finanțele adăugând tranzacții sau conectând conturile pentru a vedea rapoarte complete
@@ -97,9 +87,6 @@ ro:
         clear: Șterge filtre
       sort:
         label: Sortează după
-        date_desc: Dată (cea mai nouă)
-        amount_desc: Sumă (mare la mică)
-        amount_asc: Sumă (mică la mare)
       export:
         label: Exportă
         csv: CSV

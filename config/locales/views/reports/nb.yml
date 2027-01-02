@@ -17,7 +17,6 @@ nb:
       date_range:
         from: Fra
         to: Til
-      showing_period: Viser data fra %{start} til %{end}
       previous_period: Forrige periode
       next_period: Neste periode
       today: I dag
@@ -84,17 +83,8 @@ nb:
       avg_monthly_expenses: Snitt månedlige utgifter
       avg_monthly_savings: Snitt månedlig sparing
       no_data: Ingen trenddata tilgjengelig
-      spending_patterns: Forbruksmønstre
-      weekday_spending: Forbruk på hverdager
-      weekend_spending: Forbruk i helger
       total: Totalt
-      avg_per_transaction: Snitt per transaksjon
       transactions: Transaksjoner
-      insight_title: Innsikt
-      insight_higher_weekend: Du bruker %{percent} % mer per transaksjon i helgene enn på hverdager
-      insight_higher_weekday: Du bruker %{percent} % mer per transaksjon på hverdager enn i helgene
-      insight_similar: Forbruket ditt per transaksjon er omtrent det samme på hverdager og i helger
-      no_spending_data: Ingen forbruksdata tilgjengelig for denne perioden
       category_trend:
         title: "Kategoritrender"
         subtitle: "Månedlige eller årlige summer for de valgte kategoriene, fratrukket refusjoner."
@@ -137,9 +127,6 @@ nb:
         clear: Fjern filtre
       sort:
         label: Sorter etter
-        date_desc: Dato (nyeste)
-        amount_desc: Beløp (høyest til lavest)
-        amount_asc: Beløp (lavest til høyest)
       export:
         label: Eksporter
         csv: CSV

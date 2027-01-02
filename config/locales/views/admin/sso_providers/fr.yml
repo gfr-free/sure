@@ -16,10 +16,8 @@ fr:
         advanced_title: Paramètres OIDC avancés
         basic_information: Informations de base
         cancel: Annuler
-        client_id_help: ID client OAuth de votre fournisseur d'identité
         client_id_label: ID Client
         client_id_placeholder: votre-id-client
-        client_secret_help: Secret client OAuth (chiffré en base de données)
         client_secret_help_existing: " - laisser vide pour conserver l'existant"
         client_secret_label: Secret Client
         client_secret_placeholder_existing: "••••••••••••••••"
@@ -73,7 +71,6 @@ fr:
         provisioning_title: Provisionnement des utilisateurs
         redirect_uri_help: URL de callback à configurer chez votre fournisseur d'identité
         redirect_uri_label: URI de redirection
-        redirect_uri_placeholder: https://votredomaine.com/auth/openid_connect/callback
         role_admin: Administrateur
         role_guest: Invité
         role_mapping_help: Mappez les groupes/claims IdP aux rôles de l'application. Les utilisateurs se voient attribuer le rôle correspondant le plus élevé. Laisser vide pour utiliser le rôle par défaut ci-dessus.
@@ -87,7 +84,6 @@ fr:
         scopes_label: Scopes personnalisés
         strategy_github: GitHub
         strategy_google_oauth2: Google OAuth2
-        strategy_help: La stratégie d'authentification à utiliser
         strategy_label: Stratégie
         strategy_openid_connect: Connexion OpenID
         strategy_saml: SAML2.0

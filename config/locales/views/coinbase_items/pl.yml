@@ -18,11 +18,6 @@ pl:
       delete: Usuń
       deletion_in_progress: Usuwanie...
       import_wallets_menu: Importuj portfele
-      more_wallets_available:
-        few: Jeszcze %{count} portfele do zaimportowania
-        many: Jeszcze %{count} portfeli do zaimportowania
-        one: Jeszcze %{count} portfel do zaimportowania
-        other: Jeszcze %{count} portfeli do zaimportowania
       no_accounts_message: Twoje portfele Coinbase pojawią się tutaj po synchronizacji.
       no_accounts_title: Nie znaleziono kont
       provider_name: Coinbase

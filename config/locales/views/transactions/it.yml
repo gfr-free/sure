@@ -154,9 +154,7 @@ it:
       failure: Impossibile ignorare il suggerimento di duplicato
     pending_duplicate_merge:
       possible_duplicate: Duplicato?
-      possible_duplicate_short: Dup?
       review_recommended: Da rivedere
-      review_recommended_short: Rev
       confirm_title: "Unisci con la transazione registrata (%{posted_amount})"
       reject_title: Mantieni come transazioni separate
     summary:
@@ -224,7 +222,6 @@ it:
       drag_drop_subtitle: Carica transazioni direttamente
       transaction: transazione
       transactions: transazioni
-    toggle_recurring_section: Mostra/nascondi transazioni ricorrenti in arrivo
     search:
       filters:
         account: Conto
@@ -337,7 +334,6 @@ it:
       failed_upload: "Impossibile caricare l'allegato: %{error}"
       no_files_selected: "Nessun file selezionato per il caricamento"
       attachment_deleted: "Allegato eliminato con successo"
-      failed_delete: "Impossibile eliminare l'allegato: %{error}"
       upload_failed: "Impossibile caricare l'allegato. Riprova o contatta il supporto."
       delete_failed: "Impossibile eliminare l'allegato. Riprova o contatta il supporto."
       upload: "Carica"

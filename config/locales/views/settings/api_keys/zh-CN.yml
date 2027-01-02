@@ -65,11 +65,6 @@ zh-CN:
         scope_read_only_description: 查看您的账户、交易和余额
         scope_read_write: 读写
         scope_read_write_description: 查看您的数据并创建新交易
-        scope_details:
-          read_accounts: 查看账户信息、余额和账户级数据
-          read_transactions: 查看交易数据、分类和交易详情
-          read_balances: 查看历史余额数据和账户价值趋势
-          write_transactions: 创建和更新交易记录（即将推出）
         security_warning_title: 安全警告
         security_warning_body: 您的 API 密钥在创建后只会显示一次。请务必复制并安全保存。任何持有此密钥的人都可以根据您选择的权限访问您的数据。
         security_warning: 您的 API 密钥在创建后只会显示一次。请安全保存，切勿公开共享。如果丢失，您需要创建新的密钥。

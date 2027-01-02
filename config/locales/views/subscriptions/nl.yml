@@ -1,7 +1,6 @@
 ---
 nl:
   subscriptions:
-    self_hosted_alert: "%{product_name} is niet beschikbaar in zelfgehoste modus."
     upgrade:
       already_contributing: "U draagt al bij. Hartelijk dank!"
       page_title: "Upgraden"

@@ -52,9 +52,6 @@ en:
       setup_description: Select which Coinbase wallets you want to track.
       setup_action: Import Wallets
       import_wallets_menu: Import Wallets
-      more_wallets_available:
-        one: "%{count} more wallet available to import"
-        other: "%{count} more wallets available to import"
     select_existing_account:
       title: Link Coinbase Account
       no_accounts_found: No Coinbase accounts found.

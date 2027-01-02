@@ -90,11 +90,6 @@ nl:
         scope_read_only_description: "Uw accounts, transacties en saldi bekijken"
         scope_read_write: "Lezen/schrijven"
         scope_read_write_description: "Uw gegevens bekijken en nieuwe transacties aanmaken"
-        scope_details:
-          read_accounts: "Accountinformatie, saldo's en accountgegevens bekijken"
-          read_transactions: "Transactiegegevens, categorieën en transactiedetails bekijken"
-          read_balances: "Historische saldogegevens en accountwaardetrends bekijken"
-          write_transactions: "Transactierecords aanmaken en bijwerken (binnenkort beschikbaar)"
         security_warning_title: "Belangrijke beveiligingsmelding"
         security_warning_body: "Uw API-sleutel wordt na het aanmaken maar één keer getoond. Kopieer hem en bewaar hem veilig. Iedereen met toegang tot deze sleutel heeft toegang tot uw gegevens volgens de rechten die u kiest."
         security_warning: "Uw API-sleutel wordt slechts één keer getoond na aanmaak. Bewaar deze veilig en deel deze nooit publiekelijk. Als u deze verliest, moet u een nieuwe aanmaken."

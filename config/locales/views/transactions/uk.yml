@@ -166,9 +166,7 @@ uk:
       failure: Не вдалося відхилити пропозицію про дублікат
     pending_duplicate_merge:
       possible_duplicate: Дублікат?
-      possible_duplicate_short: Дубл.?
       review_recommended: Перевірка
-      review_recommended_short: Перев.
       confirm_title: "Об'єднати з проведеною транзакцією (%{posted_amount})"
       reject_title: Зберегти як окремі транзакції
     summary:
@@ -244,7 +242,6 @@ uk:
       drag_drop_subtitle: Завантажуйте транзакції безпосередньо
       transaction: транзакція
       transactions: транзакції
-    toggle_recurring_section: Переключити майбутні повторювані транзакції
     search:
       filters:
         account: Рахунок
@@ -357,7 +354,6 @@ uk:
       failed_upload: "Не вдалося завантажити вкладення: %{error}"
       no_files_selected: "Не вибрано файлів для завантаження"
       attachment_deleted: "Вкладення успішно видалено"
-      failed_delete: "Не вдалося видалити вкладення: %{error}"
       upload_failed: "Не вдалося завантажити вкладення. Спробуйте ще раз або зверніться до служби підтримки."
       delete_failed: "Не вдалося видалити вкладення. Спробуйте ще раз або зверніться до служби підтримки."
       upload: "Завантажити"

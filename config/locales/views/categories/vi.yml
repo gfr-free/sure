@@ -27,8 +27,6 @@ vi:
     index:
       bootstrap: Dùng mặc định (khuyến nghị)
       categories: Danh mục
-      categories_expenses: Danh mục chi tiêu
-      categories_incomes: Danh mục thu nhập
       delete_all: Xóa tất cả
       empty: Không tìm thấy danh mục
       new: Danh mục mới

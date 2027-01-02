@@ -55,13 +55,6 @@ ca:
         permissions_help: 'Selecciona els permisos que ha de tenir aquesta clau API:'
         permissions_label: Permisos
         save_api_key: Desa la clau API
-        scope_details:
-          read_accounts: Veure informació del compte, saldos i dades a nivell de compte
-          read_balances: Veure dades històriques de saldos i tendències de valor del
-            compte
-          read_transactions: Veure dades de transaccions, categories i detalls de
-            transaccions
-          write_transactions: Crear i actualitzar registres de transaccions (properament)
         scope_read_only: Només lectura
         scope_read_only_description: Veure els teus comptes, transaccions i saldos
         scope_read_write: Lectura/Escriptura

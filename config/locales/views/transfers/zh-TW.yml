@@ -14,7 +14,6 @@ zh-TW:
       incoming_fee: 轉入手續費
       date: 日期
       destination_amount: 目標金額
-      destination_amount_display: 目標金額：%{amount}
       exchange_rate_display: 匯率：%{rate}
       expense: 支出
       from: 從

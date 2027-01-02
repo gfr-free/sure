@@ -21,7 +21,6 @@ ru:
       cannot_exceed: К одной операции можно прикрепить не более %{count} файлов
       delete_failed: Не удалось удалить вложение. Пожалуйста, попробуйте снова или
         свяжитесь с поддержкой.
-      failed_delete: 'Не удалось удалить вложение: %{error}'
       failed_upload: 'Не удалось загрузить вложение: %{error}'
       files:
         few: Файлы (%{count})
@@ -227,10 +226,8 @@ ru:
     pending_duplicate_merge:
       confirm_title: Объединить с проведенной операцией (%{posted_amount})
       possible_duplicate: Дубликат?
-      possible_duplicate_short: Дубль?
       reject_title: Оставить как отдельные операции
       review_recommended: Проверка
-      review_recommended_short: Пров
     potential_duplicate_description: Эта ожидающая операция может быть такой же, как
       и проведенная ниже. Если это так, объедините их, чтобы избежать двойного учета.
     potential_duplicate_title: Обнаружен возможный дубликат
@@ -372,7 +369,6 @@ ru:
       inflow: Поступления
       outflow: Отток
       total_transactions: Всего операций
-    toggle_recurring_section: Переключить предстоящие регулярные операции
     transaction:
       activity_type_tooltip: Тип инвестиционной активности
       linked_with_provider: Связано с %{provider}

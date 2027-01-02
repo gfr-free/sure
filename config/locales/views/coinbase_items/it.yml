@@ -48,9 +48,6 @@ it:
       setup_description: Seleziona quali portafogli Coinbase vuoi tracciare.
       setup_action: Importa portafogli
       import_wallets_menu: Importa portafogli
-      more_wallets_available:
-        one: "%{count} altro portafoglio disponibile da importare"
-        other: "%{count} altri portafogli disponibili da importare"
     select_existing_account:
       title: Collega conto Coinbase
       no_accounts_found: Nessun conto Coinbase trovato.

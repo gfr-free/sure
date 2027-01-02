@@ -25,8 +25,6 @@ de:
     index:
       bootstrap: Standard verwenden (empfohlen)
       categories: Kategorien
-      categories_expenses: Ausgabenkategorien
-      categories_incomes: Einnahmekategorien
       empty: Keine Kategorien gefunden
       new: Neue Kategorie
       delete_all: Alle löschen

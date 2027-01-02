@@ -18,12 +18,7 @@ it:
     update:
       success: Connessione Sophtron aggiornata con successo! I tuoi conti vengono riconnessi.
       errors:
-        blank_user_id: Inserisci un ID utente Sophtron.
-        invalid_user_id: ID utente non valido. Verifica di aver copiato l'ID utente completo da Sophtron.
-        user_id_compromised: L'ID utente potrebbe essere compromesso, scaduto o già utilizzato. Creane uno nuovo.
-        blank_access_key: Inserisci una chiave di accesso Sophtron.
         invalid_access_key: Chiave di accesso non valida. Verifica di aver copiato la chiave di accesso completa da Sophtron.
-        access_key_compromised: La chiave di accesso potrebbe essere compromessa, scaduta o già utilizzata. Creane una nuova.
         update_failed: "Aggiornamento connessione fallito: %{message}"
         unexpected: Si è verificato un errore imprevisto. Riprova o contatta il supporto.
     edit:

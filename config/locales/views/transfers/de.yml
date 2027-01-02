@@ -21,7 +21,6 @@ de:
       transfer: Überweisung
       bank_charges: Bankgebühren
       destination_amount: Betrag beim Empfänger
-      destination_amount_display: 'Betrag beim Empfänger: %{amount}'
       exchange_rate_display: 'Wechselkurs: %{rate}'
       incoming_fee: Gebühr für den Eingang
       outgoing_fee: Gebühr für den Ausgang

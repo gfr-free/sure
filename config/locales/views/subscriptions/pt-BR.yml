@@ -1,7 +1,6 @@
 ---
 pt-BR:
   subscriptions:
-    self_hosted_alert: "%{product_name} não está disponível no modo self-hosted."
     upgrade:
       already_contributing: Você já está contribuindo. Obrigado!
       page_title: Fazer upgrade

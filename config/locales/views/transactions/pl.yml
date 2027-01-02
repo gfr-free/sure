@@ -21,7 +21,6 @@ pl:
       cannot_exceed: Nie można przekroczyć %{count} załączników na transakcję
       delete_failed: Nie udało się usunąć załącznika. Spróbuj ponownie lub skontaktuj
         się ze wsparciem.
-      failed_delete: 'Nie udało się usunąć załącznika: %{error}'
       failed_upload: 'Nie udało się przesłać załącznika: %{error}'
       files:
         few: Pliki (%{count})
@@ -227,10 +226,8 @@ pl:
     pending_duplicate_merge:
       confirm_title: Połącz z zaksięgowaną transakcją (%{posted_amount})
       possible_duplicate: Duplikat?
-      possible_duplicate_short: Dupl.?
       reject_title: Zachowaj jako oddzielne transakcje
       review_recommended: Sprawdź
-      review_recommended_short: Weryf.
     potential_duplicate_description: Ta oczekująca transakcja może być tą samą transakcją
       co zaksięgowana transakcja poniżej. Jeśli tak, połącz je, aby uniknąć podwójnego
       liczenia.
@@ -376,7 +373,6 @@ pl:
       inflow: Wpływy
       outflow: Wypływy
       total_transactions: Łącznie transakcji
-    toggle_recurring_section: Przełącz nadchodzące transakcje cykliczne
     transaction:
       activity_type_tooltip: Typ aktywności inwestycyjnej
       linked_with_provider: Połączono z %{provider}

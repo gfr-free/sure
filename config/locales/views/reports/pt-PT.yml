@@ -15,7 +15,6 @@ pt-PT:
       date_range:
         from: De
         to: Até
-      showing_period: "A mostrar dados de %{start} a %{end}"
       previous_period: "Período anterior"
       next_period: "Período seguinte"
       today: "Hoje"
@@ -67,17 +66,8 @@ pt-PT:
       avg_monthly_expenses: Despesa Mensal Média
       avg_monthly_savings: Poupança Mensal Média
       no_data: Sem dados de tendências disponíveis
-      spending_patterns: Padrões de Gastos
-      weekday_spending: Gastos em Dias Úteis
-      weekend_spending: Gastos ao Fim de Semana
       total: Total
-      avg_per_transaction: Média por transação
       transactions: Transações
-      insight_title: Informação
-      insight_higher_weekend: "Gasta mais %{percent}% por transação aos fins de semana do que nos dias úteis"
-      insight_higher_weekday: "Gasta mais %{percent}% por transação nos dias úteis do que aos fins de semana"
-      insight_similar: "Os seus gastos por transação são semelhantes nos dias úteis e aos fins de semana"
-      no_spending_data: Sem dados de gastos disponíveis para este período
     empty_state:
       title: Sem Dados Disponíveis
       description: Comece a monitorizar as suas finanças adicionando transações ou ligando as suas contas para ver relatórios abrangentes
@@ -101,9 +91,6 @@ pt-PT:
         clear: Limpar Filtros
       sort:
         label: Ordenar por
-        date_desc: Data (mais recente)
-        amount_desc: Montante (maior para menor)
-        amount_asc: Montante (menor para maior)
       export:
         label: Exportar
         csv: CSV

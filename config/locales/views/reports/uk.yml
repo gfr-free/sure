@@ -14,7 +14,6 @@ uk:
       date_range:
         from: З
         to: По
-      showing_period: "Показано дані з %{start} по %{end}"
       previous_period: "Попередній період"
       next_period: "Наступний період"
       today: "Сьогодні"
@@ -66,17 +65,8 @@ uk:
       avg_monthly_expenses: Сер. щомісячні витрати
       avg_monthly_savings: Сер. щомісячні заощадження
       no_data: Немає даних про тенденції
-      spending_patterns: Схеми витрат
-      weekday_spending: Витрати в будні
-      weekend_spending: Витрати у вихідні
       total: Усього
-      avg_per_transaction: Сер. за транзакцію
       transactions: Транзакції
-      insight_title: Аналітика
-      insight_higher_weekend: "Ви витрачаєте на %{percent}% більше за транзакцію у вихідні, ніж у будні"
-      insight_higher_weekday: "Ви витрачаєте на %{percent}% більше за транзакцію в будні, ніж у вихідні"
-      insight_similar: "Ваші витрати за транзакцію схожі в будні та у вихідні"
-      no_spending_data: Немає даних про витрати за цей період
     empty_state:
       title: Немає доступних даних
       description: Почніть відстежувати свої фінанси, додаючи транзакції або підключаючи свої рахунки, щоб бачити комплексні звіти
@@ -100,9 +90,6 @@ uk:
         clear: Очистити фільтри
       sort:
         label: Сортувати за
-        date_desc: Дата (найновіші)
-        amount_desc: Сума (від більшої до меншої)
-        amount_asc: Сума (від меншої до більшої)
       export:
         label: Експорт
         csv: CSV

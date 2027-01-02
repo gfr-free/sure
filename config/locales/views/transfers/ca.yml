@@ -12,7 +12,6 @@ ca:
       amount: Import
       date: Data
       destination_amount: Import rebut
-      destination_amount_display: 'Import rebut: %{amount}'
       exchange_rate_display: 'Tipus de canvi: %{rate}'
       expense: Despesa
       from: Des de

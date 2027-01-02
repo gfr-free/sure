@@ -17,9 +17,6 @@ ca:
       delete: Elimina
       deletion_in_progress: Eliminant...
       import_wallets_menu: Importa carteres
-      more_wallets_available:
-        one: "%{count} cartera més disponible per importar"
-        other: "%{count} carteres més disponibles per importar"
       no_accounts_message: Les teves carteres de Coinbase apareixeran aquí després
         de sincronitzar.
       no_accounts_title: No s'han trobat comptes

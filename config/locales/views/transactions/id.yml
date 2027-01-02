@@ -205,9 +205,7 @@ id:
       failure: Tidak dapat mengabaikan saran duplikat
     pending_duplicate_merge:
       possible_duplicate: Duplikat?
-      possible_duplicate_short: Dup?
       review_recommended: Tinjau
-      review_recommended_short: Tinjau
       confirm_title: "Gabungkan dengan transaksi terposting (%{posted_amount})"
       reject_title: Simpan sebagai transaksi terpisah
     summary:
@@ -278,7 +276,6 @@ id:
       drag_drop_subtitle: Unggah transaksi secara langsung
       transaction: transaksi
       transactions: transaksi
-    toggle_recurring_section: Alihkan transaksi berulang mendatang
     search:
       filters:
         balance_updates: Saldo
@@ -417,7 +414,6 @@ id:
       failed_upload: "Gagal mengunggah lampiran: %{error}"
       no_files_selected: "Tidak ada file yang dipilih untuk diunggah"
       attachment_deleted: "Lampiran berhasil dihapus"
-      failed_delete: "Gagal menghapus lampiran: %{error}"
       upload_failed: "Gagal mengunggah lampiran. Silakan coba lagi atau hubungi dukungan."
       delete_failed: "Gagal menghapus lampiran. Silakan coba lagi atau hubungi dukungan."
       upload: "Unggah"

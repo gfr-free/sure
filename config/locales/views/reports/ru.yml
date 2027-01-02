@@ -57,7 +57,6 @@ ru:
       previous_period: Предыдущий период
       previous_year: Предыдущий год
       print_report: Печать отчёта
-      showing_period: Показаны данные с %{start} по %{end}
       subtitle: Полный анализ вашего финансового состояния
       title: Отчёты
       today: Сегодня
@@ -203,9 +202,6 @@ ru:
           one: Показана %{count} запись
           other: Показано %{count} записи
       sort:
-        amount_asc: Сумма (по возрастанию)
-        amount_desc: Сумма (по убыванию)
-        date_desc: Дата (сначала новые)
         label: Сортировать по
       table:
         amount: Сумма
@@ -225,25 +221,14 @@ ru:
       avg_monthly_expenses: Средние ежемесячные расходы
       avg_monthly_income: Средний ежемесячный доход
       avg_monthly_savings: Средние ежемесячные сбережения
-      avg_per_transaction: Среднее за операцию
       current: текущий
       expenses: Расходы
       income: Доход
-      insight_higher_weekday: Вы тратите на %{percent}% больше за операцию в будни,
-        чем в выходные
-      insight_higher_weekend: Вы тратите на %{percent}% больше за операцию в выходные,
-        чем в будни
-      insight_similar: Ваши расходы за операцию схожи в будни и выходные
-      insight_title: Анализ
       month: Месяц
       monthly_breakdown: Ежемесячная разбивка
       net: Чистый
       no_data: Нет данных о трендах
-      no_spending_data: Нет данных о расходах за этот период
       savings_rate: Норма сбережений
-      spending_patterns: Модели расходов
       title: Тренды и анализ
       total: Итого
       transactions: Операции
-      weekday_spending: Расходы в будни
-      weekend_spending: Расходы в выходные

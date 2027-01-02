@@ -15,7 +15,6 @@ pt-BR:
       incoming_fee: Tarifa de recebimento da transferência
       date: Data
       destination_amount: Valor recebido no destino
-      destination_amount_display: "Valor recebido no destino: %{amount}"
       exchange_rate_display: "Taxa de câmbio: %{rate}"
       expense: Despesa
       from: De

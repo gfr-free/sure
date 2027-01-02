@@ -110,8 +110,6 @@ nl:
         next: "Volgende"
         previous: "Vorige"
       method_selector:
-        connected_entry: "Account koppelen"
-        connected_entry_eu: "EU-account koppelen"
         link_with_provider: "Koppel met %{provider}"
         lunchflow_entry: "Lunch Flow-account koppelen"
         manual_entry: "Accountsaldo invoeren"

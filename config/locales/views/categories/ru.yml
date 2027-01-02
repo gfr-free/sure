@@ -27,8 +27,6 @@ ru:
     index:
       bootstrap: Использовать стандартные (рекомендуется)
       categories: Категории
-      categories_expenses: Категории расходов
-      categories_incomes: Категории доходов
       delete_all: Удалить все
       empty: Категории не найдены
       merge: Объединить категории

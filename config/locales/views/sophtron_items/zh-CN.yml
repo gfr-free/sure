@@ -18,12 +18,7 @@ zh-CN:
     update:
       success: Sophtron 连接更新成功！您的账户正在重新连接。
       errors:
-        blank_user_id: 请输入 Sophtron User ID。
-        invalid_user_id: 无效的 User ID。请检查您是否从 Sophtron 复制了完整的 User ID。
-        user_id_compromised: 该 User ID 可能已泄露、过期或已使用。请创建一个新的。
-        blank_access_key: 请输入 Sophtron Access Key。
         invalid_access_key: 无效的 Access Key。请检查您是否从 Sophtron 复制了完整的 Access Key。
-        access_key_compromised: 该 Access Key 可能已泄露、过期或已使用。请创建一个新的。
         update_failed: "更新连接失败：%{message}"
         unexpected: 发生意外错误。请重试或联系支持。
     edit:

@@ -5,7 +5,6 @@ tr:
       trial_already_used: Zaten bir deneme süresi başlatmış veya tamamlamışsınız.
         Devam etmek için yükseltme yapın.
       welcome: Sure'a hoş geldiniz!
-    self_hosted_alert: "%{product_name} kendi sunucunda barındırılan modda kullanılamaz."
     success:
       contribution_failed: Katkınız işlenirken bir sorun oluştu. Lütfen tekrar deneyin.
       welcome_with_contribution: Sure'a hoş geldiniz! Katkınız için teşekkür ederiz.

@@ -27,7 +27,6 @@ de:
       date_range:
         from: Von
         to: Bis
-      showing_period: "Zeitraum: %{start} bis %{end}"
       shortcut_hint: "%{action} (%{key})"
       next_decade: Nächstes Jahrzehnt
       next_period: Nächster Zeitraum
@@ -99,17 +98,8 @@ de:
       avg_monthly_expenses: Durchschnittliche Monatsausgaben
       avg_monthly_savings: Durchschnittliche monatliche Ersparnis
       no_data: Keine Trenddaten verfügbar
-      spending_patterns: Ausgabemuster
-      weekday_spending: Ausgaben unter der Woche
-      weekend_spending: Ausgaben am Wochenende
       total: Gesamt
-      avg_per_transaction: Durchschnitt pro Transaktion
       transactions: Transaktionen
-      insight_title: Erkenntnis
-      insight_higher_weekend: "Du gibst %{percent}% mehr pro Transaktion am Wochenende als unter der Woche aus"
-      insight_higher_weekday: "Du gibst %{percent}% mehr pro Transaktion unter der Woche als am Wochenende aus"
-      insight_similar: "Deine Ausgaben pro Transaktion sind an Wochentagen und Wochenenden ähnlich"
-      no_spending_data: Keine Ausgabendaten für diesen Zeitraum verfügbar
       category_trend:
         title: "Kategorie-Trends"
         subtitle: "Monats- oder Jahressummen der gewählten Kategorien, abzüglich Erstattungen."
@@ -238,9 +228,6 @@ de:
         clear: Filter zurücksetzen
       sort:
         label: Sortieren nach
-        date_desc: Datum (neueste zuerst)
-        amount_desc: Betrag (hoch zu niedrig)
-        amount_asc: Betrag (niedrig zu hoch)
       export:
         label: Exportieren
         csv: CSV

@@ -71,8 +71,6 @@ uk:
         next: Далі
         previous: Назад
       method_selector:
-        connected_entry: "Прив'язати рахунок"
-        connected_entry_eu: "Прив'язати рахунок ЄС"
         link_with_provider: "Пов'язати з %{provider}"
         lunchflow_entry: "Прив'язати рахунок Lunch Flow"
         manual_entry: "Ввести баланс рахунку"

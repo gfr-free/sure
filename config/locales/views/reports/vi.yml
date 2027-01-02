@@ -15,7 +15,6 @@ vi:
       date_range:
         from: Từ
         to: Đến
-      showing_period: "Hiển thị dữ liệu từ %{start} đến %{end}"
       previous_period: "Kỳ trước"
       next_period: "Kỳ tiếp"
       today: "Hôm nay"
@@ -67,17 +66,8 @@ vi:
       avg_monthly_expenses: Chi tiêu tb hàng tháng
       avg_monthly_savings: Tiết kiệm tb hàng tháng
       no_data: Không có dữ liệu xu hướng
-      spending_patterns: Mô hình chi tiêu
-      weekday_spending: Chi tiêu ngày thường
-      weekend_spending: Chi tiêu cuối tuần
       total: Tổng
-      avg_per_transaction: Tb mỗi giao dịch
       transactions: Giao dịch
-      insight_title: Thông tin
-      insight_higher_weekend: "Bạn chi %{percent}% nhiều hơn mỗi giao dịch vào cuối tuần so với ngày thường"
-      insight_higher_weekday: "Bạn chi %{percent}% nhiều hơn mỗi giao dịch vào ngày thường so với cuối tuần"
-      insight_similar: "Chi tiêu mỗi giao dịch của bạn tương tự vào ngày thường và cuối tuần"
-      no_spending_data: Không có dữ liệu chi tiêu cho kỳ này
     empty_state:
       title: Không có dữ liệu
       description: Bắt đầu theo dõi tài chính bằng cách thêm giao dịch hoặc kết nối tài khoản để xem báo cáo toàn diện
@@ -101,9 +91,6 @@ vi:
         clear: Xóa bộ lọc
       sort:
         label: Sắp xếp theo
-        date_desc: Ngày (Mới nhất)
-        amount_desc: Số tiền (Cao đến Thấp)
-        amount_asc: Số tiền (Thấp đến Cao)
       export:
         label: Xuất
         csv: CSV

@@ -9,7 +9,6 @@ hu:
       amount: Összeg
       date: Dátum
       destination_amount: Célösszeg
-      destination_amount_display: "Célösszeg: %{amount}"
       exchange_rate_display: "Árfolyam: %{rate}"
       expense: Kiadás
       from: Honnan

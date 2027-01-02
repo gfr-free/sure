@@ -15,7 +15,6 @@ en:
       incoming_fee: Incoming transfer fee
       date: Date
       destination_amount: Destination amount
-      destination_amount_display: "Destination amount: %{amount}"
       exchange_rate_display: "Exchange rate: %{rate}"
       expense: Expense
       from: From

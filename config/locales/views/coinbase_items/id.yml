@@ -52,9 +52,6 @@ id:
       setup_description: Pilih dompet Coinbase yang ingin Anda lacak.
       setup_action: Impor Dompet
       import_wallets_menu: Impor Dompet
-      more_wallets_available:
-        one: "%{count} dompet lagi tersedia untuk diimpor"
-        other: "%{count} dompet lagi tersedia untuk diimpor"
     select_existing_account:
       title: Tautkan Rekening Coinbase
       no_accounts_found: Tidak ada rekening Coinbase ditemukan.

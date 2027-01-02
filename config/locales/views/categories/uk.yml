@@ -27,8 +27,6 @@ uk:
     index:
       bootstrap: "Використовувати за замовчуванням (рекомендовано)"
       categories: "Категорії"
-      categories_expenses: "Категорії витрат"
-      categories_incomes: "Категорії доходів"
       delete_all: "Видалити все"
       empty: "Категорій не знайдено"
       merge: "Об'єднати категорії"

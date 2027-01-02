@@ -18,12 +18,7 @@ nb:
     update:
       success: Sophtron-tilkoblingen er oppdatert! Kontoene dine kobles til på nytt.
       errors:
-        blank_user_id: Skriv inn en bruker-ID for Sophtron.
-        invalid_user_id: Ugyldig bruker-ID. Sjekk at du kopierte hele bruker-ID-en fra Sophtron.
-        user_id_compromised: Bruker-ID-en kan være kompromittert, utløpt eller allerede brukt. Opprett en ny.
-        blank_access_key: Skriv inn en tilgangsnøkkel for Sophtron.
         invalid_access_key: Ugyldig tilgangsnøkkel. Sjekk at du kopierte hele tilgangsnøkkelen fra Sophtron.
-        access_key_compromised: Tilgangsnøkkelen kan være kompromittert, utløpt eller allerede brukt. Opprett en ny.
         update_failed: 'Kunne ikke oppdatere tilkoblingen: %{message}'
         unexpected: Det oppstod en uventet feil. Prøv igjen eller kontakt kundestøtte.
     edit:

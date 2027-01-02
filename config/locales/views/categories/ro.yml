@@ -17,8 +17,6 @@ ro:
     index:
       bootstrap: Folosește valorile implicite (recomandat)
       categories: Categorii
-      categories_expenses: Categorii de cheltuieli
-      categories_incomes: Categorii de venituri
       empty: Nicio categorie găsită
       new: Categorie nouă
     new:

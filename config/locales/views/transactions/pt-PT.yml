@@ -164,9 +164,7 @@ pt-PT:
       failure: Não foi possível rejeitar a sugestão de duplicado
     pending_duplicate_merge:
       possible_duplicate: Duplicado?
-      possible_duplicate_short: Dup?
       review_recommended: Rever
-      review_recommended_short: Rev
       confirm_title: "Fundir com a transação efetuada (%{posted_amount})"
       reject_title: Manter como transações separadas
     summary:
@@ -234,7 +232,6 @@ pt-PT:
       drag_drop_subtitle: Carregar transações diretamente
       transaction: transação
       transactions: transações
-    toggle_recurring_section: Alternar transações recorrentes futuras
     search:
       filters:
         account: Conta
@@ -347,7 +344,6 @@ pt-PT:
       failed_upload: "Falha ao carregar o anexo: %{error}"
       no_files_selected: "Nenhum ficheiro selecionado para carregamento"
       attachment_deleted: "Anexo eliminado com sucesso"
-      failed_delete: "Falha ao eliminar o anexo: %{error}"
       upload_failed: "Falha ao carregar o anexo. Tente novamente ou contacte o suporte."
       delete_failed: "Falha ao eliminar o anexo. Tente novamente ou contacte o suporte."
       upload: "Carregar"

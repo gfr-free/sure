@@ -128,6 +128,7 @@ class Holding::ReverseCalculator
           qty: qty,
           price: price.price,
           currency: price.currency,
+          price_at_parity: portfolio_cache.price_at_parity?(security_id, date, source: price_source),
           amount: qty * price.price,
           cost_basis: cost_basis_for(security_id, date),
           cost_basis_unknown: transferred_by?(security_id, date) || @clamped_security_ids.include?(security_id)
@@ -220,9 +221,9 @@ class Holding::ReverseCalculator
         security_id = trade.security_id
         previous_position = positions[security_id]
         positions[security_id] += trade.qty
-        manual_cost = manual_unit_cost(trade_entry)
+        costed = manual_lot_cost?(trade_entry)
 
-        if trade.internal_movement? && manual_cost.nil?
+        if trade.internal_movement? && !costed
           # Inbound transfers make the basis unknown from that date on, unless
           # the user has said what the lot cost; outbound transfers only remove
           # units, so relieve them at the running average.
@@ -237,7 +238,7 @@ class Holding::ReverseCalculator
           book = @lot_books[security_id]
           # Buys raise the basis; sells relieve quantity at the running average, and a
           # full liquidation resets it so a later repurchase starts from a clean basis.
-          price = manual_cost || effective_trade_price(trade, date: trade_entry.date)
+          price = costed ? manual_unit_cost(trade_entry) : effective_trade_price(trade, date: trade_entry.date)
           book.apply(price, trade.qty, source_id: trade_entry.id, acquired_on: trade_entry.date,
             lot_source_id: trade.lot_source_entry_id)
 

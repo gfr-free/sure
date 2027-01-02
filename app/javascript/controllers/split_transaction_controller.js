@@ -35,6 +35,8 @@ export default class extends Controller {
 
     this.updateRemaining()
     this.fillFollowingRow()
+    const nameInput = this.nameInputTargets.at(-1)
+    requestAnimationFrame(() => nameInput.focus())
   }
 
   removeRow(event) {

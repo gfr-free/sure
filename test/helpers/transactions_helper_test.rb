@@ -174,6 +174,19 @@ class TransactionsHelperTest < ActionView::TestCase
     end
   end
 
+  test "leaves stored payment references out of the raw details" do
+    reference_only = build_transaction_extra_details(transaction_with({
+      "enable_banking" => { "reference_number" => "RF18539007547034", "reference_number_schema" => "INTL" }
+    }))
+    assert_nil reference_only, "a reference alone opens no Additional details section"
+
+    details = build_transaction_extra_details(transaction_with({
+      "enable_banking" => { "reference_number" => "/VS/2024001", "merchant_category_code" => "5411" }
+    }))
+    assert_includes details[:raw], "5411"
+    assert_not_includes details[:raw], "/VS/2024001"
+  end
+
   # An empty value used to become a row with nothing opposite its label, and made
   # the extras non-blank, which opened an Additional details section with no details.
   test "skips provider values that are empty" do

@@ -43,7 +43,7 @@ class BillsFeedsController < ApplicationController
       [ contract, deadline ] if deadline && deadline <= Date.current + HORIZON_DAYS
     end
 
-    I18n.with_locale(family.locale.presence || I18n.default_locale) do
+    I18n.with_locale(InterfaceLocales.resolve(family.locale)) do
       render plain: to_ical(occurrences, deadlines), content_type: "text/calendar"
     end
   rescue ActiveRecord::RecordNotFound

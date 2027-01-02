@@ -1,9 +1,10 @@
+# Always listed: it searches documents' contents when `search_documents` is
+# available, and otherwise falls back to #3422's metadata search over the vault, saying why with
+# the router's reason, never "no documents have been uploaded". On pgvector and Qdrant the query's
+# embedding is an `embed.ai` call, traced and recorded like any other; OpenAI's store embeds the
+# query itself, inside its search API, so that path has no `embed.ai` event.
 class Assistant::Function::SearchFamilyFiles < Assistant::Function
-  include LangfuseTraceable
-
-  # Excerpts asked of the store before those of documents the user may not
-  # see are dropped (OpenAI's store returns at most 50).
-  SEARCH_POOL = 50
+  self.ai_feature = :search_documents
 
   class << self
     def name
@@ -61,55 +62,29 @@ class Assistant::Function::SearchFamilyFiles < Assistant::Function
 
     Rails.logger.debug("[SearchFamilyFiles] query=#{query.inspect} max_results=#{max_results} family_id=#{family.id}")
 
-    unless family.vector_store_id.present?
-      Rails.logger.debug("[SearchFamilyFiles] family #{family.id} has no vector_store_id")
-      return {
-        success: false,
-        error: "no_documents",
-        message: "No documents have been uploaded to the family document store yet."
-      }
-    end
-
     availability = Ai.availability(:search_documents, family:, user:)
     unless availability.available?
-      return { success: false, error: "ai_unavailable", reason: availability.reason.to_s, message: availability.message_for(user) }
+      Rails.logger.debug("[SearchFamilyFiles] search_documents unavailable: #{availability.reason}")
+      return statement_fallback(query, max_results, reason: availability.reason.to_s, availability:)
+    end
+
+    unless family.vector_store_id.present?
+      Rails.logger.debug("[SearchFamilyFiles] family #{family.id} has no vector_store_id")
+      return statement_fallback(query, max_results, reason: "no_vector_store")
     end
 
     adapter = VectorStore.adapter
-    unless adapter
-      return {
-        success: false,
-        error: "provider_not_configured",
-        message: "No vector store is configured. Set VECTOR_STORE_PROVIDER " \
-                 "(openai | pgvector | qdrant), configure OpenAI, or — for " \
-                 "Anthropic-only installs — enable the pgvector adapter and " \
-                 "point EMBEDDING_URI_BASE at an embeddings endpoint."
-      }
-    end
+    return statement_fallback(query, max_results, reason: "not_configured") unless adapter
 
-    store_id = family.vector_store_id
-    Rails.logger.debug("[SearchFamilyFiles] searching store_id=#{store_id} via #{adapter.class.name}")
-
-    trace = create_langfuse_trace(
-      name: "search_family_files",
-      input: { query: query, max_results: max_results, store_id: store_id },
-      user_identifier: user.id&.to_s
-    )
-
-    response = adapter.search(
-      store_id: store_id,
-      query: query,
-      max_results: SEARCH_POOL
-    )
+    # The same candidate retrieval as Family#search_documents: a restricted hit must not spend the
+    # caller's limit. Keep this tool's explicit provider-error response rather than the family's [].
+    results, response = family.search_document_hits(query, max_results: max_results, user: user)
+    # nil: the server that holds the family's store is no longer configured.
+    return statement_fallback(query, max_results, reason: "not_configured") if response.nil?
 
     unless response.success?
       error_msg = response.error&.message
       Rails.logger.debug("[SearchFamilyFiles] search failed: #{error_msg}")
-      begin
-        finish_langfuse_trace(trace: trace, output: { error: error_msg }, level: "ERROR")
-      rescue => e
-        Rails.logger.debug("[SearchFamilyFiles] Langfuse trace update failed: #{e.class}: #{e.message}\n#{e.backtrace&.first(5)&.join("\n")}")
-      end
       return {
         success: false,
         error: "search_failed",
@@ -117,19 +92,12 @@ class Assistant::Function::SearchFamilyFiles < Assistant::Function
       }
     end
 
-    searchable_file_ids = family.family_documents.searchable_by(user).where.not(provider_file_id: nil).pluck(:provider_file_id).to_set
-    results = response.data.select { |result| searchable_file_ids.include?(result[:file_id]) }.first(max_results)
-
-    Rails.logger.debug("[SearchFamilyFiles] #{results.size} chunk(s) returned")
-
-    # Filtered before logging, so hits from private contract documents never
-    # reach the logs; no content preview either.
-    results = results_visible_to_user(results)
+    Rails.logger.debug("[SearchFamilyFiles] #{results.size} readable chunk(s) returned")
 
     results.each_with_index do |r, i|
       Rails.logger.debug(
         "[SearchFamilyFiles] chunk[#{i}] score=#{r[:score]} file=#{r[:filename].inspect} " \
-        "content_length=#{r[:content]&.length}"
+        "content_length=#{r[:content]&.length} preview=#{r[:content]&.truncate(10).inspect}"
       )
     end
 
@@ -137,26 +105,12 @@ class Assistant::Function::SearchFamilyFiles < Assistant::Function
       { content: result[:content], filename: result[:filename], score: result[:score] }
     end
 
-    output = if mapped.empty?
+    if mapped.empty?
       { success: true, results: [], message: "No matching documents found for the query." }
     else
       { success: true, query: query, result_count: mapped.size, results: mapped }
     end
-
-    begin
-      if trace
-        finish_langfuse_trace(trace: trace, output: {
-          result_count: mapped.size,
-          chunks: mapped.map { |r| { filename: r[:filename], score: r[:score], content_length: r[:content]&.length } }
-        })
-      end
-    rescue => e
-      Rails.logger.debug("[SearchFamilyFiles] Langfuse trace update failed: #{e.class}: #{e.message}\n#{e.backtrace&.first(5)&.join("\n")}")
-    end
-
-    output
   rescue => e
-    finish_langfuse_trace(trace: trace, output: { error: e.message }, level: "ERROR")
     Rails.logger.error("[SearchFamilyFiles] error: #{e.class.name} - #{e.message}")
     {
       success: false,
@@ -166,35 +120,105 @@ class Assistant::Function::SearchFamilyFiles < Assistant::Function
   end
 
   private
-    # The document store is per family, but a contract document is private to
-    # the contract's owner and shares. Hits from a contract the user cannot see
-    # are dropped here; everything else keeps its family-wide visibility.
-    # A contract file whose contract document is already deleted or opted out
-    # of search (its removal from the store may still be pending) is dropped
-    # as well. Every upload leaves a local record, so a hit without one is an
-    # orphaned copy (an interrupted upload) and is dropped too.
-    def results_visible_to_user(results)
-      file_ids = results.filter_map { |result| result[:file_id] }.uniq
-      return [] if file_ids.empty?
+    # Search over the vault's metadata (filename, institution and account hints), not contents;
+    # get_document_text reads one statement's text. The role check every vault tool makes comes
+    # first: guests reach this tool, and the vault's inventory isn't theirs to list.
+    def statement_fallback(query, max_results, reason:, availability: nil)
+      return not_a_manager_result(query, reason) unless AccountStatement.statement_manager?(user)
 
-      contract_by_file = ContractDocument.joins(:family_document, :contract)
-                                         .where(family_documents: { family_id: family.id, provider_file_id: file_ids })
-                                         .where(ai_searchable: true)
-                                         .pluck("family_documents.provider_file_id", "contract_documents.contract_id")
-                                         .to_h
-      contract_files = family.family_documents.where(provider_file_id: file_ids)
-                                              .where("metadata ->> 'type' = ?", "contract")
-                                              .pluck(:provider_file_id)
-      known_files = family.family_documents.where(provider_file_id: file_ids).pluck(:provider_file_id).to_set
-      results = results.select { |result| known_files.include?(result[:file_id]) }
-      return results if contract_by_file.empty? && contract_files.empty?
+      statements, matched = matching_statements(query, max_results)
 
-      visible = family.contracts.accessible_by(user).where(id: contract_by_file.values.uniq).pluck(:id).to_set
-      results.reject do |result|
-        contract_id = contract_by_file[result[:file_id]]
-        next !visible.include?(contract_id) if contract_id
+      {
+        success: true,
+        search_mode: "metadata_only",
+        reason: reason,
+        query: query,
+        # Whether these rows match the query or are only the latest on file, so an assistant
+        # doesn't present the latter as answers.
+        listing: matched ? "matched" : "most_recent",
+        result_count: statements.size,
+        results: statements.map { |statement| statement_result(statement) },
+        message: fallback_message(reason, statements.size, matched, availability:)
+      }
+    end
 
-        contract_files.include?(result[:file_id])
+    # "You may not list this", not "there is nothing here".
+    def not_a_manager_result(query, reason)
+      {
+        success: true,
+        search_mode: "metadata_only",
+        reason: reason,
+        query: query,
+        result_count: 0,
+        results: [],
+        message: "Full-text document search is not configured on this install, and listing the " \
+                 "statement vault requires an admin or member role. Say that the documents could " \
+                 "not be listed for this user, NOT that no document exists."
+      }
+    end
+
+    def matching_statements(query, max_results)
+      scope = family.account_statements
+                    .where(account_id: [ nil, *user.accessible_accounts.pluck(:id) ])
+                    .order(Arel.sql("period_end_on DESC NULLS LAST"), created_at: :desc)
+
+      terms = query.to_s.split(/\s+/).select { |term| term.length >= 3 }
+
+      unless terms.empty?
+        matched = terms.reduce(scope) do |relation, term|
+          relation.where(
+            "filename ILIKE :term OR institution_name_hint ILIKE :term OR account_name_hint ILIKE :term",
+            term: "%#{ActiveRecord::Base.sanitize_sql_like(term)}%"
+          )
+        end.limit(max_results).to_a
+
+        # No match falls back to the latest statements, so an over-specific query doesn't read as
+        # an empty vault.
+        return [ matched, true ] if matched.any?
       end
+
+      [ scope.limit(max_results).to_a, false ]
+    end
+
+    def statement_result(statement)
+      {
+        account_statement_id: statement.id,
+        filename: statement.filename,
+        period_start_on: statement.period_start_on,
+        period_end_on: statement.period_end_on,
+        institution: statement.institution_name_hint,
+        account_id: statement.account_id
+      }.compact
+    end
+
+    def fallback_message(reason, count, matched = true, availability: nil)
+      base = case reason
+      when "no_vector_store"
+        "No document has been indexed for full-text search yet, so only stored statements are listed."
+      when "not_configured"
+        if availability
+          "Searching documents by their contents isn't set up: #{availability.message_for(user)}"
+        else
+          "No vector store is configured, so documents cannot be searched by their contents. " \
+          "Set VECTOR_STORE_PROVIDER (openai | pgvector | qdrant), or for an Anthropic-only install " \
+          "enable the pgvector adapter and point EMBEDDING_URI_BASE at an embeddings endpoint."
+        end
+      else
+        "Searching documents by their contents isn't available for this user (#{reason}): " \
+        "#{availability&.message_for(user) || reason}."
+      end
+
+      return "#{base} No stored statement is available to this user either." if count.zero?
+
+      listing = if matched
+        "#{count} stored statement(s) match the query by filename or institution"
+      else
+        "Nothing matched the query, so the #{count} MOST RECENT statement(s) are listed instead. " \
+        "Do not present them as answers to the question: say the vault holds these and ask the " \
+        "user which one to read"
+      end
+
+      "#{base} #{listing}, by metadata only. " \
+      "Call get_document_text with an account_statement_id to read one of them."
     end
 end

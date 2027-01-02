@@ -166,7 +166,7 @@ class ContractTest < ActiveSupport::TestCase
 
   test "joining a sharing family shares existing contracts" do
     @family.update!(default_account_sharing: "shared")
-    newcomer = @family.users.create!(email: "newcomer@example.com", password: "password123!", role: "member")
+    newcomer = @family.users.create!(email: "newcomer@example.com", password: "Newcomer93!test", role: "member")
 
     @family.auto_share_existing_accounts_with(newcomer)
 

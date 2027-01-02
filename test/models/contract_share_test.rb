@@ -20,7 +20,7 @@ class ContractShareTest < ActiveSupport::TestCase
   end
 
   test "guests can only read" do
-    guest = families(:dylan_family).users.create!(email: "guest@example.com", password: "password123!", role: "guest")
+    guest = families(:dylan_family).users.create!(email: "guest@example.com", password: "GuestUser93!test", role: "guest")
     share = @contract.contract_shares.new(user: guest, permission: "read_write")
 
     assert_not share.valid?

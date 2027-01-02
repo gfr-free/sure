@@ -95,6 +95,10 @@
 
                   <div class="flex items-center gap-1 flex-shrink-0">
                     <%= render "transactions/badges", entry: entry, transaction: transaction, in_split_group: in_split_group, drawer_params: drawer_params, compact: true, show_pending: false %>
+                    <%# Flagged for review by hand (preview) %>
+                    <% if transaction.review_flagged? && preview_features_enabled? %>
+                      <%= tag.span(icon("flag", size: "sm", color: "warning"), title: t("transactions.review_state.marker"), aria: { label: t("transactions.review_state.marker") }, class: "inline-flex") %>
+                    <% end %>
                   </div>
 
                   <div class="md:hidden flex shrink-0 min-w-0 max-w-1/2 has-[[data-tag-empty]]:hidden">

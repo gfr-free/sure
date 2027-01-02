@@ -30,11 +30,11 @@ module AccountsHelper
     }
   end
 
-  # The activity Filter menu leaves out the account itself, attachments
+  # The activity Filter menu leaves out the account itself, attachments, review status
   # (the account search doesn't filter by them), and manual
   # reconciliation on an account with a live sync.
   def account_activity_excluded_filters(account)
-    excluded = %w[account_filter attachment_filter]
+    excluded = %w[account_filter attachment_filter review_state_filter]
     excluded << "reconcile_status_filter" unless account.manual?
     excluded
   end

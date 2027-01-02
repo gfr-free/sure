@@ -74,6 +74,112 @@ class EnableBankingAccount::Transactions::ProcessorTest < ActiveSupport::TestCas
     assert @account.entries.exists?(external_id: EnableBankingEntry::Processor.compute_external_id(settled))
   end
 
+  test "a movement whose identified copy comes first in the same batch does not import twice" do
+    identifierless = raw_identifierless_transaction(amount: "34.00")
+    settled = identifierless.merge(entry_reference: "2026-02-02.4")
+
+    @enable_banking_account.update!(raw_transactions_payload: [ settled, identifierless ])
+    EnableBankingAccount::Transactions::Processor.new(@enable_banking_account).process
+
+    entries = @account.entries.where(source: "enable_banking")
+    assert_equal 1, entries.count
+    assert_equal EnableBankingEntry::Processor.compute_external_id(settled), entries.first.external_id
+  end
+
+  test "a movement whose copy with a transaction_id comes first in the same batch does not import twice" do
+    identifierless = raw_identifierless_transaction(amount: "35.00")
+    settled = identifierless.merge(transaction_id: "txn-35")
+
+    @enable_banking_account.update!(raw_transactions_payload: [ settled, identifierless ])
+    EnableBankingAccount::Transactions::Processor.new(@enable_banking_account).process
+    # A later sync with the same payload must not bring the copy back.
+    EnableBankingAccount::Transactions::Processor.new(@enable_banking_account.reload).process
+
+    entries = @account.entries.where(source: "enable_banking")
+    assert_equal 1, entries.count
+    assert_equal EnableBankingEntry::Processor.compute_external_id(settled), entries.first.external_id
+  end
+
+  test "an identifierless twin behind its identified copy moves to just ahead of it" do
+    unrelated = raw_identifierless_transaction(amount: "37.00").merge(remittance_information: [ "OTHER SHOP 42" ])
+    identified = raw_identifierless_transaction(amount: "37.00").merge(transaction_id: "txn-37")
+    twin = identified.except(:transaction_id)
+
+    @enable_banking_account.update!(raw_transactions_payload: [ unrelated, identified, twin ])
+    order = EnableBankingAccount::Transactions::Processor.new(@enable_banking_account).send(:rows_in_import_order).map(&:last)
+
+    # The unrelated row stored first stays first, so a pending entry of the same
+    # amount meets it before the pair.
+    assert_equal [ 0, 2, 1 ], order
+  end
+
+  test "an identifierless twin ahead of its identified copy moves to just ahead of it" do
+    identified = raw_identifierless_transaction(amount: "37.00").merge(transaction_id: "txn-37")
+    twin = identified.except(:transaction_id)
+    unrelated = raw_identifierless_transaction(amount: "37.00").merge(remittance_information: [ "OTHER SHOP 42" ])
+
+    @enable_banking_account.update!(raw_transactions_payload: [ twin, unrelated, identified ])
+    order = EnableBankingAccount::Transactions::Processor.new(@enable_banking_account).send(:rows_in_import_order).map(&:last)
+
+    # The unrelated row is processed where it would be without the twin.
+    assert_equal [ 1, 0, 2 ], order
+  end
+
+  test "an identifierless twin of a suffixed copy stays in that copy's group" do
+    plain_owner = raw_identifierless_transaction(amount: "99.00").merge(transaction_id: "txn-37", entry_reference: "C")
+    @enable_banking_account.update!(raw_transactions_payload: [ plain_owner ])
+    EnableBankingAccount::Transactions::Processor.new(@enable_banking_account).process
+    assert @account.entries.exists?(external_id: "enable_banking_txn-37")
+
+    suffixed_copy = raw_identifierless_transaction(amount: "37.00").merge(transaction_id: "txn-37", entry_reference: "B")
+    twin = suffixed_copy.except(:transaction_id, :entry_reference)
+    @enable_banking_account.update!(raw_transactions_payload: [ suffixed_copy, twin, plain_owner ])
+    processor = EnableBankingAccount::Transactions::Processor.new(@enable_banking_account.reload)
+    assert_equal "enable_banking_txn-37", processor.send(:external_ids)[2]
+
+    # The row keeping the plain id still goes first; the twin follows directly before its copy.
+    assert_equal [ 2, 1, 0 ], processor.send(:rows_in_import_order).map(&:last)
+  end
+
+  test "identifierless twins of one copy keep their relative order" do
+    identified = raw_identifierless_transaction(amount: "37.00").merge(transaction_id: "txn-37")
+    first_twin = identified.except(:transaction_id).merge(value_date: 3.days.ago.to_date.to_s)
+    second_twin = identified.except(:transaction_id).merge(value_date: 4.days.ago.to_date.to_s)
+
+    @enable_banking_account.update!(raw_transactions_payload: [ identified, first_twin, second_twin ])
+    order = EnableBankingAccount::Transactions::Processor.new(@enable_banking_account).send(:rows_in_import_order).map(&:last)
+
+    assert_equal [ 1, 2, 0 ], order
+  end
+
+  test "a booked identifierless row does not move ahead of a pending row carrying the identifier" do
+    pending_identified = raw_identifierless_transaction(amount: "39.00").merge(transaction_id: "txn-39", status: "PDNG", _pending: true)
+    booked_twin = pending_identified.except(:transaction_id, :_pending).merge(status: "BOOK")
+
+    @enable_banking_account.update!(raw_transactions_payload: [ pending_identified, booked_twin ])
+    order = EnableBankingAccount::Transactions::Processor.new(@enable_banking_account).send(:rows_in_import_order).map(&:last)
+
+    assert_equal [ 0, 1 ], order
+  end
+
+  test "a stored pending row ahead of an identified pair is not imported again" do
+    pending_row = raw_identifierless_transaction(amount: "38.00").merge(
+      booking_date: nil, value_date: 4.days.ago.to_date.to_s, remittance_information: [ "ACME AUTH" ], status: "PDNG", _pending: true
+    )
+    @enable_banking_account.update!(raw_transactions_payload: [ pending_row ])
+    EnableBankingAccount::Transactions::Processor.new(@enable_banking_account).process
+    assert_equal 1, @account.entries.where(source: "enable_banking").count
+
+    identified = raw_identifierless_transaction(amount: "38.00").merge(transaction_id: "txn-38")
+    twin = identified.except(:transaction_id)
+    @enable_banking_account.update!(raw_transactions_payload: [ pending_row, identified, twin ])
+    EnableBankingAccount::Transactions::Processor.new(@enable_banking_account.reload).process
+
+    entries = @account.entries.where(source: "enable_banking")
+    assert_equal 0, entries.count { |entry| entry.transaction.pending? }, entries.pluck(:external_id).inspect
+    assert_equal [ EnableBankingEntry::Processor.compute_external_id(identified) ], entries.pluck(:external_id)
+  end
+
   test "a stale identifierless row later in the same batch is skipped, not reimported" do
     identifierless = raw_identifierless_transaction(amount: "32.00")
     settled = identifierless.merge(entry_reference: "2026-02-02.2")

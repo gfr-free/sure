@@ -3,6 +3,8 @@
 require "test_helper"
 
 class Onchain::BitcoinAdapterTest < ActiveSupport::TestCase
+  include OnchainAdapterInterfaceTest
+
   P2PKH = "1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNa"
   P2SH = "3J98t1WpEZ73CNmQviecrnyiWrnqRhWNLy"
   BECH32 = "bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq"
@@ -40,12 +42,6 @@ class Onchain::BitcoinAdapterTest < ActiveSupport::TestCase
     assert_equal TAPROOT, @adapter.canonical_address(" #{TAPROOT.upcase} ")
     # Base58 is case-sensitive; folding it would change the address.
     assert_equal P2PKH, @adapter.canonical_address(P2PKH)
-  end
-
-  test "fetch_snapshot refuses a malformed address before any request" do
-    assert_raises Onchain::Chains::Error do
-      @adapter.fetch_snapshot("not-an-address")
-    end
   end
 
   test "balance is funded minus spent, including the mempool" do

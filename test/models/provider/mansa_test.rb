@@ -403,10 +403,7 @@ class Provider::MansaTest < ActiveSupport::TestCase
   end
 
   test "client sets explicit open and read timeouts" do
-    options = @provider.send(:client).options
-
-    assert_equal 5, options.open_timeout
-    assert_equal 20, options.timeout
+    assert_client_timeouts(@provider)
   end
 
   test "a timed-out request returns a failed response with the provider's Error" do

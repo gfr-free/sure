@@ -27,12 +27,6 @@ id:
       success: Konfigurasi Enable Banking berhasil.
     destroy:
       success: Koneksi Enable Banking telah masuk antrean penghapusan.
-    link_accounts:
-      already_linked: Rekening yang dipilih sudah tertaut.
-      link_failed: Gagal menautkan rekening
-      no_accounts_selected: Tidak ada rekening yang dipilih.
-      no_session: Tidak ada koneksi Enable Banking aktif. Silakan hubungkan ke bank terlebih dahulu.
-      success: Berhasil menautkan %{count} rekening.
     link_existing_account:
       success: Rekening berhasil ditautkan ke Enable Banking
       errors:

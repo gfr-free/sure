@@ -1,5 +1,5 @@
 import { Controller } from "@hotwired/stimulus";
-import { normalizeSearch } from "utils/normalize_search";
+import { normalizeSearchText } from "utils/normalize_search_text";
 
 // Basic functionality to filter a list based on a provided text attribute.
 export default class extends Controller {
@@ -41,7 +41,7 @@ export default class extends Controller {
     // still match nothing — "".includes("") is true, so without this split
     // it would show every row instead of filtering.
     const rawFilterValue = this.inputTarget.value.trim();
-    const filterValue = normalizeSearch(rawFilterValue);
+    const filterValue = this.normalize(rawFilterValue);
     const items = this.listTarget.querySelectorAll(".filterable-item");
     let noMatchFound = true;
 
@@ -63,10 +63,18 @@ export default class extends Controller {
     }
 
     items.forEach((item) => {
-      const text = normalizeSearch(item.getAttribute("data-filter-name"));
+      // data-filter-terms holds other names a row answers to (e.g. a
+      // category's stored name when it shows a translated one).
+      const texts = [
+        item.getAttribute("data-filter-name"),
+        item.getAttribute("data-filter-terms"),
+      ]
+        .filter(Boolean)
+        .map((text) => this.normalize(text));
       const shouldDisplay =
         rawFilterValue.length === 0 ||
-        (filterValue.length > 0 && text.includes(filterValue));
+        (filterValue.length > 0 &&
+          texts.some((text) => text.includes(filterValue)));
       item.style.display = shouldDisplay ? "" : "none";
 
       if (shouldDisplay) {
@@ -81,6 +89,10 @@ export default class extends Controller {
     this.highlightedIndex = -1;
     this.clearHighlights();
     this.updateAriaActiveDescendant();
+  }
+
+  normalize(value) {
+    return normalizeSearchText(value);
   }
 
   handleKeydown(event) {

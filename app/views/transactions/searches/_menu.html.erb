@@ -5,7 +5,7 @@
 <% Array(@q[:account_ids]).each do |account_id| %>
   <%= form.hidden_field :account_ids, multiple: true, value: account_id, id: nil %>
 <% end %>
-<% if @q.key?(:active_accounts_only) %>
+<% if @q.key?(:active_accounts_only) && controller_path != "transactions/filters" %>
   <%= form.hidden_field :active_accounts_only, value: @q[:active_accounts_only], id: nil %>
 <% end %>
 

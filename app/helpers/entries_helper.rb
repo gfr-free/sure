@@ -55,18 +55,21 @@ module EntriesHelper
   # Drops the inflow leg of transfers whose both legs are listed, keeping the
   # original order so flat (ungrouped) lists stay chronological.
   def dedupe_transfer_entries(entries)
-    # For a more intuitive UX, we do not want to show the same transfer twice
-    # in the list. We count occurrences by transfer id first (without
-    # reordering the entries) so we only need to decide, per entry, whether
-    # it's the inflow side of a transfer that appears more than once.
-    transfer_counts = entries.filter_map do |entry|
-      entry.entryable.transfer&.id if entry.entryable_type == "Transaction"
-    end.tally
+    # Keep chronological order and prefer the active leg, then the outflow.
+    preferred = {}
+    entries.each do |entry|
+      next unless entry.entryable_type == "Transaction" && (transfer = entry.entryable.transfer)
 
-    entries.reject do |entry|
-      entry.entryable_type == "Transaction" &&
-        transfer_counts[entry.entryable.transfer&.id].to_i > 1 &&
-        entry.entryable.transfer_as_inflow.present?
+      other = preferred[transfer.id]
+      if !other || (other.account.disabled? && !entry.account.disabled?) ||
+          (other.account.disabled? == entry.account.disabled? && entry.entryable.transfer_as_outflow.present?)
+        preferred[transfer.id] = entry
+      end
+    end
+
+    entries.select do |entry|
+      entry.entryable_type != "Transaction" || !entry.entryable.transfer ||
+        preferred[entry.entryable.transfer.id] == entry
     end
   end
 

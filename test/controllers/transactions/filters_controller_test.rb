@@ -134,28 +134,31 @@ class Transactions::FiltersControllerTest < ActionDispatch::IntegrationTest
     assert_equal [ depository.id, credit_card.id ], values
   end
 
-  test "carries an active_accounts_only filter through the menu as a hidden field" do
+  test "including disabled accounts checks the box without a hidden field that would keep it on" do
     get filters_transactions_url(q: { active_accounts_only: "false" }),
         headers: { "Turbo-Frame" => "transaction-filters" }
 
     assert_response :success
-    assert_select "turbo-frame#transaction-filters input[type=hidden][name='q[active_accounts_only]'][value='false']", count: 1
+    assert_select "turbo-frame#transaction-filters input[type=checkbox][name='q[active_accounts_only]'][value='false'][checked]", count: 1
+    assert_select "input[type=hidden][name='q[active_accounts_only]']", count: 0
   end
 
-  test "carries an active_accounts_only filter of true through the menu with its value" do
+  test "an explicit active-only filter leaves the include-disabled box unchecked" do
     get filters_transactions_url(q: { active_accounts_only: "true" }),
         headers: { "Turbo-Frame" => "transaction-filters" }
 
     assert_response :success
-    assert_select "turbo-frame#transaction-filters input[type=hidden][name='q[active_accounts_only]'][value='true']", count: 1
+    assert_select "turbo-frame#transaction-filters input[type=checkbox][name='q[active_accounts_only]'][value='false']:not([checked])", count: 1
+    assert_select "input[type=hidden][name='q[active_accounts_only]']", count: 0
   end
 
-  test "adds no account_ids or active_accounts_only field when neither filter is set" do
+  test "without filters there are no account ids and disabled accounts remain unchecked" do
     get filters_transactions_url, headers: { "Turbo-Frame" => "transaction-filters" }
 
     assert_response :success
     assert_select "input[name='q[account_ids][]']", count: 0
-    assert_select "input[name='q[active_accounts_only]']", count: 0
+    assert_select "input[type=checkbox][name='q[active_accounts_only]']:not([checked])", count: 1
+    assert_select "input[type=hidden][name='q[active_accounts_only]']", count: 0
   end
 
   test "requires authentication" do

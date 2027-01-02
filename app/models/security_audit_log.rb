@@ -7,7 +7,7 @@
 #
 # Covers API key creation and revocation, MFA changes and failed password
 # confirmations for those changes, password changes and WebAuthn credential
-# addition and removal.
+# addition and removal. Also records sign-outs from the security settings list.
 #
 # The MFA password limit reads recent events. Nothing in app/views or the
 # API displays them. There's no retention/pruning job — rows are kept
@@ -48,6 +48,9 @@ class SecurityAuditLog < ApplicationRecord
     password_changed
     webauthn_credential_added
     webauthn_credential_removed
+    session_signed_out
+    other_sessions_signed_out
+    mobile_device_signed_out
   ].freeze
 
   validates :event_type, presence: true, inclusion: { in: EVENT_TYPES }
@@ -167,6 +170,20 @@ class SecurityAuditLog < ApplicationRecord
         ip_address: request.remote_ip,
         user_agent: request.user_agent&.truncate(500),
         metadata: actor_metadata(actor, user)
+      )
+    end
+
+    # Sign-outs from the security settings' sign-in list. `details` holds
+    # record ids and counts only: device names are chosen by the person and
+    # metadata is not encrypted.
+    def log_sign_out!(user:, event_type:, request:, actor: nil, **details)
+      create!(
+        user: user,
+        user_email: user.email,
+        event_type: event_type,
+        ip_address: request.remote_ip,
+        user_agent: request.user_agent&.truncate(500),
+        metadata: actor_metadata(actor, user, details)
       )
     end
 

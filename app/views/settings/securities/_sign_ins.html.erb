@@ -1,0 +1,56 @@
+<%# locals: (sign_ins:) %>
+<%= settings_section title: t("settings.sign_ins.title"), subtitle: t("settings.sign_ins.subtitle") do %>
+  <div class="space-y-2" id="sign-ins">
+    <% sign_ins.sessions.each do |session_record| %>
+      <% current = sign_ins.current?(session_record) %>
+      <%= render "settings/securities/sign_in_row",
+        icon_name: "monitor",
+        title: session_sign_in_title(session_record),
+        details: session_sign_in_details(session_record, current: current),
+        current: current,
+        action: (sign_out_session_button(session_record) if sign_ins.can_sign_out? && !current) %>
+    <% end %>
+
+    <% sign_ins.mobile_devices.each do |device| %>
+      <%= render "settings/securities/sign_in_row",
+        icon_name: "smartphone",
+        title: device.device_name,
+        details: mobile_device_sign_in_details(device),
+        action: (sign_out_mobile_device_button(device) if sign_ins.can_sign_out?) %>
+    <% end %>
+
+    <% if sign_ins.mobile_app_without_device? %>
+      <%= render "settings/securities/sign_in_row",
+        icon_name: "smartphone",
+        title: t("settings.sign_ins.unknown_device_title"),
+        details: [ t("settings.sign_ins.unknown_device_description") ] %>
+    <% end %>
+
+    <% sign_ins.support_sessions.each do |session_record| %>
+      <%= render "settings/securities/sign_in_row",
+        icon_name: "life-buoy",
+        title: t("settings.sign_ins.support_title"),
+        details: support_session_sign_in_details(session_record) %>
+    <% end %>
+  </div>
+
+  <% if !sign_ins.can_sign_out? %>
+    <p class="text-sm text-subdued"><%= t("settings.sign_ins.impersonating") %></p>
+  <% elsif sign_ins.others_signed_in? %>
+    <div>
+      <%= render DS::Button.new(
+        text: t("settings.sign_ins.sign_out_others"),
+        variant: "outline_destructive",
+        icon: "log-out",
+        href: destroy_others_settings_sessions_path,
+        method: :delete,
+        confirm: CustomConfirm.new(
+          title: t("settings.sign_ins.sign_out_others_confirm_title"),
+          body: t("settings.sign_ins.sign_out_others_confirm_body"),
+          btn_text: t("settings.sign_ins.sign_out_others"),
+          destructive: true
+        )
+      ) %>
+    </div>
+  <% end %>
+<% end %>

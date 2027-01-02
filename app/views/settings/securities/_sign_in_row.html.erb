@@ -1,0 +1,22 @@
+<%# locals: (icon_name:, title:, details:, current: false, action: nil) %>
+<div class="flex flex-col gap-3 bg-container p-4 shadow-border-xs rounded-lg md:flex-row md:items-center md:justify-between">
+  <div class="flex items-center gap-3 min-w-0">
+    <div class="w-9 h-9 shrink-0 bg-surface rounded-full flex items-center justify-center">
+      <%= icon icon_name, class: "w-5 h-5 text-secondary" %>
+    </div>
+    <div class="min-w-0">
+      <div class="flex items-center gap-2 flex-wrap">
+        <p class="font-medium text-primary"><%= title %></p>
+        <% if current %>
+          <%= render DS::Pill.new(label: t("settings.sign_ins.this_device"), tone: :success, marker: false) %>
+        <% end %>
+      </div>
+      <% details.each do |detail| %>
+        <p class="text-sm text-secondary"><%= detail %></p>
+      <% end %>
+    </div>
+  </div>
+  <% if action %>
+    <div class="shrink-0"><%= action %></div>
+  <% end %>
+</div>

@@ -1,5 +1,5 @@
 class MintImport < Import
-  after_create :set_mappings
+  include Import::BudgetAppExport
 
   DEFAULT_COLUMN_MAPPINGS = {
     signage_convention: "inflows_positive",
@@ -109,10 +109,5 @@ class MintImport < Import
       return value if value.nil? || separator.blank?
 
       value.to_s.strip.sub(/\A-?(?=#{Regexp.escape(separator)}\d)/) { |sign| "#{sign}0" }
-    end
-
-    def set_mappings
-      assign_attributes(self.class.default_column_mappings)
-      save!
     end
 end

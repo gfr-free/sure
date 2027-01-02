@@ -5,8 +5,34 @@ class EnableBankingEntry::Processor
   extend CurrencyNormalizable
   include CardAuthorizationHold
 
-  # Small-merchant card terminal providers that prefix the payee with "KEYWORD *"
-  PAYMENT_PROCESSOR_PREFIX = /\A(SUMUP|SQ|IZETTLE|ZETTLE|PAYPAL)\s*\*\s*/i
+  # Payment service providers that collect for many small merchants and write
+  # the payee as "PROVIDER *merchant", the card networks' form for payment
+  # facilitators.
+  PAYMENT_PROCESSOR_PREFIX = /\A(SUMUP|SQ|IZETTLE|ZETTLE|PAYPAL|MOLLIE)\s*\*\s*/i
+  # Mollie's short form, as in "Mol*Order 1234 5678 DE". MOL is also a fuel
+  # retailer's brand, so the short form only names Mollie when nothing but an
+  # order reference follows it.
+  MOLLIE_SHORT_PREFIX = /\A(MOL)\s*\*\s*/i
+  # The merchant for a provider's row that names no shop. Square has none:
+  # "Square" is an everyday word, and as a known merchant it would be matched
+  # inside unrelated payees such as "Madison Square Garden".
+  PAYMENT_PROCESSOR_NAMES = {
+    "SUMUP" => "SumUp",
+    "IZETTLE" => "Zettle",
+    "ZETTLE" => "Zettle",
+    "PAYPAL" => "PayPal",
+    "MOLLIE" => "Mollie",
+    "MOL" => "Mollie"
+  }.freeze
+  # Words that label an order or payment reference rather than name a shop,
+  # in the languages of the regions these providers serve.
+  # Compared without case and accents, so "SİPARİŞ" matches "siparis".
+  ORDER_REFERENCE_WORDS = %w[
+    order orders ord bestellung bestellnr bestelling commande cde pedido ordine ordem
+    zamowienie objednavka tilaus ordre bestallning bestilling siparis заказ 注文 订单 주문
+    invoice ref reference payment nr no id
+  ].freeze
+  ORDER_REFERENCE_NUMBER = /\A[#№]?\d[\d.\-\/]*\z/
 
   # Payment wallets that some ASPSPs prefix onto the descriptor of a card
   # purchase, e.g. "Apple pay: <payee and terminal text>". The wallet is how the
@@ -684,9 +710,15 @@ class EnableBankingEntry::Processor
         value.scan(/\p{L}/).size >= 3
     end
 
+    # A line with nothing but an order reference after the prefix is kept
+    # whole, so the name still says who was paid.
     def strip_payment_processor_prefix(value)
       return value if value.blank?
-      value.sub(PAYMENT_PROCESSOR_PREFIX, "").strip.presence || value
+
+      stripped = value.sub(PAYMENT_PROCESSOR_PREFIX, "").strip
+      return value if stripped.blank? || (stripped != value && order_reference_only?(stripped))
+
+      stripped
     end
 
     # Prefer a merchant name the family already knows over any text heuristic: it's
@@ -838,7 +870,7 @@ class EnableBankingEntry::Processor
 
     def merchant_name_candidate
       counterparty = counterparty_name.to_s.strip
-      return counterparty if counterparty.present? && !technical_card_counterparty?(counterparty)
+      return payment_processor_merchant_name(counterparty) if counterparty.present? && !technical_card_counterparty?(counterparty)
 
       remittance = primary_remittance_information
       return nil if remittance.blank?
@@ -854,6 +886,44 @@ class EnableBankingEntry::Processor
       return remittance if known_merchant_names.include?(remittance)
 
       nil
+    end
+
+    # A counterparty written as "PROVIDER *merchant" is the merchant behind the
+    # provider. When only an order reference follows the star, as in Mollie's
+    # "Mol*Order 1234 5678 DE", the shop is unknown and the provider is the
+    # merchant, so one shop's orders don't each become a merchant of their own.
+    # The entry's name keeps the full counterparty, reference included.
+    def payment_processor_merchant_name(counterparty)
+      match = counterparty.match(PAYMENT_PROCESSOR_PREFIX) || counterparty.match(MOLLIE_SHORT_PREFIX)
+      return counterparty unless match
+
+      rest = match.post_match.strip
+      short_form = match.regexp == MOLLIE_SHORT_PREFIX
+      if rest.empty? || order_reference_only?(rest, word_required: short_form)
+        return PAYMENT_PROCESSOR_NAMES[match[1].upcase] || counterparty
+      end
+      return counterparty if short_form
+
+      rest
+    end
+
+    # True for text such as "Order 1234 5678 DE", "12345" or "Nr. 4711": at
+    # least one number, and besides numbers nothing but reference words and a
+    # final ISO 3166-1 alpha-2 country code. Names that merely contain digits,
+    # such as "7-ELEVEN" or "1AND1", are not numbers here.
+    def order_reference_only?(value, word_required: false)
+      tokens = value.split(/\s+/).reject(&:empty?)
+      tokens.pop if tokens.size > 1 && tokens.last.match?(/\A[a-z]{2}\z/i)
+
+      numbers, words = tokens.partition { |token| token.match?(ORDER_REFERENCE_NUMBER) }
+      return false if numbers.empty?
+      return false if word_required && words.empty?
+
+      words.all? { |word| ORDER_REFERENCE_WORDS.include?(fold_reference_word(word)) }
+    end
+
+    def fold_reference_word(word)
+      word.unicode_normalize(:nfkd).gsub(/\p{Mn}/, "").downcase.delete(".:#")
     end
 
     def amount

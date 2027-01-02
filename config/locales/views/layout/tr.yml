@@ -11,6 +11,9 @@ tr:
         reports: Raporlar
         transactions: İşlemler
         bills: Faturalar
+        bills_review:
+          one: "İncelenecek %{count} otomatik kayıt"
+          other: "İncelenecek %{count} otomatik kayıt"
         plan: Plan
       privacy_mode: Gizlilik modunu değiştir
       resize_left_sidebar: Hesaplar kenar çubuğunu yeniden boyutlandır

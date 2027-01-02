@@ -180,6 +180,32 @@ class RecurringAutoPostControllerTest < ActionDispatch::IntegrationTest
     assert_not allocation.pending_review?
   end
 
+  test "the bills nav item counts provisional posts until they are reviewed" do
+    get transactions_url
+    assert_select "a[href='#{bills_path}'] .sr-only", count: 0
+
+    occurrence = post_provisionally!
+
+    get transactions_url
+    assert_select "a[href='#{bills_path}'] [aria-hidden='true']", text: "1"
+    assert_select "a[href='#{bills_path}'] .sr-only", text: I18n.t("layouts.application.nav.bills_review", count: 1)
+
+    post confirm_recurring_allocation_url(occurrence.allocations.sole)
+
+    get transactions_url
+    assert_select "a[href='#{bills_path}'] .sr-only", count: 0
+  end
+
+  test "the bills nav item shows no count without preview features" do
+    post_provisionally!
+    @user.update!(preferences: @user.preferences.merge("preview_features_enabled" => false))
+    RecurringTransaction.expects(:auto_post_review_count).never
+
+    get transactions_url
+
+    assert_select "a[href='#{bills_path}']", count: 0
+  end
+
   test "post now with on_due_date=0 books today" do
     @series.update!(auto_post: true)
     occurrence = @series.recurring_occurrences.create!(family: @family, original_due_on: Date.current - 2,
@@ -364,12 +390,16 @@ class RecurringAutoPostControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "the bills review queue leaves out a provisional post on an entry the user cannot read" do
-    post_provisionally!
-    Current.stubs(:accessible_entries).returns(Entry.none)
+    occurrence = post_provisionally!
+    # The bill stays on the shared account, the posted entry moves to one the member cannot read.
+    occurrence.allocations.sole.entry.update_columns(account_id: accounts(:investment).id)
+    sign_in member = users(:family_member)
+    member.update!(preferences: (member.preferences || {}).merge("preview_features_enabled" => true))
 
     get bills_url
 
     assert_response :success
+    assert_select "[action='#{confirm_recurring_allocation_path(occurrence.allocations.sole)}'], a[href='#{confirm_recurring_allocation_path(occurrence.allocations.sole)}']", count: 0
     assert_no_match I18n.t("bills.index.auto_posted_discard"), response.body
   end
 

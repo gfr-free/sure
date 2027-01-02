@@ -2221,6 +2221,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_26_130000) do
     t.index ["entry_id"], name: "index_recurring_allocations_on_entry_id"
     t.index ["recurring_occurrence_id", "entry_id"], name: "idx_recurring_allocations_entry_once", unique: true, where: "(entry_id IS NOT NULL)"
     t.index ["recurring_occurrence_id"], name: "index_recurring_allocations_on_recurring_occurrence_id"
+    t.index ["recurring_occurrence_id"], name: "index_recurring_allocations_pending_review", where: "pending_review"
     t.check_constraint "allocated_amount > 0::numeric", name: "chk_recurring_allocations_amount_positive"
     t.check_constraint "source::text = ANY (ARRAY['auto_matched'::character varying, 'user_confirmed'::character varying, 'user_created'::character varying, 'auto_posted'::character varying]::text[])", name: "chk_recurring_allocations_source"
     t.check_constraint "state::text = ANY (ARRAY['suggested'::character varying::text, 'confirmed'::character varying::text])", name: "chk_recurring_allocations_state"

@@ -13,6 +13,9 @@ en:
       nav:
         assistant: Assistant
         bills: Bills
+        bills_review:
+          one: "%{count} automatic posting needs your review"
+          other: "%{count} automatic postings need your review"
         budgets: Budgets
         home: Home
         plan: Plan

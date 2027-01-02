@@ -9,6 +9,9 @@ ca:
         reports: Informes
         transactions: Transaccions
         bills: Factures
+        bills_review:
+          one: "%{count} assentament automàtic per revisar"
+          other: "%{count} assentaments automàtics per revisar"
         plan: Pla
         goals: Objectius
       privacy_mode: Commuta el mode de privadesa

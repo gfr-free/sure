@@ -13,6 +13,8 @@ zh-CN:
       nav:
         assistant: 助手
         bills: 账单
+        bills_review:
+          other: "%{count} 笔自动记账待审核"
         budgets: 预算
         home: 主页
         plan: 规划

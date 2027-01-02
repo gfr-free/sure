@@ -20,24 +20,24 @@ module Eval::Runners::BatchedLlmCalls
   private
     # Times the provider call in the block and records each sample's result,
     # or the error for every sample, with the latency split evenly over the batch.
-    def record_batch_call(batch_samples)
+    def record_batch_call(batch_samples, provider_error: Ai::Error::Base)
       start_time = Time.current
 
-      begin
-        response = yield
-
-        latency_ms = ((Time.current - start_time) * 1000).to_i
-        per_sample_latency = latency_ms / batch_samples.size
-
-        if response.success?
-          record_batch_results(batch_samples, response.data, per_sample_latency)
-        else
-          record_batch_errors(batch_samples, response.error, per_sample_latency)
-        end
-      rescue => e
-        latency_ms = ((Time.current - start_time) * 1000).to_i
-        per_sample_latency = latency_ms / batch_samples.size
-        record_batch_errors(batch_samples, e, per_sample_latency)
+      response = begin
+        yield
+      rescue provider_error => error
+        return record_batch_errors(batch_samples, error, latency_per_sample(start_time, batch_samples))
       end
+
+      latency = latency_per_sample(start_time, batch_samples)
+      if response.success?
+        record_batch_results(batch_samples, response.data, latency)
+      else
+        record_batch_errors(batch_samples, response.error, latency)
+      end
+    end
+
+    def latency_per_sample(start_time, batch_samples)
+      ((Time.current - start_time) * 1000).to_i / batch_samples.size
     end
 end

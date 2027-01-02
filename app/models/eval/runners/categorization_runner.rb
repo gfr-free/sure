@@ -34,7 +34,7 @@ class Eval::Runners::CategorizationRunner < Eval::Runners::Base
       # and think strict mode is broken, when actually the nulls are expected)
       effective_json_mode = json_mode_for_batch(batch_samples)
 
-      record_batch_call(batch_samples) do
+      record_batch_call(batch_samples, provider_error: StandardError) do
         provider.auto_categorize(
           transactions: transactions,
           user_categories: categories,

@@ -88,6 +88,16 @@ class SavedFilterTest < ActiveSupport::TestCase
     assert_empty ignored
   end
 
+  test "query_for keeps the filters a report has" do
+    saved = @user.saved_filters.create!(name: "Report mix", filters: {
+      "search" => "rent", "accounts" => [ "Checking Account" ], "tags" => [ "Travel" ], "types" => [ "expense" ]
+    })
+
+    query, ignored = saved.query_for(:reports)
+    assert_equal({ "accounts" => [ "Checking Account" ], "tags" => [ "Travel" ] }, query)
+    assert_equal %w[search types], ignored
+  end
+
   test "limits saved filters per user" do
     SavedFilter::MAX_PER_USER.times { |i| @user.saved_filters.create!(name: "Filter #{i}", filters: { "search" => i.to_s }) }
 

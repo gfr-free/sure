@@ -1,4 +1,4 @@
-<%# locals: (q:, return_to:, apply_params: {}) %>
+<%# locals: (q:, return_to:, apply_params: {}, new_params: {}) %>
 <% current_filters = SavedFilter.filters_from(q || {}) %>
 
 <%= render DS::Menu.new(variant: "button", testid: "saved-filters-menu") do |menu| %>
@@ -28,7 +28,7 @@
   <% menu.with_item(
         variant: "link",
         text: t(".save_current"),
-        href: new_saved_filter_path(q: current_filters, return_to: return_to),
+        href: new_saved_filter_path(q: current_filters, return_to: return_to, **new_params),
         icon: "bookmark-plus",
         data: { turbo_frame: :modal }
       ) %>

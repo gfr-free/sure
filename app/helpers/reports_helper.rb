@@ -37,18 +37,68 @@ module ReportsHelper
   # Where a breakdown row links: its category's transactions in the period.
   # /transactions only lists Transaction rows, so trade-only rows (e.g. Other
   # Investments) link nowhere rather than to an empty list.
-  def breakdown_transactions_path(item, start_date, end_date, tags: [])
+  # The filter menu tabs Reports offers: the ones that select what a report
+  # counts. Dates come from the period tabs; status, AI, attachment and
+  # reconciliation filters are about single transactions.
+  REPORTS_FILTERS = %w[account_filter category_filter merchant_filter tag_filter].freeze
+
+  def reports_excluded_filters
+    transaction_search_filters.map { |filter| filter[:key] } - REPORTS_FILTERS
+  end
+
+  # The report's parameters besides the filter, for the filter menu's form.
+  def report_view_fields
+    {
+      period_type: @period_type, start_date: params[:start_date], end_date: params[:end_date],
+      sort_by: params[:sort_by], sort_direction: params[:sort_direction], trend_granularity: trend_granularity_param
+    }.compact_blank
+  end
+
+  # The saved filter's date range a report period suggests: the running
+  # month or year where the report shows the current one, else its dates.
+  def saved_filter_date_range_for_report(period_type, start_date)
+    case period_type
+    when :monthly then start_date == Date.current.beginning_of_month ? "current_month" : "fixed"
+    when :ytd then start_date == Date.current.beginning_of_year ? "current_year" : "fixed"
+    when :all_time then "none"
+    else "fixed"
+    end
+  end
+
+  # The report filter's accounts, merchants and tags go along; the row's
+  # category replaces a category filter, since the row lies inside it.
+  def breakdown_transactions_path(item, start_date, end_date, filter: nil)
     return unless item[:has_transactions] && start_date.present? && end_date.present?
 
-    query = { categories: [ item[:category_filter_value] ], start_date: start_date, end_date: end_date }
-    query[:tags] = tags.map(&:filter_value) if tags.any?
+    query = (filter&.to_params || {}).except("categories")
+    query = query.merge("categories" => [ item[:category_filter_value] ], "start_date" => start_date, "end_date" => end_date)
     transactions_path(q: query)
   end
 
   # The Reports filters that period controls carry over, so changing the dates
   # keeps the filter that is applied.
   def reports_filter_params
-    { filter_tag_ids: filter_tags.map(&:id).presence }.compact
+    { q: report_filter.to_params.presence }.compact
+  end
+
+  # The same filters as form fields named as the filter menu names them, for
+  # forms that send the report's other parameters.
+  def reports_filter_fields
+    report_filter.to_params.transform_keys { |key| "q[#{key}]" }
+  end
+
+  # Where a badge's x goes. Only the report's own parameters are passed on,
+  # never the raw query string, so a crafted key can't become a URL option.
+  def report_clear_filter_path(param_key, param_value)
+    clear_filter_reports_path(
+      param_key: param_key, param_value: param_value, **report_view_fields,
+      trend_category_ids: @category_selection&.selected_values.presence, **reports_filter_params
+    )
+  end
+
+  # The active filters as badges: [key, value] pairs, one per value.
+  def reports_filter_badges
+    report_filter.to_params.flat_map { |key, values| values.map { |value| [ key, value ] } }
   end
 
   # Returns the DS::Pill tone for a given tax treatment. Mirrors the

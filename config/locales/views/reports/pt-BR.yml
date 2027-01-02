@@ -6,13 +6,6 @@ pt-BR:
       subtitle: Insights completos sobre sua saúde financeira
       export: Exportar CSV
       print_report: Imprimir Relatório
-      tag_filter:
-        all: Todas as tags
-        selected:
-          one: "%{count} tag"
-          other: "%{count} tags"
-        search: Buscar tags
-        apply: Aplicar
       section_aria: Seção %{title}. Pressione Enter ou Espaço para selecionar e reordenar e depois use as setas para mover.
       sections_aria: Seções dos relatórios
       built_at: Atualizado há %{time}
@@ -76,7 +69,6 @@ pt-BR:
       category_trend:
         title: Tendências por categoria
         subtitle: Totais mensais ou anuais das categorias selecionadas, já descontados os reembolsos.
-        filtered_by_tags: Filtrado por tags
         select: Selecionar categorias
         selected:
           one: "%{count} categoria"

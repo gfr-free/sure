@@ -35,13 +35,6 @@ nb:
       next_year: Neste år
       previous_decade: Forrige tiår
       next_decade: Neste tiår
-      tag_filter:
-        all: "Alle tagger"
-        selected:
-          one: "%{count} tagg"
-          other: "%{count} tagger"
-        search: "Søk i tagger"
-        apply: "Bruk"
       section_aria: "Seksjonen %{title}. Trykk Enter eller mellomrom for å ta tak i den og endre rekkefølgen, og bruk deretter piltastene for å flytte den."
       sections_aria: "Rapportseksjoner"
       built_at: "Oppdatert for %{time} siden"
@@ -98,7 +91,6 @@ nb:
       category_trend:
         title: "Kategoritrender"
         subtitle: "Månedlige eller årlige summer for de valgte kategoriene, fratrukket refusjoner."
-        filtered_by_tags: "Filtrert etter tagger"
         select: "Velg kategorier"
         selected:
           one: "%{count} kategori"

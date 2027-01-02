@@ -39,3 +39,4 @@ en:
       deleted: Saved filter "%{name}" deleted.
     apply:
       ignored: "\"%{name}\" applied. This page has no %{filters} filter, so that part was left out."
+      search: Search

@@ -37,13 +37,6 @@ id:
       next_year: "Tahun berikutnya"
       previous_decade: "Dekade sebelumnya"
       next_decade: "Dekade berikutnya"
-      tag_filter:
-        all: "Semua tag"
-        selected:
-          one: "%{count} tag"
-          other: "%{count} tag"
-        search: "Cari tag"
-        apply: "Terapkan"
       section_aria: "Bagian %{title}. Tekan Enter atau Spasi untuk mengambil guna mengurutkan ulang, lalu gunakan tombol panah untuk memindahkan."
       built_at: "Diperbarui %{time} lalu"
       updating: "memperbarui di latar belakang"
@@ -98,7 +91,6 @@ id:
       category_trend:
         title: "Tren kategori"
         subtitle: "Total bulanan atau tahunan untuk kategori yang dipilih, bersih setelah pengembalian dana."
-        filtered_by_tags: "Difilter berdasarkan tag"
         select: "Pilih kategori"
         selected:
           one: "%{count} kategori"

@@ -25,6 +25,15 @@ class IncomeStatement::SpendingComparisonTest < ActiveSupport::TestCase
     assert_equal Date.new(2026, 3, 2), IncomeStatement::SpendingComparison.history_start(IncomeStatement.new(@family))
   end
 
+  test "a filtered statement's history starts at the first transaction the filter matches" do
+    create_transaction(account: @account, date: Date.new(2024, 1, 10), amount: 40, category: @food)
+    create_transaction(account: @account, date: Date.new(2026, 7, 4), amount: 300, category: @travel)
+    filter = Reports::Filter.new(family: @family, user: nil, values: { "categories" => [ @travel.name ] })
+
+    assert_equal Date.new(2026, 7, 4),
+                 IncomeStatement::SpendingComparison.history_start(IncomeStatement.new(@family, filter: filter))
+  end
+
   test "spending is net of refunds, and spending on the parent gets its own row" do
     create_transaction(account: @account, date: Date.new(2026, 9, 5), amount: 300, category: @groceries)
     create_transaction(account: @account, date: Date.new(2026, 9, 9), amount: -100, category: @groceries) # refund

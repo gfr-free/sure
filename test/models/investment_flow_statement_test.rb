@@ -260,6 +260,17 @@ class InvestmentFlowStatementTest < ActiveSupport::TestCase
     assert_equal Money.new(100, "GBP"), totals.net_flow
   end
 
+  test "account_ids narrows the flows to those accounts" do
+    period = Period.custom(start_date: Date.current.beginning_of_month, end_date: Date.current.end_of_month)
+    create_flow(label: "Contribution", amount: -125, date: period.start_date)
+
+    narrowed = InvestmentFlowStatement.new(@family, user: @user, account_ids: [ @account.id ]).period_totals(period: period)
+    elsewhere = InvestmentFlowStatement.new(@family, user: @user, account_ids: []).period_totals(period: period)
+
+    assert_equal 125, narrowed.contributions.amount
+    assert_equal 0, elsewhere.contributions.amount
+  end
+
   private
     def create_matched_contribution(family, from:, to:)
       inflow = to.entries.create!(

@@ -9,9 +9,12 @@ class InvestmentFlowStatement
 
   attr_reader :family, :user
 
-  def initialize(family, user: nil)
+  # `account_ids:` narrows the flows to those accounts, as the Reports
+  # account filter does.
+  def initialize(family, user: nil, account_ids: nil)
     @family = family
     @user = user
+    @account_ids = account_ids
   end
 
   # Get contribution/withdrawal totals for a period. A split transaction is
@@ -40,6 +43,7 @@ class InvestmentFlowStatement
       account_ids = family.accounts.included_in_finances_for(user).included_in_reports.select(:id)
       scope = scope.where(entries: { account_id: account_ids })
     end
+    scope = scope.where(entries: { account_id: @account_ids }) if @account_ids
 
     # Convert each entry into the family currency on its own date; entries whose
     # currency has no stored rate evaluate to NULL and are skipped by SUM rather

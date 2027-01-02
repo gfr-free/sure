@@ -134,6 +134,66 @@ class SavedFiltersControllerTest < ActionDispatch::IntegrationTest
     assert_match "Merchant", flash[:notice]
   end
 
+  test "reports page offers saved filters for the report" do
+    get reports_url(period_type: "quarterly")
+
+    assert_response :success
+    link = css_select("[data-testid=saved-filters-menu] a").find { |a| a.text.include?("Streaming") }
+    query = Rack::Utils.parse_nested_query(URI(link["href"]).query)
+    assert_equal "reports", query["page"]
+    assert_equal "quarterly", query["period_type"]
+  end
+
+  test "applies on the reports page with the filters a report has and its period kept" do
+    get apply_saved_filter_url(@saved_filter, page: "reports", period_type: "quarterly", start_date: "2026-01-01", end_date: "2026-03-31")
+
+    assert_redirected_to reports_path(period_type: "quarterly", start_date: "2026-01-01", end_date: "2026-03-31",
+                                      q: { "accounts" => [ "Checking Account" ], "merchants" => [ "Netflix" ] })
+    assert_match "Search", flash[:notice]
+  end
+
+  test "a running month or year opens the matching report period" do
+    month = @user.saved_filters.create!(name: "This month", date_range: "current_month", filters: { "tags" => [ "Travel" ] })
+    year = @user.saved_filters.create!(name: "This year", date_range: "current_year", filters: { "tags" => [ "Travel" ] })
+
+    get apply_saved_filter_url(month, page: "reports", period_type: "all_time")
+    assert_redirected_to reports_path(period_type: "monthly", q: { "tags" => [ "Travel" ] })
+
+    get apply_saved_filter_url(year, page: "reports")
+    assert_redirected_to reports_path(period_type: "ytd", q: { "tags" => [ "Travel" ] })
+  end
+
+  test "other date ranges open a custom report period" do
+    fixed = @user.saved_filters.create!(name: "Q1", date_range: "fixed",
+      filters: { "tags" => [ "Travel" ], "start_date" => "2026-01-01", "end_date" => "2026-03-31" })
+    rolling = @user.saved_filters.create!(name: "Rolling", date_range: "last_30_days", filters: { "tags" => [ "Travel" ] })
+
+    get apply_saved_filter_url(fixed, page: "reports")
+    assert_redirected_to reports_path(period_type: "custom", start_date: "2026-01-01", end_date: "2026-03-31", q: { "tags" => [ "Travel" ] })
+
+    get apply_saved_filter_url(rolling, page: "reports")
+    period = Period.from_key("last_30_days")
+    assert_redirected_to reports_path(period_type: "custom", start_date: period.start_date.iso8601, end_date: period.end_date.iso8601,
+                                      q: { "tags" => [ "Travel" ] })
+  end
+
+  test "an unknown report period is not passed on" do
+    get apply_saved_filter_url(@saved_filter, page: "reports", period_type: "bogus", start_date: "2026-01-01")
+
+    assert_redirected_to reports_path(q: { "accounts" => [ "Checking Account" ], "merchants" => [ "Netflix" ] })
+  end
+
+  test "new dialog takes the date range the page suggests" do
+    get new_saved_filter_url(q: { tags: [ "Travel" ], start_date: "2026-12-01", end_date: "2026-12-31" },
+                             date_range: "current_month", return_to: reports_path)
+
+    assert_select "select[name=?] option[value=current_month][selected]", "saved_filter[date_range]"
+
+    get new_saved_filter_url(q: { tags: [ "Travel" ] }, date_range: "every_tuesday", return_to: reports_path)
+
+    assert_select "select[name=?] option[value=none][selected]", "saved_filter[date_range]"
+  end
+
   test "cannot see, change or apply another user's saved filter" do
     other = users(:family_member).saved_filters.create!(name: "Private", filters: { "search" => "secret" })
 
